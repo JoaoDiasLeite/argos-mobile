@@ -57,10 +57,12 @@ fi
 make -C "$work/proot/src" clean >/dev/null 2>&1 || true
 # CPPFLAGS and LDFLAGS go through the environment so the makefile's own
 # "+=" still applies; on the command line they would replace it.
-# "-include string.h": one proot file uses memset and strcmp without it, which
-# the NDK's clang rejects. A flag keeps the pinned source untouched.
-CPPFLAGS="-I$work/talloc -include string.h" LDFLAGS="-L$work $extra_ldflags" \
-make -C "$work/proot/src" -j"$(nproc)" proot \
+# The --eval line: one proot file uses memset and strcmp without string.h, which
+# the NDK's clang rejects. A per-file flag keeps the pinned source untouched (it
+# must not reach the freestanding loader, which defines its own basename).
+CPPFLAGS="-I$work/talloc" LDFLAGS="-L$work $extra_ldflags" \
+make -C "$work/proot/src" -j"$(nproc)" -k proot \
+  --eval='extension/ashmem_memfd/ashmem_memfd.o: CFLAGS += -include string.h' \
   CC="$cc" STRIP="$strip" OBJCOPY="$objcopy" OBJDUMP="$objdump" \
   PROOT_UNBUNDLE_LOADER=/nonexistent HAS_LOADER_32BIT=
 
