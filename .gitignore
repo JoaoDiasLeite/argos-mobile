@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# Built by scripts/build-proot.sh, never committed.
+app/src/main/jniLibs/
