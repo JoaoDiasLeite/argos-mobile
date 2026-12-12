@@ -57,7 +57,9 @@ fi
 make -C "$work/proot/src" clean >/dev/null 2>&1 || true
 # CPPFLAGS and LDFLAGS go through the environment so the makefile's own
 # "+=" still applies; on the command line they would replace it.
-CPPFLAGS="-I$work/talloc" LDFLAGS="-L$work $extra_ldflags" \
+# "-include string.h": one proot file uses memset and strcmp without it, which
+# the NDK's clang rejects. A flag keeps the pinned source untouched.
+CPPFLAGS="-I$work/talloc -include string.h" LDFLAGS="-L$work $extra_ldflags" \
 make -C "$work/proot/src" -j"$(nproc)" proot \
   CC="$cc" STRIP="$strip" OBJCOPY="$objcopy" OBJDUMP="$objdump" \
   PROOT_UNBUNDLE_LOADER=/nonexistent HAS_LOADER_32BIT=
