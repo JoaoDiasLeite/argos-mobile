@@ -9,7 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import java.io.IOException
 
 /**
  * Spike 5: the CLI's own interactive screen in a real terminal emulator
@@ -25,7 +24,8 @@ class TerminalActivity : ComponentActivity() {
         val command = intent.getStringExtra(EXTRA_COMMAND) ?: "claude"
         val started = try {
             PtySession(applicationContext, command, foreground = Text0, background = Bg0)
-        } catch (e: IOException) {
+        } catch (e: Throwable) {
+            SpikeApp.recordFailure(this, "Could not start '$command' in the terminal", e)
             finish()
             return
         }

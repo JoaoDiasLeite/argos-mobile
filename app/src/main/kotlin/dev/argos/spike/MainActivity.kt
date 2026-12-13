@@ -104,6 +104,11 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    override fun onResume() {
+        super.onResume()
+        SpikeApp.takeFailure(this)?.let { append("\n--- last failure ---\n$it") }
+    }
+
     private fun openTerminal(command: String) {
         startActivity(
             Intent(this, TerminalActivity::class.java).putExtra(TerminalActivity.EXTRA_COMMAND, command),
