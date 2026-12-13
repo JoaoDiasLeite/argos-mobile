@@ -1,0 +1,21 @@
+package dev.argos.spike
+
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/** Where slow work goes, and the way back to the main thread. */
+object Background {
+    /** Short guest commands (account checks). One at a time. */
+    val io: ExecutorService = Executors.newSingleThreadExecutor()
+
+    /** The installation, which can take minutes and must not hold up [io]. */
+    val setup: ExecutorService = Executors.newSingleThreadExecutor()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun main(block: () -> Unit) {
+        mainHandler.post(block)
+    }
+}
