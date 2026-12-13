@@ -5,70 +5,99 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathBuilder
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Line icons on a 24 grid with a 2 px stroke, as in the desktop app. */
+/**
+ * Line icons on a 24 grid with a 2 px round stroke, drawn from the same path data
+ * as the desktop app's inline SVGs. No icon library, no emoji.
+ */
 object Icons {
-    val Conversations = icon {
-        moveTo(4f, 5f)
-        lineTo(20f, 5f)
-        lineTo(20f, 16f)
-        lineTo(9f, 16f)
-        lineTo(4f, 20f)
-        close()
-    }
-    val Accounts = icon {
-        moveTo(8f, 8f)
-        arcToRelative(4f, 4f, 0f, true, false, 8f, 0f)
-        arcToRelative(4f, 4f, 0f, true, false, -8f, 0f)
-        moveTo(4f, 21f)
-        curveTo(4f, 17f, 8f, 15f, 12f, 15f)
-        curveTo(16f, 15f, 20f, 17f, 20f, 21f)
-    }
-    val System = icon {
-        moveTo(6f, 6f)
-        lineTo(18f, 6f)
-        lineTo(18f, 18f)
-        lineTo(6f, 18f)
-        close()
-        for (x in listOf(9f, 15f)) {
-            moveTo(x, 2f)
-            lineTo(x, 6f)
-            moveTo(x, 18f)
-            lineTo(x, 22f)
-            moveTo(2f, x)
-            lineTo(6f, x)
-            moveTo(18f, x)
-            lineTo(22f, x)
-        }
-    }
-    val Back = icon {
-        moveTo(15f, 5f)
-        lineTo(8f, 12f)
-        lineTo(15f, 19f)
-    }
-    val Close = icon {
-        moveTo(6f, 6f)
-        lineTo(18f, 18f)
-        moveTo(18f, 6f)
-        lineTo(6f, 18f)
+    val Home = stroke("M3 11.5 12 4l9 7.5M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10")
+    val Chat = stroke(
+        "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7" +
+            "a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z",
+    )
+    val Projects = stroke("M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z")
+    val Planner = stroke("M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 9h18M16 2v4M8 2v4M8 14h.01M12 14h4M8 18h4")
+    val Servers = stroke("M5 9l-3 3 3 3M19 9l3 3-3 3M14 4l-4 16")
+    val Settings = stroke(
+        "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" +
+            "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33" +
+            " 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33" +
+            "l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4" +
+            "h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68" +
+            "a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06" +
+            "a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09" +
+            "a1.65 1.65 0 0 0-1.51 1z",
+    )
+
+    val Back = stroke("M15 5l-7 7 7 7")
+    val Close = stroke("M6 6l12 12M18 6L6 18")
+    val ChevronDown = stroke("M6 9l6 6 6-6")
+    val ChevronRight = stroke("M9 6l6 6-6 6")
+    val Plus = stroke("M12 5v14M5 12h14")
+    val Minus = stroke("M5 12h14")
+    val Check = stroke("M5 12.5l4.5 4.5L19 7.5")
+    val More = stroke("M5 12h.01M12 12h.01M19 12h.01")
+    val Play = fill("M7 4.5v15l12.5-7.5z")
+    val Send = stroke("M12 19V5M5.5 11.5 12 5l6.5 6.5")
+    val Search = stroke("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4-4")
+    val Tool = stroke("M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z")
+    val Key = stroke("M15.5 3a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM11.6 12.4 3 21M7 17l3 3M4.5 19.5l2 2")
+    val Refresh = stroke("M20 5v5h-5M4 19v-5h5M19.4 10A8 8 0 0 0 5.2 7.5M4.6 14a8 8 0 0 0 14.2 2.5")
+    val Copy = stroke("M10 8h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1")
+    val Keyboard = stroke("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10")
+    val User = stroke("M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 21c0-4 4-6 8-6s8 2 8 6")
+    val Terminal = stroke("M4 17l6-5-6-5M12 19h8")
+
+    // The agents, as in the desktop app: one colour, never the vendor's own.
+    val Claude = stroke("M12 4v16M5 8l14 8M19 8l-14 8")
+    val Codex = stroke("M12 3l8 4.5v9L12 21l-8-4.5v-9z")
+    val Gemini = stroke("M12 3c0 4.5-4.5 9-9 9 4.5 0 9 4.5 9 9 0-4.5 4.5-9 9-9-4.5 0-9-4.5-9-9z")
+
+    /** The dog's head of the brand, a filled shape on its own grid. */
+    val Mark: ImageVector = ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = MARK_VIEWBOX_SIZE,
+        viewportHeight = MARK_VIEWBOX_SIZE,
+    ).apply {
+        addGroup(translationX = -MARK_VIEWBOX_X, translationY = -MARK_VIEWBOX_Y)
+        addPath(pathData = addPathNodes(MARK_PATH), fill = SolidColor(Color.Black))
+        clearGroup()
+    }.build()
+
+    fun of(cli: Cli): ImageVector = when (cli) {
+        Cli.CLAUDE -> Claude
+        Cli.CODEX -> Codex
+        Cli.GEMINI -> Gemini
     }
 
-    private fun icon(shape: PathBuilder.() -> Unit): ImageVector =
-        ImageVector.Builder(
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 2f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-                pathBuilder = shape,
-            )
-        }.build()
+    private fun builder() = ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+
+    private fun stroke(d: String): ImageVector = builder().apply {
+        addPath(
+            pathData = addPathNodes(d),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()
+
+    private fun fill(d: String): ImageVector = builder().apply {
+        addPath(
+            pathData = addPathNodes(d),
+            fill = SolidColor(Color.Black),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()
 }

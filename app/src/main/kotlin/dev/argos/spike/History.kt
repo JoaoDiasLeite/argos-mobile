@@ -1,0 +1,67 @@
+package dev.argos.spike
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateListOf
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * A chat the user had: enough to list it and to ask its CLI to pick it up again.
+ * The conversation itself stays with the CLI; Argos keeps the name and where it ran.
+ */
+data class ChatRecord(
+    val id: String,
+    val title: String,
+    val cliId: String,
+    val accountId: String,
+    val projectId: String,
+    val lastUsed: Long,
+)
+
+object History {
+    private const val LIMIT = 40
+
+    val list = mutableStateListOf<ChatRecord>()
+
+    fun load(ctx: Context) {
+        if (list.isNotEmpty()) return
+        try {
+            val array = JSONArray(prefs(ctx).getString("chats", "[]"))
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                list += ChatRecord(
+                    o.getString("id"), o.getString("title"), o.getString("cli"),
+                    o.getString("account"), o.getString("project"), o.optLong("lastUsed"),
+                )
+            }
+        } catch (_: Exception) {
+            list.clear()
+        }
+    }
+
+    /** Adds the chat, or moves it to the top with its new name and time. */
+    fun record(ctx: Context, record: ChatRecord) {
+        list.removeAll { it.id == record.id }
+        list.add(0, record)
+        while (list.size > LIMIT) list.removeAt(list.size - 1)
+        save(ctx)
+    }
+
+    fun remove(ctx: Context, id: String) {
+        list.removeAll { it.id == id }
+        save(ctx)
+    }
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("history", Context.MODE_PRIVATE)
+
+    private fun save(ctx: Context) {
+        val array = JSONArray()
+        list.forEach {
+            array.put(
+                JSONObject().put("id", it.id).put("title", it.title).put("cli", it.cliId)
+                    .put("account", it.accountId).put("project", it.projectId).put("lastUsed", it.lastUsed),
+            )
+        }
+        prefs(ctx).edit().putString("chats", array.toString()).apply()
+    }
+}

@@ -25,6 +25,8 @@ class PtySession(
     command: String,
     environment: Map<String, String>,
     folder: String,
+    /** Where the program starts, inside the guest. */
+    cwd: String,
     foreground: Color,
     background: Color,
     private val onExit: () -> Unit = {},
@@ -42,7 +44,7 @@ class PtySession(
 
     init {
         val guest = Guest(context)
-        val argv = guest.argv("mkdir -p /root/work '$folder' && cd /root/work && exec $command")
+        val argv = guest.argv("mkdir -p /root/work ${Guest.quote(folder)} ${Guest.quote(cwd)} && cd ${Guest.quote(cwd)} && $command")
         val env = guest.env(environment).map { (k, v) -> "$k=$v" }
         val started = Pty.spawn(argv.toTypedArray(), env.toTypedArray(), 24, 80)
         master = ParcelFileDescriptor.adoptFd(started[0])

@@ -84,8 +84,29 @@ object Setup {
                 refresh(app)
                 KeepAlive.update(app)
                 Accounts.refreshAll(app)
+                next(app)
             }
         }
+    }
+
+    /** The CLIs still to update after the run in progress; see [updateAll]. */
+    private val queue = ArrayDeque<Cli>()
+
+    /** Updates Claude Code and then every other installed CLI, one after the other. */
+    fun updateAll(ctx: Context) {
+        if (running) return
+        queue.clear()
+        queue.addAll(Cli.entries.filter { it.npmPackage != null && versions[it] != null })
+        start(ctx, update = true)
+    }
+
+    private fun next(app: Context) {
+        val cli = queue.removeFirstOrNull() ?: return
+        if (failure != null) {
+            queue.clear()
+            return
+        }
+        installCli(app, cli)
     }
 
     /** Installs or updates one of the CLIs that come from npm as they are. */
@@ -140,6 +161,7 @@ object Setup {
                 refresh(app)
                 KeepAlive.update(app)
                 Accounts.refreshAll(app)
+                next(app)
             }
         }
     }

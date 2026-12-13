@@ -1,0 +1,443 @@
+package dev.argos.spike
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun SettingsScreen() {
+    val m = LocalMetrics.current
+    val section = Nav.settingsSection
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(stringResource(R.string.set_title), null)
+        SegTabs(
+            listOf(
+                stringResource(R.string.set_appearance),
+                stringResource(R.string.set_general),
+                stringResource(R.string.set_system),
+            ),
+            section,
+            Modifier.padding(start = m.gutter - 4.dp, end = m.gutter, bottom = 8.dp),
+        ) { Nav.settingsSection = it }
+        Hairline()
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            when (section) {
+                0 -> AppearanceSection()
+                1 -> GeneralSection()
+                else -> SystemSection()
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        VersionBar()
+    }
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    Eyebrow(text, Modifier.padding(top = LocalMetrics.current.sectionGap))
+    Hairline(Modifier.padding(horizontal = LocalMetrics.current.gutter))
+}
+
+@Composable
+private fun AppearanceSection() {
+    val c = LocalArgos.current
+    var palettes by remember { mutableStateOf(false) }
+    val palette = Palettes.byId(Settings.palette.value)
+    val modes = listOf("system", "light", "dark")
+
+    SettingRow(stringResource(R.string.set_mode)) {
+        Segmented(
+            listOf(
+                stringResource(R.string.set_mode_system),
+                stringResource(R.string.set_mode_light),
+                stringResource(R.string.set_mode_dark),
+            ),
+            modes.indexOf(Settings.themeMode.value).coerceAtLeast(0),
+        ) { Settings.themeMode.value = modes[it] }
+    }
+    SettingRow(stringResource(R.string.set_density)) {
+        Segmented(
+            listOf(stringResource(R.string.set_density_comfortable), stringResource(R.string.set_density_compact)),
+            if (Settings.compact.value) 1 else 0,
+        ) { Settings.compact.value = it == 1 }
+    }
+    SettingRow(stringResource(R.string.set_preset)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).background(c.accent, CircleShape))
+            Spacer(Modifier.width(8.dp))
+            SelectTrigger(palette.name) { palettes = true }
+        }
+    }
+    GroupTitle(stringResource(R.string.set_type))
+    SettingRow(stringResource(R.string.session_text_size)) {
+        Stepper(Settings.terminalTextSize.value, 8..18, stringResource(R.string.session_text_size)) {
+            Settings.terminalTextSize.value = it
+        }
+    }
+
+    if (palettes) {
+        val dark = c.dark
+        Sheet(stringResource(R.string.set_preset), onDismiss = { palettes = false }) {
+            Palettes.all.forEach { option ->
+                val colors = if (dark) option.dark else option.light
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            Settings.palette.value = option.id
+                            palettes = false
+                        }
+                        .heightIn(min = 50.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier.border(1.dp, c.borderLight, SurfaceShape).padding(1.dp),
+                    ) {
+                        Box(Modifier.size(width = 16.dp, height = 20.dp).background(colors.bg0))
+                        Box(Modifier.size(width = 16.dp, height = 20.dp).background(colors.bg2))
+                        Box(Modifier.size(width = 16.dp, height = 20.dp).background(colors.accent))
+                    }
+                    Text(
+                        option.name,
+                        color = c.text0,
+                        fontSize = 15.sp,
+                        modifier = Modifier.weight(1f).padding(start = 14.dp),
+                    )
+                    if (option.id == palette.id) Icon(Icons.Check, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeneralSection() {
+    val context = LocalContext.current
+    val host = LocalHost.current
+    var sheet by remember { mutableStateOf<String?>(null) }
+    val running = Setup.running
+
+    val language = host.language()
+    if (language != null) {
+        SettingRow(stringResource(R.string.set_language)) {
+            SelectTrigger(
+                when {
+                    language.startsWith("pt") -> "Português (Portugal)"
+                    language.startsWith("en") -> "English"
+                    else -> stringResource(R.string.set_language_system)
+                },
+            ) { sheet = "language" }
+        }
+    }
+    SettingRow(
+        stringResource(R.string.set_accounts),
+        hint = stringResource(R.string.set_accounts_count, Accounts.list.size),
+    ) {
+        GhostButton(stringResource(R.string.action_manage)) { Nav.push(Route.AccountList) }
+    }
+
+    GroupTitle(stringResource(R.string.set_clis))
+    Cli.entries.forEach { cli ->
+        val version = Setup.versions[cli]
+        val step = Setup.cliSteps[cli]
+        SettingRow(
+            cli.label,
+            hint = when {
+                step == StepState.Running -> stringResource(R.string.set_cli_installing)
+                step == StepState.Failed -> stringResource(R.string.set_cli_failed)
+                version != null -> "v$version"
+                else -> stringResource(R.string.set_cli_missing, cli.installedMb)
+            },
+        ) {
+            if (version != null) {
+                Toggle(Settings.enabled(cli), cli.label) { Settings.setEnabled(cli, it) }
+            } else {
+                GhostButton(stringResource(R.string.action_install), enabled = !running) { Setup.installCli(context, cli) }
+            }
+        }
+    }
+    SettingRow(
+        stringResource(R.string.set_cli_updates),
+        hint = when {
+            running -> Setup.lastLine.ifBlank { stringResource(R.string.set_cli_installing) }.take(80)
+            Sessions.runningCount > 0 -> stringResource(R.string.set_cli_updates_busy)
+            else -> null
+        },
+    ) {
+        GhostButton(stringResource(R.string.set_update_now), enabled = !running && Sessions.runningCount == 0) {
+            Setup.updateAll(context)
+        }
+    }
+    if (!running) {
+        Setup.failure?.let { failure ->
+            Block(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), kind = BlockKind.Error) {
+                Text(stringResource(R.string.set_failed), color = LocalArgos.current.error, fontSize = 14.sp)
+                if (Settings.devMode.value) {
+                    Text(
+                        failure.takeLast(900),
+                        color = LocalArgos.current.text1,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    GroupTitle(stringResource(R.string.set_navigation))
+    SettingRow(stringResource(R.string.set_open_on)) {
+        SelectTrigger(
+            stringResource(
+                when (Settings.openOn.value) {
+                    "chat" -> R.string.nav_chat
+                    "last" -> R.string.set_open_last
+                    else -> R.string.nav_home
+                },
+            ),
+        ) { sheet = "open" }
+    }
+
+    when (sheet) {
+        "language" -> OptionSheet(
+            stringResource(R.string.set_language),
+            listOf(
+                Option("", stringResource(R.string.set_language_system)),
+                Option("en", "English"),
+                Option("pt-PT", "Português (Portugal)"),
+            ),
+            when {
+                language == null || language.isEmpty() -> ""
+                language.startsWith("pt") -> "pt-PT"
+                else -> "en"
+            },
+            onDismiss = { sheet = null },
+        ) {
+            sheet = null
+            host.setLanguage(it)
+        }
+        "open" -> OptionSheet(
+            stringResource(R.string.set_open_on),
+            listOf(
+                Option("home", stringResource(R.string.nav_home)),
+                Option("chat", stringResource(R.string.nav_chat)),
+                Option("last", stringResource(R.string.set_open_last)),
+            ),
+            Settings.openOn.value,
+            onDismiss = { sheet = null },
+        ) {
+            Settings.openOn.value = it
+            sheet = null
+        }
+    }
+}
+
+@Composable
+private fun SystemSection() {
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val running = Setup.running
+    val shellTitle = stringResource(R.string.alpha_shell)
+    var allowed by remember { mutableStateOf(host.notificationsAllowed()) }
+
+    SettingRow(
+        stringResource(R.string.set_base),
+        hint = stringResource(if (running) R.string.set_base_working else R.string.set_base_ok),
+    ) {
+        GhostButton(stringResource(R.string.set_repair), enabled = !running) { Setup.start(context) }
+    }
+    if (Updater.enabled(context)) {
+        val state = Updater.state
+        SettingRow(
+            stringResource(R.string.set_app_updates),
+            hint = when (state) {
+                Updater.State.Idle -> stringResource(R.string.upd_idle)
+                Updater.State.Checking -> stringResource(R.string.upd_checking)
+                Updater.State.UpToDate -> stringResource(R.string.upd_none)
+                is Updater.State.Available ->
+                    if (Sessions.runningCount > 0) {
+                        stringResource(R.string.upd_sessions)
+                    } else {
+                        stringResource(R.string.upd_available, state.version)
+                    }
+                is Updater.State.Downloading -> stringResource(R.string.upd_downloading, state.percent)
+                Updater.State.Installing -> stringResource(R.string.upd_installing)
+                is Updater.State.Failed -> stringResource(R.string.upd_failed, state.message)
+            },
+        ) {
+            if (state is Updater.State.Available) {
+                GhostButton(stringResource(R.string.action_install), enabled = Sessions.runningCount == 0) {
+                    Updater.install(context, state)
+                }
+            } else {
+                GhostButton(
+                    stringResource(R.string.set_check),
+                    enabled = state !is Updater.State.Checking && state !is Updater.State.Downloading &&
+                        state !is Updater.State.Installing,
+                ) { Updater.check(context, manual = true) }
+            }
+        }
+    } else {
+        SettingRow(stringResource(R.string.set_app_updates), hint = stringResource(R.string.upd_test_build)) {}
+    }
+
+    GroupTitle(stringResource(R.string.set_sessions))
+    SettingRow(stringResource(R.string.set_background), hint = stringResource(R.string.set_background_hint)) {}
+    SettingRow(
+        stringResource(R.string.set_notifications),
+        hint = stringResource(if (allowed) R.string.set_notifications_on else R.string.set_notifications_off),
+    ) {
+        if (!allowed) {
+            GhostButton(stringResource(R.string.action_allow)) {
+                host.askForNotifications()
+                allowed = host.notificationsAllowed()
+            }
+        }
+    }
+
+    if (Settings.devMode.value && (Settings.alphaShell.value || Settings.alphaDiagnostics.value)) {
+        GroupTitle(stringResource(R.string.set_developer))
+        if (Settings.alphaShell.value) {
+            SettingRow(stringResource(R.string.alpha_shell), hint = stringResource(R.string.alpha_shell_hint)) {
+                GhostButton(stringResource(R.string.action_open)) { Nav.open(Sessions.openShell(context, shellTitle)) }
+            }
+        }
+        if (Settings.alphaDiagnostics.value) {
+            SettingRow(stringResource(R.string.alpha_diagnostics), hint = stringResource(R.string.alpha_diagnostics_hint)) {
+                GhostButton(stringResource(R.string.action_open), onClick = host.openDiagnostics)
+            }
+        }
+    }
+}
+
+/**
+ * The version, as at the foot of the desktop app's settings. Seven taps on it
+ * within four seconds turn developer mode on; the tool icon then opens Alpha.
+ */
+@Composable
+private fun VersionBar() {
+    val c = LocalArgos.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    var taps by remember { mutableIntStateOf(0) }
+    var firstTap by remember { mutableLongStateOf(0L) }
+    var alpha by remember { mutableStateOf(false) }
+    val dev = Settings.devMode.value
+    val state = Updater.state
+
+    Column(Modifier.fillMaxWidth().background(c.bg0)) {
+        Hairline()
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clickable(remember { MutableInteractionSource() }, indication = null) {
+                        if (dev) return@clickable
+                        val now = System.currentTimeMillis()
+                        if (now - firstTap > 4000) {
+                            firstTap = now
+                            taps = 0
+                        }
+                        taps++
+                        if (taps >= 7) {
+                            taps = 0
+                            Settings.devMode.value = true
+                        }
+                    }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("v${host.version}", color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    " · " + when {
+                        !dev && taps >= 4 -> stringResource(R.string.dev_taps_left, 7 - taps)
+                        dev -> stringResource(R.string.dev_on)
+                        state is Updater.State.Available -> stringResource(R.string.upd_available, state.version)
+                        state is Updater.State.Checking -> stringResource(R.string.upd_checking)
+                        else -> stringResource(R.string.upd_none)
+                    },
+                    color = c.text2,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (Updater.enabled(context)) {
+                IconBtn(Icons.Refresh, stringResource(R.string.set_check)) { Updater.check(context, manual = true) }
+            }
+            if (dev) IconBtn(Icons.Tool, "Alpha", tint = c.accent) { alpha = true }
+        }
+    }
+
+    if (alpha) {
+        Sheet(
+            "Alpha",
+            onDismiss = { alpha = false },
+            badge = { Chip(stringResource(R.string.alpha_count, Settings.alphaOn, Settings.ALPHA_TOTAL)) },
+        ) {
+            Text(
+                stringResource(R.string.alpha_body),
+                color = c.text1,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+            Hairline(Modifier.padding(horizontal = 16.dp))
+            SettingRow(stringResource(R.string.alpha_planner), hint = stringResource(R.string.alpha_planner_hint)) {
+                Toggle(Settings.alphaPlanner.value, stringResource(R.string.alpha_planner)) { Settings.alphaPlanner.value = it }
+            }
+            SettingRow(stringResource(R.string.alpha_shell), hint = stringResource(R.string.alpha_shell_hint)) {
+                Toggle(Settings.alphaShell.value, stringResource(R.string.alpha_shell)) { Settings.alphaShell.value = it }
+            }
+            SettingRow(stringResource(R.string.alpha_diagnostics), hint = stringResource(R.string.alpha_diagnostics_hint)) {
+                Toggle(Settings.alphaDiagnostics.value, stringResource(R.string.alpha_diagnostics)) {
+                    Settings.alphaDiagnostics.value = it
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                GhostButton(stringResource(R.string.dev_off)) {
+                    alpha = false
+                    Settings.devMode.value = false
+                }
+            }
+        }
+    }
+}

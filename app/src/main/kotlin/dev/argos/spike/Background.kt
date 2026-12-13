@@ -13,6 +13,9 @@ object Background {
     /** The installation, which can take minutes and must not hold up [io]. */
     val setup: ExecutorService = Executors.newSingleThreadExecutor()
 
+    /** Network checks that may wait for a timeout. */
+    val net: ExecutorService = Executors.newFixedThreadPool(3)
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun main(block: () -> Unit) {
