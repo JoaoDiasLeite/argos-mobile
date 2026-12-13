@@ -8,6 +8,7 @@ the **spikes** only: a throwaway test app, not the product.
 |---|---|---|
 | 1 | Do downloaded Linux binaries run under proot? | PASS on a Galaxy S23, Android 17 (`docs/spike-1-result.md`) |
 | 2 | Does the official Claude Code binary start there, unmodified? | PASS, including sign-in and a real turn with a shell tool and a search (`docs/spike-2-result.md`) |
+| 5 | Is the CLI's own screen usable in a real terminal on the phone? | Not run yet |
 
 ## Spike 1: do downloaded Linux binaries run under proot?
 
@@ -53,21 +54,34 @@ The second half needs your Claude account:
 2. **Real turn** sends one small prompt on your plan and passes when the CLI runs a
    shell command and a search and answers.
 
-The terminal is not an emulator: it strips escape sequences and shows what is left, so
-screens that redraw appear as repeated text. It is only there to get through sign-in.
+## Spike 5: is the CLI's own screen usable on the phone?
+
+**Claude** opens the interactive CLI in a real terminal emulator
+([termlib](https://github.com/connectbot/termlib), from ConnectBot) on a pty; **Sign in**
+opens `claude auth login` in the same screen. Two ways to type, switched at the top
+without restarting the program:
+
+- **Chat**: write in the message box; **Send** pastes the text and presses Enter.
+- **Terminal**: tap the terminal and the phone keyboard types straight into the program.
+
+The key row (Esc, Tab, Ctrl, arrows, Enter) works in both. Ctrl applies to the next
+key. Things to try: the first-run screens, a prompt with a permission question, a long
+answer while scrolling, opening and closing the keyboard (the program must redraw to
+the new size), rotating, pinch to zoom, tapping a link, a slash command menu.
 
 ## Run it
 
 1. Open the latest run of the **build** workflow under Actions and download the
-   `argos-spike-1-apk` artifact.
+   `argos-spike-apk` artifact.
 2. Unzip it and install `app-debug.apk` on the phone (allow installs from the app you
    open it with).
 3. On Wi-Fi, open **Argos spikes** and tap **Spike 1**, then **Spike 2**.
 4. Tap **Share** or **Copy log** and keep the whole log, including the device lines at
    the top.
 
-**Reset + spike 1** deletes the rootfs first. Each CI build is signed with a new debug
-key, so uninstall the old copy before installing a newer build.
+**Reset + spike 1** deletes the rootfs first. Builds are signed with the debug key in
+the repository (`spike-debug.keystore`), so a newer build installs over an older one
+and keeps the rootfs and the sign-in.
 
 ## Build it yourself
 
