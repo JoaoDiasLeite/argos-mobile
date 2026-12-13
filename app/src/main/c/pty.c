@@ -3,6 +3,7 @@
  *
  *   spawn(argv, env, rows, cols) -> [master fd, child pid]
  *   waitFor(pid)                 -> exit status, or 128 + signal
+ *   resize(fd, rows, cols)       -> tells the program its window changed
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -116,4 +117,12 @@ Java_dev_argos_spike_Pty_waitFor(JNIEnv *env, jclass cls, jint pid) {
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
     return -1;
+}
+
+JNIEXPORT void JNICALL
+Java_dev_argos_spike_Pty_resize(JNIEnv *env, jclass cls, jint fd, jint rows, jint cols) {
+    (void)env;
+    (void)cls;
+    struct winsize size = {.ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols};
+    ioctl(fd, TIOCSWINSZ, &size);
 }

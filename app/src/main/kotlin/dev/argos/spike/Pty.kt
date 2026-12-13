@@ -13,4 +13,8 @@ object Pty {
     /** Blocks until the process ends. Returns its exit status, or 128 + signal. */
     @JvmStatic
     external fun waitFor(pid: Int): Int
+
+    /** Sets the window size of the terminal behind [fd]; the program gets SIGWINCH. */
+    @JvmStatic
+    external fun resize(fd: Int, rows: Int, cols: Int)
 }
