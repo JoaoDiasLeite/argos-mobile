@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.connectbot.terminal.TerminalEmulator
 import org.connectbot.terminal.TerminalEmulatorFactory
 import java.io.FileInputStream
@@ -53,6 +54,9 @@ class PtySession(
             onResize = { size -> Pty.resize(master.fd, size.rows, size.columns) },
             autoDetectUrls = true,
         )
+        // The factory's colours reach the Compose side only; without this the
+        // emulator itself keeps painting black behind every cell.
+        emulator.setDefaultColors(foreground.toArgb(), background.toArgb())
         thread(name = "pty-reader") {
             val fromProgram = FileInputStream(master.fileDescriptor)
             val buffer = ByteArray(16 * 1024)
