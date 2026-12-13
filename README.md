@@ -1,14 +1,40 @@
 # Argos for Android
 
 The Android port of [Argos](https://github.com/JoaoDiasLeite/argos). The plan is in
-the Argos repository, `docs/ANDROID_PORT_PLAN.md`. This repository currently holds
-the **spikes** only: a throwaway test app, not the product.
+the Argos repository, `docs/ANDROID_PORT_PLAN.md`.
+
+Argos runs the official Claude Code CLI on the phone itself, in a small Linux
+environment (Alpine under proot): no Termux, no computer left on somewhere else.
+It is an early development build.
+
+## The app
+
+- **Conversations**: start a conversation or resume an earlier one. Each is the CLI's
+  own screen in a real terminal ([termlib](https://github.com/connectbot/termlib)),
+  with two ways to type, switched without restarting the program: **Chat** (a message
+  box; Send pastes the text and presses Enter) and **Terminal** (the phone keyboard
+  types straight into the program). A key row has Esc, Tab, Shift+Tab, Ctrl, Ctrl+C,
+  the arrows and Enter. Conversations keep running when the app is in the background,
+  with a notification.
+- **Accounts**: several sign-ins side by side, each in its own folder. Sign-in is the
+  CLI's own flow. Argos never opens the files in an account's folder; it asks the CLI
+  whether it is signed in.
+- **System**: the first-run installation (base system, tools, the official Claude Code
+  package from npm, unmodified) and later updates. **Diagnostics** opens the spikes
+  below.
+
+Not there yet: Codex and Gemini CLI, projects and folders, a wake lock for long turns
+with the screen off, a release build.
+
+## The spikes
+
+Run on a phone to prove the approach before the app was written; kept as diagnostics.
 
 | Spike | Question | Result |
 |---|---|---|
 | 1 | Do downloaded Linux binaries run under proot? | PASS on a Galaxy S23, Android 17 (`docs/spike-1-result.md`) |
 | 2 | Does the official Claude Code binary start there, unmodified? | PASS, including sign-in and a real turn with a shell tool and a search (`docs/spike-2-result.md`) |
-| 5 | Is the CLI's own screen usable in a real terminal on the phone? | Not run yet |
+| 5 | Is the CLI's own screen usable in a real terminal on the phone? | Draws and takes input on the same phone; not yet tested in full |
 
 ## Spike 1: do downloaded Linux binaries run under proot?
 
@@ -54,30 +80,17 @@ The second half needs your Claude account:
 2. **Real turn** sends one small prompt on your plan and passes when the CLI runs a
    shell command and a search and answers.
 
-## Spike 5: is the CLI's own screen usable on the phone?
-
-**Claude** opens the interactive CLI in a real terminal emulator
-([termlib](https://github.com/connectbot/termlib), from ConnectBot) on a pty; **Sign in**
-opens `claude auth login` in the same screen. Two ways to type, switched at the top
-without restarting the program:
-
-- **Chat**: write in the message box; **Send** pastes the text and presses Enter.
-- **Terminal**: tap the terminal and the phone keyboard types straight into the program.
-
-The key row (Esc, Tab, Ctrl, arrows, Enter) works in both. Ctrl applies to the next
-key. Things to try: the first-run screens, a prompt with a permission question, a long
-answer while scrolling, opening and closing the keyboard (the program must redraw to
-the new size), rotating, pinch to zoom, tapping a link, a slash command menu.
-
 ## Run it
 
 1. Open the latest run of the **build** workflow under Actions and download the
    `argos-spike-apk` artifact.
 2. Unzip it and install `app-debug.apk` on the phone (allow installs from the app you
    open it with).
-3. On Wi-Fi, open **Argos spikes** and tap **Spike 1**, then **Spike 2**.
-4. Tap **Share** or **Copy log** and keep the whole log, including the device lines at
-   the top.
+3. On Wi-Fi, open **Argos**, go to **System** and tap **Install**.
+4. In **Accounts**, sign in. Then start a conversation.
+
+For the spikes, open **System**, then **Diagnostics**; **Share** or **Copy log** gives
+the whole log, including the device lines at the top.
 
 **Reset + spike 1** deletes the rootfs first. Builds are signed with the debug key in
 the repository (`spike-debug.keystore`), so a newer build installs over an older one

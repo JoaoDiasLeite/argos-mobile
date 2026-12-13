@@ -23,8 +23,10 @@ import kotlin.concurrent.thread
 class PtySession(
     context: Context,
     command: String,
+    environment: Map<String, String>,
     foreground: Color,
     background: Color,
+    private val onExit: () -> Unit = {},
 ) {
     /** Null while the program runs; its exit status afterwards. */
     var exitStatus by mutableStateOf<Int?>(null)
@@ -38,9 +40,9 @@ class PtySession(
     val emulator: TerminalEmulator
 
     init {
-        val spike = Spike(context) { }
-        val argv = spike.guestArgv("mkdir -p /root/work && cd /root/work && exec $command")
-        val env = spike.guestEnv(Spike.CLAUDE_ENV).map { (k, v) -> "$k=$v" }
+        val guest = Guest(context)
+        val argv = guest.argv("mkdir -p /root/work && cd /root/work && exec $command")
+        val env = guest.env(environment).map { (k, v) -> "$k=$v" }
         val started = Pty.spawn(argv.toTypedArray(), env.toTypedArray(), 24, 80)
         master = ParcelFileDescriptor.adoptFd(started[0])
         pid = started[1]
@@ -71,12 +73,23 @@ class PtySession(
             } catch (_: IllegalStateException) {
                 // The emulator was closed under us while the screen went away.
             }
-            exitStatus = Pty.waitFor(pid)
+            val status = Pty.waitFor(pid)
+            Background.main {
+                exitStatus = status
+                onExit()
+            }
         }
     }
 
+    @Volatile
+    private var closed = false
+
+    /** False once the session was closed; the emulator must not be used then. */
+    val usable: Boolean get() = !closed && exitStatus == null
+
     /** Raw bytes to the program, in order, off the calling thread. */
     fun send(bytes: ByteArray) {
+        if (closed) return
         writer.execute {
             try {
                 toProgram.write(bytes)
@@ -87,6 +100,8 @@ class PtySession(
     }
 
     fun close() {
+        if (closed) return
+        closed = true
         if (exitStatus == null) android.os.Process.killProcess(pid)
         writer.shutdown()
         try {

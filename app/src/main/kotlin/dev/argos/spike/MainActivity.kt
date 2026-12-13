@@ -14,7 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
 
-/** One screen: run the spike, read the log, copy or share it. */
+/** Diagnostics: the spikes that proved the approach, kept to test a new phone. */
 class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val buffer = StringBuilder()
@@ -55,14 +55,6 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(send, "Share log"))
             }
         }
-        val signIn = Button(this).apply {
-            text = "Sign in"
-            setOnClickListener { openTerminal("claude auth login") }
-        }
-        val terminal = Button(this).apply {
-            text = "Claude"
-            setOnClickListener { openTerminal("claude") }
-        }
         val turn = Button(this).apply {
             text = "Real turn"
             setOnClickListener { start { it.runTurn() } }
@@ -75,7 +67,7 @@ class MainActivity : Activity() {
         }
         val logBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            listOf(signIn, terminal, copy, share).forEach { addView(it) }
+            listOf(copy, share).forEach { addView(it) }
         }
         log = TextView(this).apply {
             typeface = Typeface.MONOSPACE
@@ -85,9 +77,8 @@ class MainActivity : Activity() {
                 "Downloads about 4 MB, then some tens of MB of packages.\n\n" +
                 "Spike 2: does the official Claude Code binary start there?\n" +
                 "Needs spike 1 first. Downloads about 160 MB and uses about 330 MB. Use Wi-Fi.\n\n" +
-                "Sign in, then Real turn: the rest of spike 2. Real turn sends one small\n" +
-                "prompt on your plan.\n\n" +
-                "Claude: spike 5, the CLI's own screen in a real terminal emulator.\n"
+                "Real turn: the rest of spike 2, for the default account once it is signed in.\n" +
+                "It sends one small prompt on your plan.\n"
         }
         scroll = ScrollView(this).apply { addView(log) }
         val root = LinearLayout(this).apply {
@@ -107,12 +98,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         SpikeApp.takeFailure(this)?.let { append("\n--- last failure ---\n$it") }
-    }
-
-    private fun openTerminal(command: String) {
-        startActivity(
-            Intent(this, TerminalActivity::class.java).putExtra(TerminalActivity.EXTRA_COMMAND, command),
-        )
     }
 
     private fun start(body: (Spike) -> Unit) {
