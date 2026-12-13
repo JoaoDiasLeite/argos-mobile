@@ -1,4 +1,6 @@
-# Spike 2 result, first half: PASS
+# Spike 2 result: PASS
+
+## First half: the binary starts
 
 Run on 2026-12-13 on the same Galaxy S23 (SM-S911B, Android 17, API 37), with the
 build of the first `feat/spike-2` commit. That build targets API 37, and its step 1
@@ -18,15 +20,34 @@ All six steps passed:
 So the musl loader, the single-file runtime and its use of the kernel all work under
 proot on this phone, with seccomp acceleration on.
 
-## Still open: sign-in and a real turn
+## Second half: sign-in and a real turn, PASS
 
-The plan's pass mark for spike 2 is a completed turn that uses a shell tool and a
-search. The second build adds what that needs:
+Run the same day with the build of commit `25d798d`.
 
-- **Sign in** opens a crude terminal on a real pty and runs `claude auth login`, the
-  CLI's own flow. The app never sees or stores the credentials.
-- **Real turn** then checks `claude auth status` and sends one small prompt that must
-  run `uname -a` through the Bash tool and search `/etc/os-release` with Grep.
+- **Sign-in works on a pty.** `claude auth login` ran in the crude terminal, printed its
+  link, took the pasted code and ended with `Login successful`, exit 0. The CLI then
+  reports `"loggedIn": true`, `"authMethod": "claude.ai"`. The return from the browser
+  was by pasted code; the automatic localhost return was not exercised.
+- **A real turn completes with both tools.** The prompt asked for the SHA-256 of a
+  random token through the Bash tool and a Grep of `/etc/os-release`. The answer held
+  the right hash (checked independently) and `PRETTY_NAME="Alpine Linux v3.24"`.
+  8.6 s wall clock, peak memory about 181 MB, exit 0.
 
-Not covered by either half: the interactive screen of the CLI in a proper terminal
-emulator (spike 5), long sessions and background limits (spike 4).
+Two things found on the way:
+
+- **The CLI needs bash or zsh.** With only busybox `ash` the Bash tool fails with
+  `No suitable shell found`. The rootfs must carry `bash`, and sessions must set
+  `SHELL=/bin/bash`.
+- **The first version of the check passed wrongly.** It looked for the words "Linux"
+  and "Alpine", which the model's explanation of the failure also contained. The check
+  now needs output the model cannot produce without running the command.
+
+One line to watch: an earlier run printed
+`[mcp-sdk] SEP-2352: stored OAuth credential has no 'issuer' stamp`. The turn went on
+normally and the line did not appear in the passing run.
+
+## Not covered
+
+The interactive screen of the CLI in a proper terminal emulator (spike 5), long
+sessions and background limits (spike 4), and the automatic return from the browser
+at sign-in (spike 7).

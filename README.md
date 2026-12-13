@@ -7,7 +7,7 @@ the **spikes** only: a throwaway test app, not the product.
 | Spike | Question | Result |
 |---|---|---|
 | 1 | Do downloaded Linux binaries run under proot? | PASS on a Galaxy S23, Android 17 (`docs/spike-1-result.md`) |
-| 2 | Does the official Claude Code binary start there, unmodified? | Starts: PASS (`docs/spike-2-result.md`). Sign-in and a real turn: not run yet |
+| 2 | Does the official Claude Code binary start there, unmodified? | PASS, including sign-in and a real turn with a shell tool and a search (`docs/spike-2-result.md`) |
 
 ## Spike 1: do downloaded Linux binaries run under proot?
 
