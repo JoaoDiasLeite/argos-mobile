@@ -4,12 +4,9 @@
     <string name="nav_conversations">Conversations</string>
     <string name="nav_accounts">Accounts</string>
     <string name="nav_system">System</string>
-    <string name="conv_active_account">Active account: %1$s · Claude Code</string>
     <string name="conv_not_ready_title">Argos is not set up yet</string>
     <string name="conv_not_ready_body">Install the base system and Claude Code first. They run on this phone, without Termux.</string>
     <string name="conv_go_system">Open System</string>
-    <string name="conv_signed_out">The active account is not signed in.</string>
-    <string name="conv_go_accounts">Open Accounts</string>
     <string name="conv_running">Running</string>
     <string name="conv_ended">Ended</string>
     <string name="conv_empty">No conversations open.</string>
@@ -17,7 +14,6 @@
     <string name="conv_resume">Resume a previous one</string>
     <string name="conv_title">Conversation %1$d</string>
     <string name="conv_resumed_title">Resumed %1$d</string>
-    <string name="conv_row_detail">Claude Code · %1$s</string>
     <string name="state_running">running</string>
     <string name="state_exited">exited with code %1$d</string>
     <string name="action_close">Close</string>
@@ -32,8 +28,6 @@
     <string name="composer_hint">Message for the CLI</string>
     <string name="composer_send">Send</string>
     <string name="acc_subtitle">Each account has its own folder and its own sign-in</string>
-    <string name="acc_active">Active</string>
-    <string name="acc_use">Use</string>
     <string name="acc_sign_in">Sign in</string>
     <string name="acc_sign_out">Sign out</string>
     <string name="acc_remove">Remove</string>
@@ -50,7 +44,6 @@
     <string name="acc_remove_body">Its folder is deleted from this phone, with the sign-in and the history of its conversations.</string>
     <string name="acc_default_name">Personal</string>
     <string name="acc_sign_in_title">Sign in · %1$s</string>
-    <string name="acc_needs_setup">Install the system first, in System.</string>
     <string name="sys_subtitle_ready">Everything runs on this phone, without Termux.</string>
     <string name="sys_subtitle_setup">Only the first time. The CLI runs on this phone, without Termux.</string>
     <string name="sys_steps">Steps</string>
@@ -78,4 +71,13 @@
     <string name="notif_sessions">Conversations running: %1$d</string>
     <string name="notif_setup">Installing</string>
     <string name="diag_label">Argos diagnostics</string>
+    <string name="conv_subtitle">The CLIs run on this phone</string>
+    <string name="conv_pick_title">Which CLI and account?</string>
+    <string name="conv_row_detail">%1$s · %2$s</string>
+    <string name="acc_state_in_cli">Sign-in happens inside the CLI, the first time it opens</string>
+    <string name="acc_cli_missing">Not installed. Install it in System.</string>
+    <string name="sys_other">Other CLIs</string>
+    <string name="sys_cli_missing">Not installed · about %1$d MB</string>
+    <string name="sys_cli_installed">Version %1$s</string>
+    <string name="sys_update_short">Update</string>
 </resources>

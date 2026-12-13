@@ -179,32 +179,36 @@ private fun ConversationsScreen(
 ) {
     val c = LocalArgos.current
     val context = LocalContext.current
-    val account = Accounts.active
     val ready = Setup.ready
-    val signedOut = Accounts.auth[account.id] == AuthState.SignedOut
     val newTitle = stringResource(R.string.conv_title, Sessions.nextNumber.toInt())
     val resumedTitle = stringResource(R.string.conv_resumed_title, Sessions.nextNumber.toInt())
+    // Null: no question open. Otherwise, whether the question is for a resume.
+    var picking by remember { mutableStateOf<Boolean?>(null) }
 
-    fun start(command: String, title: String) {
+    fun choices(resume: Boolean) = Accounts.list.filter {
+        Setup.versions.containsKey(it.cli) && (!resume || it.cli.resumeCommand != null)
+    }
+
+    fun start(account: Account, resume: Boolean) {
+        val command = if (resume) account.cli.resumeCommand ?: return else account.cli.command
+        val title = if (resume) resumedTitle else newTitle
         onStarted(Sessions.open(context, account, command, title, DarkColors.text0, DarkColors.bg0))
+    }
+
+    fun ask(resume: Boolean) {
+        val options = choices(resume)
+        if (options.size == 1) start(options.first(), resume) else if (options.isNotEmpty()) picking = resume
     }
 
     ScreenColumn(
         footer = {
             if (ready) {
-                PrimaryButton(stringResource(R.string.conv_new), Modifier.fillMaxWidth()) {
-                    start("claude", newTitle)
-                }
-                SecondaryButton(stringResource(R.string.conv_resume), Modifier.fillMaxWidth()) {
-                    start("claude --resume", resumedTitle)
-                }
+                PrimaryButton(stringResource(R.string.conv_new), Modifier.fillMaxWidth()) { ask(false) }
+                SecondaryButton(stringResource(R.string.conv_resume), Modifier.fillMaxWidth()) { ask(true) }
             }
         },
     ) {
-        ScreenTitle(
-            stringResource(R.string.nav_conversations),
-            stringResource(R.string.conv_active_account, account.name),
-        )
+        ScreenTitle(stringResource(R.string.nav_conversations), stringResource(R.string.conv_subtitle))
         if (!ready) {
             Card {
                 Text(stringResource(R.string.conv_not_ready_title), color = c.text0, fontWeight = FontWeight.SemiBold)
@@ -217,14 +221,6 @@ private fun ConversationsScreen(
                 PrimaryButton(stringResource(R.string.conv_go_system)) { onGoTo(TAB_SYSTEM) }
             }
             return@ScreenColumn
-        }
-        if (signedOut) {
-            Card {
-                Text(stringResource(R.string.conv_signed_out), color = c.warn, fontSize = 14.sp)
-                Spacer(Modifier.height(10.dp))
-                SecondaryButton(stringResource(R.string.conv_go_accounts)) { onGoTo(TAB_ACCOUNTS) }
-            }
-            Spacer(Modifier.height(12.dp))
         }
         val running = Sessions.list.filter { it.pty.exitStatus == null }
         val ended = Sessions.list.filter { it.pty.exitStatus != null }
@@ -239,6 +235,37 @@ private fun ConversationsScreen(
             SectionLabel(stringResource(R.string.conv_ended))
             ended.forEach { SessionRow(it, onOpen) }
         }
+    }
+
+    picking?.let { resume ->
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            title = { Text(stringResource(R.string.conv_pick_title)) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    choices(resume).forEach { account ->
+                        SecondaryButton(
+                            stringResource(R.string.conv_row_detail, account.cli.label, account.name),
+                            Modifier.fillMaxWidth(),
+                        ) {
+                            picking = null
+                            start(account, resume)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { picking = null }) {
+                    Text(stringResource(R.string.action_cancel), color = c.text0)
+                }
+            },
+            shape = SurfaceShape,
+            containerColor = c.bg1,
+        )
     }
 }
 
@@ -267,7 +294,7 @@ private fun SessionRow(session: Session, onOpen: (Session) -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(R.string.conv_row_detail, session.account.name),
+                stringResource(R.string.conv_row_detail, session.account.cli.label, session.account.name),
                 color = c.text1,
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -293,12 +320,11 @@ private fun SessionRow(session: Session, onOpen: (Session) -> Unit) {
 private fun AccountsScreen(onStarted: (Session?) -> Unit) {
     val c = LocalArgos.current
     val context = LocalContext.current
-    val ready = Setup.ready
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Account?>(null) }
 
-    LaunchedEffect(ready) {
-        if (ready && Accounts.list.any { Accounts.auth[it.id] == null }) Accounts.refreshAll(context)
+    LaunchedEffect(Setup.versions.size) {
+        if (Accounts.list.any { Accounts.auth[it.id] == null }) Accounts.refreshAll(context)
     }
 
     ScreenColumn(
@@ -307,86 +333,26 @@ private fun AccountsScreen(onStarted: (Session?) -> Unit) {
         },
     ) {
         ScreenTitle(stringResource(R.string.nav_accounts), stringResource(R.string.acc_subtitle))
-        if (!ready) {
-            Text(
-                stringResource(R.string.acc_needs_setup),
-                color = c.warn,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-        }
-        SectionLabel("Claude Code")
-        Accounts.list.forEach { account ->
-            val state = Accounts.auth[account.id] ?: AuthState.Unknown
-            val active = account.id == Accounts.activeId
-            val signInTitle = stringResource(R.string.acc_sign_in_title, account.name)
-            Card(Modifier.padding(bottom = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            account.name,
-                            color = c.text0,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            when (state) {
-                                AuthState.Unknown -> stringResource(R.string.acc_state_unknown)
-                                AuthState.Checking -> stringResource(R.string.acc_state_checking)
-                                AuthState.SignedOut -> stringResource(R.string.acc_state_out)
-                                is AuthState.SignedIn ->
-                                    if (state.plan == null) {
-                                        stringResource(R.string.acc_state_in)
-                                    } else {
-                                        stringResource(R.string.acc_state_in_plan, state.plan)
-                                    }
-                            },
-                            color = when (state) {
-                                is AuthState.SignedIn -> c.success
-                                AuthState.SignedOut -> c.warn
-                                else -> c.text2
-                            },
-                            fontSize = 13.sp,
-                        )
-                    }
-                    if (active) {
-                        Text(stringResource(R.string.acc_active), color = c.text1, fontSize = 13.sp)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!active) {
-                        SecondaryButton(stringResource(R.string.acc_use)) { Accounts.setActive(context, account) }
-                    }
-                    if (state is AuthState.SignedIn) {
-                        SecondaryButton(stringResource(R.string.acc_sign_out), enabled = ready) {
-                            Accounts.signOut(context, account)
-                        }
-                    } else {
-                        SecondaryButton(
-                            stringResource(R.string.acc_sign_in),
-                            enabled = ready && state != AuthState.Checking,
-                        ) {
-                            val app = context.applicationContext
-                            onStarted(
-                                Sessions.open(
-                                    context,
-                                    account,
-                                    "claude auth login",
-                                    signInTitle,
-                                    DarkColors.text0,
-                                    DarkColors.bg0,
-                                    onExit = { Accounts.refresh(app, account) },
-                                ),
-                            )
-                        }
-                    }
-                    if (Accounts.list.size > 1) {
-                        SecondaryButton(stringResource(R.string.acc_remove), danger = true) { removing = account }
-                    }
-                }
+        Cli.entries.forEach { cli ->
+            val installed = Setup.versions.containsKey(cli)
+            val accounts = Accounts.list.filter { it.cli == cli }
+            SectionLabel(cli.label)
+            if (!installed) {
+                Text(
+                    stringResource(R.string.acc_cli_missing),
+                    color = c.text2,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            accounts.forEach { account ->
+                AccountCard(
+                    account = account,
+                    installed = installed,
+                    removable = accounts.size > 1,
+                    onStarted = onStarted,
+                    onRemove = { removing = account },
+                )
             }
         }
         Text(
@@ -399,23 +365,40 @@ private fun AccountsScreen(onStarted: (Session?) -> Unit) {
 
     if (adding) {
         var name by remember { mutableStateOf("") }
+        var cli by remember { mutableStateOf(Cli.CLAUDE) }
         AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text(stringResource(R.string.acc_add)) },
             text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(40) },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.acc_add_name)) },
-                    shape = SurfaceShape,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Cli.entries.forEach { option ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp)
+                                .clip(ControlShape)
+                                .background(if (option == cli) c.bg3 else c.bg1)
+                                .clickable { cli = option }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(option.label, color = if (option == cli) c.text0 else c.text1, fontSize = 14.sp)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(40) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.acc_add_name)) },
+                        shape = SurfaceShape,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
                     enabled = name.isNotBlank(),
                     onClick = {
-                        Accounts.add(context, name)
+                        Accounts.add(context, cli, name)
                         adding = false
                     },
                 ) { Text(stringResource(R.string.acc_add_confirm)) }
@@ -449,6 +432,85 @@ private fun AccountsScreen(onStarted: (Session?) -> Unit) {
             shape = SurfaceShape,
             containerColor = c.bg1,
         )
+    }
+}
+
+@Composable
+private fun AccountCard(
+    account: Account,
+    installed: Boolean,
+    removable: Boolean,
+    onStarted: (Session?) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val c = LocalArgos.current
+    val context = LocalContext.current
+    val cli = account.cli
+    val state = Accounts.auth[account.id] ?: AuthState.Unknown
+    val signInTitle = stringResource(R.string.acc_sign_in_title, account.name)
+    Card(Modifier.padding(bottom = 8.dp)) {
+        Text(
+            account.name,
+            color = c.text0,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            when {
+                cli.statusCommand == null -> stringResource(R.string.acc_state_in_cli)
+                state == AuthState.Checking -> stringResource(R.string.acc_state_checking)
+                state == AuthState.SignedOut -> stringResource(R.string.acc_state_out)
+                state is AuthState.SignedIn ->
+                    if (state.plan == null) {
+                        stringResource(R.string.acc_state_in)
+                    } else {
+                        stringResource(R.string.acc_state_in_plan, state.plan)
+                    }
+                else -> stringResource(R.string.acc_state_unknown)
+            },
+            color = when {
+                cli.statusCommand == null -> c.text2
+                state is AuthState.SignedIn -> c.success
+                state == AuthState.SignedOut -> c.warn
+                else -> c.text2
+            },
+            fontSize = 13.sp,
+        )
+        val login = cli.loginCommand
+        if (login == null && !removable) return@Card
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (login != null) {
+                if (state is AuthState.SignedIn) {
+                    SecondaryButton(stringResource(R.string.acc_sign_out), enabled = installed) {
+                        Accounts.signOut(context, account)
+                    }
+                } else {
+                    SecondaryButton(
+                        stringResource(R.string.acc_sign_in),
+                        enabled = installed && state != AuthState.Checking,
+                    ) {
+                        val app = context.applicationContext
+                        onStarted(
+                            Sessions.open(
+                                context,
+                                account,
+                                login,
+                                signInTitle,
+                                DarkColors.text0,
+                                DarkColors.bg0,
+                                onExit = { Accounts.refresh(app, account) },
+                            ),
+                        )
+                    }
+                }
+            }
+            if (removable) {
+                SecondaryButton(stringResource(R.string.acc_remove), danger = true, onClick = onRemove)
+            }
+        }
     }
 }
 
@@ -509,6 +571,38 @@ private fun SystemScreen(appVersion: String, onOpenDiagnostics: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             SecondaryButton(stringResource(R.string.sys_update), enabled = !running && Sessions.runningCount == 0) {
                 Setup.start(context, update = true)
+            }
+        }
+        if (version != null) {
+            SectionLabel(stringResource(R.string.sys_other))
+            Cli.entries.filter { it.npmPackage != null }.forEach { cli ->
+                val installed = Setup.versions[cli]
+                val step = Setup.cliSteps[cli]
+                Card(Modifier.padding(bottom = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(cli.label, color = c.text0, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                when {
+                                    step == StepState.Running -> stringResource(R.string.step_running)
+                                    step == StepState.Failed -> stringResource(R.string.step_failed)
+                                    installed != null -> stringResource(R.string.sys_cli_installed, installed)
+                                    else -> stringResource(R.string.sys_cli_missing, cli.installedMb)
+                                },
+                                color = when (step) {
+                                    StepState.Running -> c.accent
+                                    StepState.Failed -> c.error
+                                    else -> c.text1
+                                },
+                                fontSize = 13.sp,
+                            )
+                        }
+                        SecondaryButton(
+                            stringResource(if (installed == null) R.string.sys_install else R.string.sys_update_short),
+                            enabled = !running && (installed == null || Sessions.runningCount == 0),
+                        ) { Setup.installCli(context, cli) }
+                    }
+                }
             }
         }
         if (failure != null) {

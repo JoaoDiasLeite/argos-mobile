@@ -2,6 +2,7 @@ package dev.argos.spike
 
 import android.content.Context
 import android.system.Os
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -71,6 +72,18 @@ class Guest(ctx: Context) {
             return null
         }
         return version.takeIf { File(File(base, it), "claude").isFile }
+    }
+
+    /** The installed version of [cli], or null. Reads folder names and package.json only. */
+    fun cliVersion(cli: Cli): String? {
+        val pkg = cli.npmPackage ?: return claudeVersion()
+        val prefix = File(rootfs, "opt/argos/cli/${cli.id}")
+        if (!Files.exists(File(prefix, "bin/${cli.command}").toPath(), LinkOption.NOFOLLOW_LINKS)) return null
+        return try {
+            JSONObject(File(prefix, "lib/node_modules/$pkg/package.json").readText()).getString("version")
+        } catch (_: Exception) {
+            null
+        }
     }
 
     // Many guest paths are symlinks that only resolve inside the guest, so test
