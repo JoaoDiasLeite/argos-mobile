@@ -3,7 +3,7 @@
 The Android port of [Argos](https://github.com/JoaoDiasLeite/argos). The plan is in
 the Argos repository, `docs/ANDROID_PORT_PLAN.md`.
 
-Argos runs the official Claude Code CLI on the phone itself, in a small Linux
+Argos runs the official Claude Code, Codex and Gemini CLI on the phone itself, in a small Linux
 environment (Alpine under proot): no Termux, no computer left on somewhere else.
 It is an early development build.
 
@@ -16,14 +16,15 @@ It is an early development build.
   types straight into the program). A key row has Esc, Tab, Shift+Tab, Ctrl, Ctrl+C,
   the arrows and Enter. Conversations keep running when the app is in the background,
   with a notification.
-- **Accounts**: several sign-ins side by side, each in its own folder. Sign-in is the
-  CLI's own flow. Argos never opens the files in an account's folder; it asks the CLI
-  whether it is signed in.
+- **Accounts**: several sign-ins per CLI, side by side, each in its own folder. Sign-in
+  is the CLI's own flow. Argos never opens the files in an account's folder; it asks
+  the CLI whether it is signed in (Gemini CLI has no such command, so nothing is shown).
 - **System**: the first-run installation (base system, tools, the official Claude Code
-  package from npm, unmodified) and later updates. **Diagnostics** opens the spikes
+  package from npm, unmodified) and later updates. Codex and Gemini CLI are optional
+  and installed from their npm packages with npm itself. **Diagnostics** opens the spikes
   below.
 
-Not there yet: Codex and Gemini CLI, projects and folders, a wake lock for long turns
+Not there yet: projects and folders, a wake lock for long turns
 with the screen off, a release build.
 
 ## The spikes

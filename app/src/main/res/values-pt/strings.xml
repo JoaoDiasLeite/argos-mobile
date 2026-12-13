@@ -4,12 +4,9 @@
     <string name="nav_conversations">Conversas</string>
     <string name="nav_accounts">Contas</string>
     <string name="nav_system">Sistema</string>
-    <string name="conv_active_account">Conta ativa: %1$s · Claude Code</string>
     <string name="conv_not_ready_title">O Argos ainda não está preparado</string>
     <string name="conv_not_ready_body">Instale primeiro o sistema base e o Claude Code. Correm neste telemóvel, sem Termux.</string>
     <string name="conv_go_system">Abrir Sistema</string>
-    <string name="conv_signed_out">A conta ativa não tem sessão iniciada.</string>
-    <string name="conv_go_accounts">Abrir Contas</string>
     <string name="conv_running">A correr</string>
     <string name="conv_ended">Terminadas</string>
     <string name="conv_empty">Não há conversas abertas.</string>
@@ -17,7 +14,6 @@
     <string name="conv_resume">Retomar uma anterior</string>
     <string name="conv_title">Conversa %1$d</string>
     <string name="conv_resumed_title">Retomada %1$d</string>
-    <string name="conv_row_detail">Claude Code · %1$s</string>
     <string name="state_running">a correr</string>
     <string name="state_exited">saiu com código %1$d</string>
     <string name="action_close">Fechar</string>
@@ -32,8 +28,6 @@
     <string name="composer_hint">Mensagem para a CLI</string>
     <string name="composer_send">Enviar</string>
     <string name="acc_subtitle">Cada conta tem a sua própria pasta e o seu próprio início de sessão</string>
-    <string name="acc_active">Ativa</string>
-    <string name="acc_use">Usar</string>
     <string name="acc_sign_in">Iniciar sessão</string>
     <string name="acc_sign_out">Terminar sessão</string>
     <string name="acc_remove">Remover</string>
@@ -50,7 +44,6 @@
     <string name="acc_remove_body">A pasta da conta é apagada deste telemóvel, com o início de sessão e o histórico das conversas.</string>
     <string name="acc_default_name">Pessoal</string>
     <string name="acc_sign_in_title">Iniciar sessão · %1$s</string>
-    <string name="acc_needs_setup">Instale primeiro o sistema, em Sistema.</string>
     <string name="sys_subtitle_ready">Tudo corre neste telemóvel, sem Termux.</string>
     <string name="sys_subtitle_setup">Só na primeira vez. A CLI corre neste telemóvel, sem Termux.</string>
     <string name="sys_steps">Passos</string>
@@ -78,4 +71,13 @@
     <string name="notif_sessions">Conversas a correr: %1$d</string>
     <string name="notif_setup">A instalar</string>
     <string name="diag_label">Diagnóstico do Argos</string>
+    <string name="conv_subtitle">As CLIs correm neste telemóvel</string>
+    <string name="conv_pick_title">Que CLI e que conta?</string>
+    <string name="conv_row_detail">%1$s · %2$s</string>
+    <string name="acc_state_in_cli">O início de sessão é feito dentro da CLI, na primeira vez que abre</string>
+    <string name="acc_cli_missing">Não instalada. Instale-a em Sistema.</string>
+    <string name="sys_other">Outras CLIs</string>
+    <string name="sys_cli_missing">Não instalada · cerca de %1$d MB</string>
+    <string name="sys_cli_installed">Versão %1$s</string>
+    <string name="sys_update_short">Atualizar</string>
 </resources>

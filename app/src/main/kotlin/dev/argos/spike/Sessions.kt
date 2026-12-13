@@ -36,7 +36,8 @@ object Sessions {
             PtySession(
                 app,
                 command,
-                Guest.claudeEnv(account.configDir),
+                account.env,
+                account.dir,
                 foreground,
                 background,
                 onExit = {

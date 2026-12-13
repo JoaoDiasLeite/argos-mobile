@@ -3,6 +3,7 @@ package dev.argos.spike
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
@@ -26,6 +27,12 @@ object Setup {
     var claudeVersion by mutableStateOf<String?>(null)
         private set
 
+    /** Installed versions of the CLIs, Claude Code included. */
+    val versions = mutableStateMapOf<Cli, String>()
+
+    /** The state of an install or update of one of the other CLIs, while it matters. */
+    val cliSteps = mutableStateMapOf<Cli, StepState>()
+
     /** The last line the running step printed. */
     var lastLine by mutableStateOf("")
         private set
@@ -41,6 +48,10 @@ object Setup {
         val guest = Guest(ctx)
         val version = guest.claudeVersion()
         claudeVersion = version
+        for (cli in Cli.entries) {
+            val installed = guest.cliVersion(cli)
+            if (installed == null) versions.remove(cli) else versions[cli] = installed
+        }
         steps[STEP_BASE] = done(guest.baseInstalled)
         steps[STEP_TOOLS] = done(guest.baseInstalled && guest.toolsInstalled)
         steps[STEP_CLAUDE] = done(version != null)
@@ -70,6 +81,62 @@ object Setup {
             }
             Background.main {
                 running = false
+                refresh(app)
+                KeepAlive.update(app)
+                Accounts.refreshAll(app)
+            }
+        }
+    }
+
+    /** Installs or updates one of the CLIs that come from npm as they are. */
+    fun installCli(ctx: Context, cli: Cli) {
+        val pkg = cli.npmPackage ?: return
+        if (running) return
+        val app = ctx.applicationContext
+        running = true
+        failure = null
+        lastLine = ""
+        cliSteps[cli] = StepState.Running
+        KeepAlive.update(app)
+        Background.setup.execute {
+            val tail = ArrayDeque<String>()
+            val out: (String) -> Unit = { line ->
+                synchronized(tail) {
+                    tail.addLast(line)
+                    if (tail.size > 12) tail.removeFirst()
+                }
+                Background.main { lastLine = line.trim() }
+            }
+            val ok = try {
+                val guest = Guest(app)
+                val prefix = "/opt/argos/cli/${cli.id}"
+                // npm checks each package against the registry's integrity hash.
+                // The cache holds a second copy of everything, so it goes.
+                guest.run(
+                    "apk add npm && npm install --global --no-fund --no-audit --prefix $prefix $pkg@latest" +
+                        " && npm cache clean --force",
+                    timeoutSec = 2400,
+                    onLine = out,
+                ).code == 0 &&
+                    guest.run(
+                        "mkdir -p /root/.argos/check && ${cli.command} --version",
+                        mapOf(
+                            "PATH" to "$prefix/bin:${Guest.GUEST_PATH}",
+                            "HOME" to "/root/.argos/check",
+                        ),
+                        timeoutSec = 120,
+                        onLine = out,
+                    ).code == 0
+            } catch (e: Throwable) {
+                SpikeApp.recordFailure(app, "Installing ${cli.label} stopped", e)
+                out(e.toString())
+                false
+            }
+            val text = synchronized(tail) { tail.joinToString("\n") }
+            Background.main {
+                running = false
+                if (ok) cliSteps.remove(cli) else cliSteps[cli] = StepState.Failed
+                if (!ok) failure = text
                 refresh(app)
                 KeepAlive.update(app)
                 Accounts.refreshAll(app)

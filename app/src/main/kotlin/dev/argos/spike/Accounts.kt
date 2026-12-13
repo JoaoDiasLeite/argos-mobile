@@ -1,18 +1,31 @@
 package dev.argos.spike
 
 import android.content.Context
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.util.UUID
 
-/** One sign-in of one CLI. All it owns is a config folder inside the guest. */
-data class Account(val id: String, val name: String) {
-    val configDir: String
+/** One sign-in of one CLI. All it owns is a folder inside the guest. */
+data class Account(val id: String, val cli: Cli, val name: String) {
+    /** Claude Code: its config folder. The others: the home folder they run with. */
+    val dir: String
         get() = if (id == Accounts.DEFAULT_ID) Accounts.DEFAULT_CONFIG_DIR else "/root/.argos/accounts/$id"
+
+    /** What the CLI needs to find itself and to keep this account apart from the others. */
+    val env: Map<String, String>
+        get() = when (cli) {
+            Cli.CLAUDE -> Guest.claudeEnv(dir)
+            // A home folder per account separates the accounts whatever name the
+            // CLI gives its own settings folder.
+            else -> mapOf(
+                "PATH" to "/opt/argos/cli/${cli.id}/bin:${Guest.GUEST_PATH}",
+                "HOME" to dir,
+                "SHELL" to "/bin/bash",
+                // There is no browser inside the guest: print the link instead.
+                "NO_BROWSER" to "true",
+            )
+        }
 }
 
 sealed interface AuthState {
@@ -23,9 +36,9 @@ sealed interface AuthState {
 }
 
 /**
- * The accounts and what the CLI says about each. Argos never opens the files in
- * an account's folder: it asks the CLI (`claude auth status`) and keeps two
- * fields of the answer, signed in or not and the plan's name.
+ * The accounts and what each CLI says about its own. Argos never opens the files
+ * in an account's folder: it asks the CLI (for example `claude auth status`) and
+ * keeps, at most, signed in or not and the plan's name.
  */
 object Accounts {
     const val DEFAULT_ID = "default"
@@ -35,44 +48,46 @@ object Accounts {
 
     val list = mutableStateListOf<Account>()
     val auth = mutableStateMapOf<String, AuthState>()
-    var activeId by mutableStateOf(DEFAULT_ID)
-        private set
-
-    val active: Account get() = list.firstOrNull { it.id == activeId } ?: list.first()
 
     fun load(ctx: Context, defaultName: String) {
         if (list.isNotEmpty()) return
-        val prefs = prefs(ctx)
-        prefs.getString("accounts", null)?.lines()?.forEach { line ->
-            val parts = line.split('\t', limit = 2)
-            if (parts.size == 2 && parts[0].isNotEmpty()) list += Account(parts[0], parts[1])
+        prefs(ctx).getString("accounts", null)?.lines()?.forEach { line ->
+            val parts = line.split('\t', limit = 3)
+            val cli = parts.getOrNull(1)?.let(Cli::byId)
+            when {
+                // The first builds stored "id, name" and only knew Claude Code.
+                parts.size == 2 && parts[0].isNotEmpty() -> list += Account(parts[0], Cli.CLAUDE, parts[1])
+                parts.size == 3 && cli != null -> list += Account(parts[0], cli, parts[2])
+            }
         }
-        if (list.isEmpty()) list += Account(DEFAULT_ID, defaultName)
-        activeId = prefs.getString("active", null)?.takeIf { id -> list.any { it.id == id } } ?: list.first().id
+        var added = false
+        for (cli in Cli.entries) {
+            if (list.none { it.cli == cli }) {
+                val id = if (cli == Cli.CLAUDE) DEFAULT_ID else "default-${cli.id}"
+                list += Account(id, cli, defaultName)
+                added = true
+            }
+        }
+        if (added) save(ctx)
     }
 
-    fun add(ctx: Context, name: String): Account {
-        val account = Account(UUID.randomUUID().toString(), name.replace('\t', ' ').replace('\n', ' ').trim())
+    fun add(ctx: Context, cli: Cli, name: String): Account {
+        val clean = name.replace('\t', ' ').replace('\n', ' ').trim()
+        val account = Account(UUID.randomUUID().toString(), cli, clean)
         list += account
-        auth[account.id] = AuthState.SignedOut
         save(ctx)
+        refresh(ctx, account)
         return account
-    }
-
-    fun setActive(ctx: Context, account: Account) {
-        activeId = account.id
-        save(ctx)
     }
 
     /** Forgets the account and deletes its folder from the guest. */
     fun remove(ctx: Context, account: Account) {
-        if (list.size <= 1) return
+        if (list.count { it.cli == account.cli } <= 1) return
         list.remove(account)
         auth.remove(account.id)
-        if (activeId == account.id) activeId = list.first().id
         save(ctx)
         val app = ctx.applicationContext
-        Background.io.execute { Guest(app).run("rm -rf '${account.configDir}'") }
+        Background.io.execute { Guest(app).run("rm -rf '${account.dir}'") }
     }
 
     fun refreshAll(ctx: Context) {
@@ -81,27 +96,35 @@ object Accounts {
 
     fun refresh(ctx: Context, account: Account) {
         val app = ctx.applicationContext
-        if (Guest(app).claudeVersion() == null) return
+        val command = account.cli.statusCommand ?: return
+        if (Guest(app).cliVersion(account.cli) == null) return
         auth[account.id] = AuthState.Checking
         Background.io.execute {
-            val state = status(Guest(app), account)
+            val state = status(Guest(app), account, command)
             Background.main { if (list.contains(account)) auth[account.id] = state }
         }
     }
 
     fun signOut(ctx: Context, account: Account) {
         val app = ctx.applicationContext
+        val logout = account.cli.logoutCommand ?: return
+        val command = account.cli.statusCommand ?: return
         auth[account.id] = AuthState.Checking
         Background.io.execute {
             val guest = Guest(app)
-            guest.run("claude auth logout", Guest.claudeEnv(account.configDir), timeoutSec = 60)
-            val state = status(guest, account)
+            guest.run("mkdir -p '${account.dir}' && $logout", account.env, timeoutSec = 60)
+            val state = status(guest, account, command)
             Background.main { if (list.contains(account)) auth[account.id] = state }
         }
     }
 
-    private fun status(guest: Guest, account: Account): AuthState {
-        val output = guest.run("claude auth status", Guest.claudeEnv(account.configDir), timeoutSec = 60).output
+    private fun status(guest: Guest, account: Account, command: String): AuthState {
+        val result = guest.run("mkdir -p '${account.dir}' && $command", account.env, timeoutSec = 60)
+        if (account.cli != Cli.CLAUDE) {
+            // Codex answers with its exit code.
+            return if (result.code == 0) AuthState.SignedIn(null) else AuthState.SignedOut
+        }
+        val output = result.output
         val start = output.indexOf('{')
         val end = output.lastIndexOf('}')
         if (start < 0 || end < start) return AuthState.SignedOut
@@ -121,8 +144,7 @@ object Accounts {
 
     private fun save(ctx: Context) {
         prefs(ctx).edit()
-            .putString("accounts", list.joinToString("\n") { "${it.id}\t${it.name}" })
-            .putString("active", activeId)
+            .putString("accounts", list.joinToString("\n") { "${it.id}\t${it.cli.id}\t${it.name}" })
             .apply()
     }
 }
