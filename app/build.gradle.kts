@@ -1,21 +1,23 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "dev.argos.spike"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "dev.argos.spike"
         minSdk = 29
-        // The newest level on purpose: the spike asks whether exec through
-        // proot still works under the strictest rules the phone applies. The
-        // test phone runs API 37, one above what this build compiles against.
+        // The newest level on purpose: the spikes ask whether exec through
+        // proot still works under the strictest rules the phone applies.
         targetSdk = 37
-        versionCode = 4
-        versionName = "spike-2"
+        versionCode = 7
+        versionName = "spike-5c"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -35,7 +37,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true }
 
     packaging {
         jniLibs {
@@ -48,6 +50,19 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
 dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
+
+    // Terminal emulator (Apache-2.0). The Compose versions are the ones this
+    // release of the library was built against.
+    implementation("org.connectbot:termlib:0.4.0")
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.13.0")
 }
