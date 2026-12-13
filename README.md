@@ -9,20 +9,27 @@ It is an early development build.
 
 ## The app
 
-- **Conversations**: start a conversation or resume an earlier one. Each is the CLI's
-  own screen in a real terminal ([termlib](https://github.com/connectbot/termlib)),
-  with two ways to type, switched without restarting the program: **Chat** (a message
-  box; Send pastes the text and presses Enter) and **Terminal** (the phone keyboard
-  types straight into the program). A key row has Esc, Tab, Shift+Tab, Ctrl, Ctrl+C,
-  the arrows and Enter. Conversations keep running when the app is in the background,
-  with a notification.
-- **Accounts**: several sign-ins per CLI, side by side, each in its own folder. Sign-in
-  is the CLI's own flow. Argos never opens the files in an account's folder; it asks
-  the CLI whether it is signed in (Gemini CLI has no such command, so nothing is shown).
-- **System**: the first-run installation (base system, tools, the official Claude Code
-  package from npm, unmodified) and later updates. Codex and Gemini CLI are optional
-  and installed from their npm packages with npm itself. **Shell** opens a plain shell in the Linux environment. **Diagnostics** opens the spikes
-  below.
+A phone port of the desktop [Argos](https://github.com/JoaoDiasLeite/argos): the same
+colours and palettes, type scale and components, with the rail along the bottom edge.
+
+- **Home**: write what to do, pick the project, the CLI and the account, and start.
+  Below it: what needs you, what is running, where you left off.
+- **Chat**: the open chats and the earlier ones. Each is the CLI's own screen in a real
+  terminal ([termlib](https://github.com/connectbot/termlib)) with a message box under
+  it: Send pastes the text and presses Enter. A short key row has Esc, up, down and
+  Enter for the CLI's questions. Chats keep running in the background, with a
+  notification, and an earlier chat is resumed by its CLI.
+- **Projects**: one folder per project in the Linux environment, optionally cloned from
+  a Git repository. A chat starts in its project's folder.
+- **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
+  side. The phone has one ed25519 key; passwords are asked for by SSH and never kept.
+- **Settings**: appearance (mode, density, the desktop app's thirty palettes), language,
+  accounts, which CLIs are on, installation and updates. Several accounts per CLI live
+  side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
+  opens the files in an account's folder.
+- **Developer mode** (seven taps on the version in Settings): the full key row, typing
+  straight into the terminal, and the **Alpha** menu with the planner placeholder, a
+  plain system console and the diagnostics (the spikes below).
 
 Not there yet: projects and folders, a wake lock for long turns
 with the screen off.
