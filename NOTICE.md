@@ -11,6 +11,8 @@ below. Versions and hashes are pinned in `scripts/build-proot.sh` and
 | `app/src/main/c/pty.c` | MIT (ours) | The pty helper, loaded through JNI |
 | [termlib](https://github.com/connectbot/termlib) 0.4.0 (ConnectBot) | Apache-2.0 | The terminal emulator view, linked into the app. It carries [libvterm](https://www.leonerd.org.uk/code/libvterm/) (MIT) as native code |
 | Jetpack Compose, AndroidX | Apache-2.0 | The user interface toolkit, linked into the app |
+| DejaVu Sans Mono 2.37 (regular, bold) | Bitstream Vera licence, DejaVu changes in the public domain (`third_party/fonts/DejaVu-LICENSE.txt`) | The terminal's typeface, unmodified, in the app's assets |
+| Noto Sans Symbols 2, symbols subset as published by Fontsource 5.3.1 | OFL-1.1 (`third_party/fonts/NotoSansSymbols2-OFL.txt`) | Fallback for symbols the first font lacks. Converted from WOFF to TTF, glyphs unchanged |
 | Apache Commons Compress | Apache-2.0 | Linked into the app to unpack the rootfs archive |
 
 Not in the APK: the Alpine Linux rootfs and the packages installed into it are

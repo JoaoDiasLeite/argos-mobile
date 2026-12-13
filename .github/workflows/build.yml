@@ -16,8 +16,8 @@ jobs:
 
       - name: Check the pinned rootfs hash against Alpine's CDN
         run: |
-          url=$(grep -o 'https://dl-cdn[^"]*' app/src/main/kotlin/dev/argos/spike/Spike.kt)
-          want=$(grep -o 'ROOTFS_SHA256 = "[0-9a-f]*' app/src/main/kotlin/dev/argos/spike/Spike.kt | cut -d'"' -f2)
+          url=$(grep -o 'https://dl-cdn[^"]*' app/src/main/kotlin/dev/argos/spike/BaseSystem.kt)
+          want=$(grep -o 'ROOTFS_SHA256 = "[0-9a-f]*' app/src/main/kotlin/dev/argos/spike/BaseSystem.kt | cut -d'"' -f2)
           curl -fsSL -o rootfs.tar.gz "$url"
           echo "$want  rootfs.tar.gz" | sha256sum -c -
 

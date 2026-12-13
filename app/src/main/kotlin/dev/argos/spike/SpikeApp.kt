@@ -18,6 +18,8 @@ class SpikeApp : Application() {
             recordFailure(this, "Crash on thread ${thread.name}", error)
             previous?.uncaughtException(thread, error)
         }
+        Accounts.load(this, getString(R.string.acc_default_name))
+        Setup.refresh(this)
     }
 
     companion object {
