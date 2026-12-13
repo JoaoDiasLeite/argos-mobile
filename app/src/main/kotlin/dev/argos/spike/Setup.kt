@@ -96,7 +96,7 @@ object Setup {
     fun updateAll(ctx: Context) {
         if (running) return
         queue.clear()
-        queue.addAll(Cli.entries.filter { it.npmPackage != null && versions[it] != null })
+        queue.addAll(Cli.entries.filter { it.installer != null && versions[it] != null })
         start(ctx, update = true)
     }
 
@@ -111,7 +111,7 @@ object Setup {
 
     /** Installs or updates one of the CLIs that come from npm as they are. */
     fun installCli(ctx: Context, cli: Cli) {
-        val pkg = cli.npmPackage ?: return
+        val installer = cli.installer ?: return
         if (running) return
         val app = ctx.applicationContext
         running = true
@@ -130,24 +130,13 @@ object Setup {
             }
             val ok = try {
                 val guest = Guest(app)
-                val prefix = "/opt/argos/cli/${cli.id}"
-                // npm checks each package against the registry's integrity hash.
-                // The cache holds a second copy of everything, so it goes.
-                guest.run(
-                    "apk add npm && npm install --global --no-fund --no-audit --prefix $prefix $pkg@latest" +
-                        " && npm cache clean --force",
-                    timeoutSec = 2400,
-                    onLine = out,
-                ).code == 0 &&
-                    guest.run(
-                        "mkdir -p /root/.argos/check && ${cli.command} --version",
-                        mapOf(
-                            "PATH" to "$prefix/bin:${Guest.GUEST_PATH}",
-                            "HOME" to "/root/.argos/check",
-                        ),
-                        timeoutSec = 120,
-                        onLine = out,
-                    ).code == 0
+                // The vendor's own package or installer, unchanged. npm checks each package
+                // against the registry's integrity hash; Antigravity's script checks its download.
+                val env = mapOf("PATH" to cli.path, "HOME" to cli.home)
+                guest.run("mkdir -p ${cli.home} && $installer", mapOf("HOME" to cli.home), timeoutSec = 2400, onLine = out)
+                    .code == 0 &&
+                    guest.run("${cli.command} --version > ${cli.home}/version && cat ${cli.home}/version", env, timeoutSec = 120, onLine = out)
+                        .code == 0
             } catch (e: Throwable) {
                 SpikeApp.recordFailure(app, "Installing ${cli.label} stopped", e)
                 out(e.toString())

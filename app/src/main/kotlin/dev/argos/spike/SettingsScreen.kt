@@ -181,7 +181,8 @@ private fun GeneralSection() {
                 step == StepState.Running -> stringResource(R.string.set_cli_installing)
                 step == StepState.Failed -> stringResource(R.string.set_cli_failed)
                 version != null -> "v$version"
-                else -> stringResource(R.string.set_cli_missing, cli.installedMb)
+                cli.installedMb > 0 -> stringResource(R.string.set_cli_missing, cli.installedMb)
+                else -> stringResource(R.string.set_cli_missing_plain)
             },
         ) {
             if (version != null) {

@@ -64,7 +64,7 @@ fun SessionScreen(session: Session) {
     val pty = session.pty
     val typeface = remember { TerminalFont.get(context) }
     var direct by rememberSaveable(session.id) { mutableStateOf(false) }
-    var draft by rememberSaveable(session.id) { mutableStateOf("") }
+    var draft by rememberSaveable(session.id) { mutableStateOf(session.draft) }
     var ctrl by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }

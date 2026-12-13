@@ -157,6 +157,7 @@
     <string name="set_cli_installing">Installing…</string>
     <string name="set_cli_failed">The installation failed.</string>
     <string name="set_cli_missing">Not installed · about %1$d MB</string>
+    <string name="set_cli_missing_plain">Not installed</string>
     <string name="set_cli_updates">CLI updates</string>
     <string name="set_cli_updates_busy">Close the running chats first.</string>
     <string name="set_update_now">Update now</string>
@@ -212,7 +213,7 @@
     <string name="acc_remove_title">Remove %1$s?</string>
     <string name="acc_remove_body">Its folder is deleted from this phone, with the sign-in and the history of its chats.</string>
     <string name="onb_title">Welcome to Argos</string>
-    <string name="onb_body">Claude Code, Codex and Gemini CLI on your phone, with your subscriptions, in one place.</string>
+    <string name="onb_body">Claude Code, Codex and Antigravity on your phone, with your subscriptions, in one place.</string>
     <string name="onb_start">Get started</string>
     <string name="onb_helper">The first installation downloads about 350 MB.</string>
     <string name="onb_preparing">Preparing Argos</string>

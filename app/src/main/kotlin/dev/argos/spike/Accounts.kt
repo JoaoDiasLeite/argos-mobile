@@ -19,7 +19,7 @@ data class Account(val id: String, val cli: Cli, val name: String) {
             // A home folder per account separates the accounts whatever name the
             // CLI gives its own settings folder.
             else -> mapOf(
-                "PATH" to "/opt/argos/cli/${cli.id}/bin:${Guest.GUEST_PATH}",
+                "PATH" to cli.path,
                 "HOME" to dir,
                 "SHELL" to "/bin/bash",
                 // There is no browser inside the guest: print the link instead.
@@ -120,6 +120,17 @@ object Accounts {
 
     private fun status(guest: Guest, account: Account, command: String): AuthState {
         val result = guest.run("mkdir -p '${account.dir}' && $command", account.env, timeoutSec = 60)
+        if (account.cli == Cli.GEMINI) {
+            // `agy usage --json` answers {"status": "SUCCESS", ...} only when signed in.
+            val text = result.output
+            val at = text.indexOf('{')
+            val ok = at >= 0 && try {
+                JSONObject(text.substring(at)).optString("status") == "SUCCESS"
+            } catch (_: Exception) {
+                false
+            }
+            return if (ok) AuthState.SignedIn(null) else AuthState.SignedOut
+        }
         if (account.cli != Cli.CLAUDE) {
             // Codex answers with its exit code.
             return if (result.code == 0) AuthState.SignedIn(null) else AuthState.SignedOut

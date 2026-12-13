@@ -3,7 +3,7 @@
 The Android port of [Argos](https://github.com/JoaoDiasLeite/argos). The plan is in
 the Argos repository, `docs/ANDROID_PORT_PLAN.md`.
 
-Argos runs the official Claude Code, Codex and Gemini CLI on the phone itself, in a small Linux
+Argos runs the official Claude Code, Codex and Antigravity on the phone itself, in a small Linux
 environment (Alpine under proot): no Termux, no computer left on somewhere else.
 It is an early development build.
 
