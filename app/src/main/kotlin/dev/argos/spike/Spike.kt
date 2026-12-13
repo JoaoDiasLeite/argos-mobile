@@ -20,6 +20,7 @@ import kotlin.concurrent.thread
 
 private const val ROOTFS_URL =
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.4-aarch64.tar.gz"
+private const val GUEST_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 private const val ROOTFS_SHA256 = "4b14c18f7e90a063b61462ea1462a5732c154bf6adad594974fe6487cd98a8de"
 
 /**
@@ -41,7 +42,7 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
 
     private class Result(val code: Int, val output: String)
 
-    fun run(reset: Boolean) {
+    fun runSpike1(reset: Boolean) {
         deviceInfo()
         if (reset) {
             out("\nRemoving the old rootfs")
@@ -62,7 +63,7 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         }
         if (!ok) {
             out("\nA basic step failed, so the remaining steps were skipped.")
-            summary()
+            summary("Spike 1", 10)
             return
         }
 
@@ -92,7 +93,64 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
             )
             r.code == 0 && r.output.contains("from-shell")
         }
-        summary()
+        summary("Spike 1", 10)
+    }
+
+    /**
+     * Spike 2: does the official Claude Code binary, unmodified, start in this
+     * userland? Needs the rootfs and Node from spike 1. Signing in and a real turn
+     * need a terminal and are not part of this run.
+     */
+    fun runSpike2() {
+        deviceInfo()
+        prootTmp.mkdirs()
+        val claudeEnv = mapOf(
+            "PATH" to "/opt/argos/cli/claude/current:$GUEST_PATH",
+            "CLAUDE_CONFIG_DIR" to "/root/.claude-spike",
+            "DISABLE_AUTOUPDATER" to "1",
+        )
+
+        val ready = step("1. rootfs and Node from spike 1 are present") {
+            File(rootfs, "bin/busybox").exists() && guest("node --version").code == 0
+        }
+        if (!ready) {
+            out("\nRun spike 1 first.")
+            summary("Spike 2", 6)
+            return
+        }
+        val installed = step("2. official package downloaded, verified and unpacked") {
+            File(rootfs, "root/install-claude.mjs").outputStream().use { target ->
+                ctx.assets.open("install-claude.mjs").use { it.copyTo(target) }
+            }
+            guest("node /root/install-claude.mjs", timeoutSec = 1800).code == 0
+        }
+        if (!installed) {
+            summary("Spike 2", 6)
+            return
+        }
+        step("3. claude --version (first start)") {
+            guest("claude --version", claudeEnv).code == 0
+        }
+        step("4. claude --version (second start, for timing)") {
+            guest("claude --version", claudeEnv).code == 0
+        }
+        step("5. claude --help") {
+            guest("claude --help", claudeEnv).code == 0
+        }
+        // Not signed in, so an error message is the expected outcome. The step
+        // passes when the CLI comes all the way up and exits by itself, and fails
+        // when a signal kills it (exit 128 or more) or it hangs.
+        step("6. full start without a login exits cleanly (an error message is expected)") {
+            val r = guest(
+                """busybox time -v claude -p 'Reply with the single word ok'""",
+                claudeEnv,
+                timeoutSec = 180,
+            )
+            r.code in 0..127
+        }
+        out("\n-- Info: what the CLI says about its login state (not counted)")
+        guest("claude auth status", claudeEnv, timeoutSec = 60)
+        summary("Spike 2", 6)
     }
 
     private fun deviceInfo() {
@@ -123,12 +181,12 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         return pass
     }
 
-    private fun summary() {
+    private fun summary(title: String, expected: Int) {
         out("\n== Summary")
         results.forEach { (name, pass) -> out("${if (pass) "PASS" else "FAIL"}  $name") }
         if (noSeccomp) out("Note: proot needed PROOT_NO_SECCOMP=1 (slower ptrace mode).")
-        val all = results.size == 10 && results.all { it.second }
-        out(if (all) "\nSpike 1: PASS" else "\nSpike 1: FAIL")
+        val all = results.size == expected && results.all { it.second }
+        out("\n$title: ${if (all) "PASS" else "FAIL"}")
     }
 
     private fun download(): Boolean {
@@ -241,16 +299,21 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         out("   exit ${r.code} (a failure here is expected)")
     }
 
-    private fun guest(command: String, timeoutSec: Long = 300): Result {
+    private fun guest(
+        command: String,
+        extraEnv: Map<String, String> = emptyMap(),
+        timeoutSec: Long = 300,
+    ): Result {
         out("    $ $command")
         val env = mutableMapOf(
             "HOME" to "/root",
-            "PATH" to "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH" to GUEST_PATH,
             "TERM" to "xterm-256color",
             "LANG" to "C.UTF-8",
             "PROOT_TMP_DIR" to prootTmp.path,
             "PROOT_LOADER" to loader.path,
         )
+        env.putAll(extraEnv)
         if (noSeccomp) env["PROOT_NO_SECCOMP"] = "1"
         val argv = listOf(
             proot.path,

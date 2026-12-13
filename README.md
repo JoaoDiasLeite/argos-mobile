@@ -2,7 +2,12 @@
 
 The Android port of [Argos](https://github.com/JoaoDiasLeite/argos). The plan is in
 the Argos repository, `docs/ANDROID_PORT_PLAN.md`. This repository currently holds
-**spike 1** only: a throwaway test app, not the product.
+the **spikes** only: a throwaway test app, not the product.
+
+| Spike | Question | Result |
+|---|---|---|
+| 1 | Do downloaded Linux binaries run under proot? | PASS on a Galaxy S23, Android 17 (`docs/spike-1-result.md`) |
+| 2 | Does the official Claude Code binary start there, unmodified? | not run yet |
 
 ## Spike 1: do downloaded Linux binaries run under proot?
 
@@ -24,18 +29,35 @@ options. This app tests that on a real phone and prints PASS or FAIL per step.
 Between 5 and 6 it also tries to run the same binary directly, without proot. That is
 a control, expected to fail, and is not counted.
 
+## Spike 2: does the official Claude Code binary start?
+
+Needs spike 1 to have run. It downloads the official
+`@anthropic-ai/claude-code-linux-arm64-musl` package from the npm registry (about
+160 MB, about 330 MB unpacked), checks it against the registry's integrity hash and
+unpacks it without changing it. Then:
+
+| Step | What it shows |
+|---|---|
+| 1 | The rootfs and Node from spike 1 are there |
+| 2 | The package downloads, verifies and unpacks |
+| 3, 4 | `claude --version` runs, first and second start, timed |
+| 5 | `claude --help` runs |
+| 6 | A full start (`claude -p`) with no login comes up and exits by itself. An error message about not being signed in is the expected output; the step fails only if the process is killed by a signal or hangs. Reports peak memory |
+
+It does not sign in or run a real turn: that needs a terminal, which this test app
+does not have.
+
 ## Run it
 
 1. Open the latest run of the **build** workflow under Actions and download the
    `argos-spike-1-apk` artifact.
 2. Unzip it and install `app-debug.apk` on the phone (allow installs from the app you
    open it with).
-3. On Wi-Fi, open **Argos spike 1** and tap **Run**. It downloads about 4 MB, then
-   some tens of MB of packages, and takes a few minutes.
+3. On Wi-Fi, open **Argos spikes** and tap **Spike 1**, then **Spike 2**.
 4. Tap **Share** or **Copy log** and keep the whole log, including the device lines at
    the top.
 
-**Reset and run** deletes the rootfs first. Each CI build is signed with a new debug
+**Reset + spike 1** deletes the rootfs first. Each CI build is signed with a new debug
 key, so uninstall the old copy before installing a newer build.
 
 ## Build it yourself
