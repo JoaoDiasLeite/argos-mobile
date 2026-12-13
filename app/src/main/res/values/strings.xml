@@ -80,4 +80,14 @@
     <string name="sys_cli_missing">Not installed · about %1$d MB</string>
     <string name="sys_cli_installed">Version %1$s</string>
     <string name="sys_update_short">Update</string>
+    <string name="upd_idle">Updates come from GitHub Releases.</string>
+    <string name="upd_checking">Checking for updates…</string>
+    <string name="upd_none">Argos is up to date.</string>
+    <string name="upd_available">Argos %1$s is available.</string>
+    <string name="upd_downloading">Downloading the update: %1$d%%</string>
+    <string name="upd_installing">Installing the update…</string>
+    <string name="upd_failed">The update failed: %1$s</string>
+    <string name="upd_sessions">Close the running conversations first: updating restarts the app.</string>
+    <string name="upd_update">Update Argos</string>
+    <string name="upd_check">Check for updates</string>
 </resources>

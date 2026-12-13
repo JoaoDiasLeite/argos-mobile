@@ -25,7 +25,7 @@ It is an early development build.
   below.
 
 Not there yet: projects and folders, a wake lock for long turns
-with the screen off, a release build.
+with the screen off.
 
 ## The spikes
 
@@ -84,7 +84,8 @@ The second half needs your Claude account:
 ## Run it
 
 1. Open the latest run of the **build** workflow under Actions and download the
-   `argos-spike-apk` artifact.
+   `argos-dev-apk` artifact. It is a test build: it installs next to the released app,
+   as a separate app with its own data, and does not update itself.
 2. Unzip it and install `app-debug.apk` on the phone (allow installs from the app you
    open it with).
 3. On Wi-Fi, open **Argos**, go to **System** and tap **Install**.
@@ -96,6 +97,41 @@ the whole log, including the device lines at the top.
 **Reset + spike 1** deletes the rootfs first. Builds are signed with the debug key in
 the repository (`spike-debug.keystore`), so a newer build installs over an older one
 and keeps the rootfs and the sign-in.
+
+## Releases and updates
+
+Released builds update themselves: the app asks GitHub for the latest published release
+of this repository, downloads its APK and hands it to Android, which only accepts it
+when it is signed with the same key as the installed app. The first update asks for
+confirmation (and for permission to install apps); later ones may go through without
+asking.
+
+Cutting a release:
+
+1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` and merge that to
+   `main` through a pull request.
+2. On the merged `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The **release** workflow refuses the tag when it is not on `main` or does not match
+   `versionName`, builds the signed APK and creates a draft release with it.
+4. Review the draft on GitHub and publish it. Installed copies see it within six hours,
+   or at once with **Check for updates** in System.
+
+The workflow needs four repository secrets, set once. Create the key on your own
+computer and keep a copy somewhere safe: without it no update can ever be installed
+over a released copy.
+
+```
+keytool -genkeypair -v -keystore argos-release.jks -alias argos \
+  -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 argos-release.jks    # the value of RELEASE_KEYSTORE_BASE64
+```
+
+| Secret | Value |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | the keystore file, base64 encoded |
+| `RELEASE_KEYSTORE_PASSWORD` | the keystore password |
+| `RELEASE_KEY_ALIAS` | `argos` |
+| `RELEASE_KEY_PASSWORD` | the key password (the same as the keystore's, by default) |
 
 ## Build it yourself
 
