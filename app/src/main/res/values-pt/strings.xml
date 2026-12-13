@@ -157,6 +157,7 @@
     <string name="set_cli_installing">A instalar…</string>
     <string name="set_cli_failed">A instalação falhou.</string>
     <string name="set_cli_missing">Não instalada · cerca de %1$d MB</string>
+    <string name="set_cli_missing_plain">Não instalada</string>
     <string name="set_cli_updates">Atualizações das CLIs</string>
     <string name="set_cli_updates_busy">Fecha primeiro os chats em execução.</string>
     <string name="set_update_now">Atualizar agora</string>
@@ -212,7 +213,7 @@
     <string name="acc_remove_title">Remover %1$s?</string>
     <string name="acc_remove_body">A pasta da conta é apagada deste telemóvel, com o início de sessão e o histórico dos chats.</string>
     <string name="onb_title">Bem-vindo ao Argos</string>
-    <string name="onb_body">O Claude Code, o Codex e o Gemini CLI no teu telemóvel, com as tuas subscrições, num só sítio.</string>
+    <string name="onb_body">O Claude Code, o Codex e o Antigravity no teu telemóvel, com as tuas subscrições, num só sítio.</string>
     <string name="onb_start">Começar</string>
     <string name="onb_helper">A primeira instalação descarrega cerca de 350 MB.</string>
     <string name="onb_preparing">A preparar o Argos</string>

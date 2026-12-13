@@ -76,8 +76,18 @@ class Guest(ctx: Context) {
 
     /** The installed version of [cli], or null. Reads folder names and package.json only. */
     fun cliVersion(cli: Cli): String? {
-        val pkg = cli.npmPackage ?: return claudeVersion()
+        if (cli == Cli.CLAUDE) return claudeVersion()
         val prefix = File(rootfs, "opt/argos/cli/${cli.id}")
+        val pkg = cli.npmPackage
+        if (pkg == null) {
+            // Installed by its vendor's script: Argos noted the version it reported.
+            if (!Files.exists(File(prefix, ".local/bin/${cli.command}").toPath(), LinkOption.NOFOLLOW_LINKS)) return null
+            return try {
+                Regex("[0-9]+(\\.[0-9]+)+").find(File(prefix, "version").readText())?.value ?: "?"
+            } catch (_: Exception) {
+                "?"
+            }
+        }
         if (!Files.exists(File(prefix, "bin/${cli.command}").toPath(), LinkOption.NOFOLLOW_LINKS)) return null
         return try {
             JSONObject(File(prefix, "lib/node_modules/$pkg/package.json").readText()).getString("version")

@@ -22,13 +22,34 @@ enum class Cli(
     ),
     CODEX(
         "codex", "Codex", "codex", "@openai/codex", 420,
-        "codex login", "codex login status", "codex logout", "codex resume",
+        // The device code needs no browser on this side and no long link to copy.
+        "codex login --device-auth || codex login", "codex login status", "codex logout", "codex resume",
     ),
 
-    // Gemini CLI signs in and out from inside its own screen and has no command
-    // that reports the state.
-    GEMINI("gemini", "Gemini CLI", "gemini", "@google/gemini-cli", 100, null, null, null, null),
+    // Antigravity, Google's agentic CLI for Gemini models, comes from Google's own
+    // installer. It signs in from inside its own screen; `agy usage` tells whether it did.
+    // The id stays "gemini", as in the desktop app.
+    GEMINI("gemini", "Antigravity", "agy", null, 0, null, "agy usage --json", null, null),
     ;
+
+    /** How it is installed: Claude Code by Argos's own checked download, the others as their vendor ships them. */
+    val installer: String?
+        get() = when (this) {
+            CLAUDE -> null
+            GEMINI -> "apk add --no-cache curl bash gcompat libstdc++ && rm -rf $home/bin $home/lib && " +
+                "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+            else -> "apk add npm && npm install --global --no-fund --no-audit --prefix $home $npmPackage@latest" +
+                " && npm cache clean --force"
+        }
+
+    /** Where it lives in the guest. Antigravity's installer is given this as its home folder. */
+    val home: String get() = "/opt/argos/cli/$id"
+
+    /** The folders its program can be in, first on PATH. */
+    val path: String get() = "$home/bin:$home/.local/bin:${Guest.GUEST_PATH}"
+
+    /** Whether a first message can ride on the command line; if not, it waits in the message box. */
+    val takesPrompt: Boolean get() = this != GEMINI
 
     /**
      * The command for a chat. A first message rides along as the CLI's own
@@ -37,10 +58,7 @@ enum class Cli(
     fun chatCommand(prompt: String, sessionId: String?): String {
         val parts = mutableListOf(command)
         if (this == CLAUDE && sessionId != null) parts += "--session-id $sessionId"
-        if (prompt.isNotBlank()) {
-            if (this == GEMINI) parts += "-i"
-            parts += Guest.quote(prompt.trim())
-        }
+        if (prompt.isNotBlank() && takesPrompt) parts += Guest.quote(prompt.trim())
         return parts.joinToString(" ")
     }
 

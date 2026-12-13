@@ -23,6 +23,8 @@ class Session(
     /** The folder shown next to the name: "~/projects/argos". */
     val place: String,
     val startedAt: Long,
+    /** A first message the CLI could not be started with: it waits in the message box. */
+    val draft: String,
     private val env: Map<String, String>,
     private val folder: String,
     private val cwd: String,
@@ -70,6 +72,7 @@ object Sessions {
             ctx, title, SessionKind.Chat, recordId, cli, account, project, null, project.shortPath,
             account.env, account.dir, project.path,
             cli.chatCommand(prompt, recordId), cli.resumeCommandFor(recordId),
+            draft = if (cli.takesPrompt) "" else prompt.trim(),
         ) ?: return null
         remember(ctx, session)
         Projects.touch(ctx, project)
@@ -128,11 +131,12 @@ object Sessions {
         command: String,
         againCommand: String?,
         onExit: () -> Unit = {},
+        draft: String = "",
     ): Session? {
         val pty = spawn(ctx, env, folder, cwd, command, onExit) ?: return null
         val session = Session(
             nextId++, title, kind, recordId, cli, account, project, server, place,
-            System.currentTimeMillis(), env, folder, cwd, command, againCommand, pty,
+            System.currentTimeMillis(), draft, env, folder, cwd, command, againCommand, pty,
         )
         list.add(0, session)
         KeepAlive.update(ctx.applicationContext)
