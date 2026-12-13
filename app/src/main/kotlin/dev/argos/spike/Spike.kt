@@ -104,11 +104,7 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
     fun runSpike2() {
         deviceInfo()
         prootTmp.mkdirs()
-        val claudeEnv = mapOf(
-            "PATH" to "/opt/argos/cli/claude/current:$GUEST_PATH",
-            "CLAUDE_CONFIG_DIR" to "/root/.claude-spike",
-            "DISABLE_AUTOUPDATER" to "1",
-        )
+        val claudeEnv = CLAUDE_ENV
 
         val ready = step("1. rootfs and Node from spike 1 are present") {
             File(rootfs, "bin/busybox").exists() && guest("node --version").code == 0
@@ -151,6 +147,33 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         out("\n-- Info: what the CLI says about its login state (not counted)")
         guest("claude auth status", claudeEnv, timeoutSec = 60)
         summary("Spike 2", 6)
+    }
+
+    /**
+     * Second half of spike 2: with the CLI signed in (through the terminal screen),
+     * does a real turn that uses a shell tool and a search complete?
+     */
+    fun runTurn() {
+        deviceInfo()
+        prootTmp.mkdirs()
+        val signedIn = step("1. the CLI reports that it is signed in") {
+            val r = guest("claude auth status", CLAUDE_ENV, timeoutSec = 60)
+            r.code == 0 && r.output.contains("\"loggedIn\": true")
+        }
+        if (!signedIn) {
+            out("\nSign in first: tap Sign in, then Start.")
+            summary("Spike 2, real turn", 2)
+            return
+        }
+        step("2. a turn that runs a shell command and a search completes") {
+            val r = guest(
+                """mkdir -p /root/work && cd /root/work && busybox time -v claude -p 'Use the Bash tool to run "uname -a". Then use the Grep tool to find the line that contains PRETTY_NAME in /etc/os-release. Reply with both results.' --allowedTools Bash Grep Read""",
+                CLAUDE_ENV,
+                timeoutSec = 300,
+            )
+            r.code == 0 && r.output.contains("Linux") && r.output.contains("Alpine")
+        }
+        summary("Spike 2, real turn", 2)
     }
 
     private fun deviceInfo() {
@@ -305,6 +328,26 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         timeoutSec: Long = 300,
     ): Result {
         out("    $ $command")
+        return exec(guestArgv(command), guestEnv(extraEnv), timeoutSec)
+    }
+
+    /** The proot command line that runs [command] in the guest's shell. */
+    fun guestArgv(command: String): List<String> = listOf(
+        proot.path,
+        "-r", rootfs.path,
+        "-0",
+        "--link2symlink",
+        "--kill-on-exit",
+        "-b", "/dev",
+        "-b", "/proc",
+        "-b", "/sys",
+        "-w", "/root",
+        "/bin/busybox", "sh", "-c", command,
+    )
+
+    /** The environment for that command line: nothing inherited from the app. */
+    fun guestEnv(extraEnv: Map<String, String> = emptyMap()): Map<String, String> {
+        prootTmp.mkdirs()
         val env = mutableMapOf(
             "HOME" to "/root",
             "PATH" to GUEST_PATH,
@@ -315,19 +358,16 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         )
         env.putAll(extraEnv)
         if (noSeccomp) env["PROOT_NO_SECCOMP"] = "1"
-        val argv = listOf(
-            proot.path,
-            "-r", rootfs.path,
-            "-0",
-            "--link2symlink",
-            "--kill-on-exit",
-            "-b", "/dev",
-            "-b", "/proc",
-            "-b", "/sys",
-            "-w", "/root",
-            "/bin/busybox", "sh", "-c", command,
+        return env
+    }
+
+    companion object {
+        /** One config folder for the spike's single account; no self-update. */
+        val CLAUDE_ENV = mapOf(
+            "PATH" to "/opt/argos/cli/claude/current:$GUEST_PATH",
+            "CLAUDE_CONFIG_DIR" to "/root/.claude-spike",
+            "DISABLE_AUTOUPDATER" to "1",
         )
-        return exec(argv, env, timeoutSec)
     }
 
     private fun exec(

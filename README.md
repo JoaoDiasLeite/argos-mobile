@@ -7,7 +7,7 @@ the **spikes** only: a throwaway test app, not the product.
 | Spike | Question | Result |
 |---|---|---|
 | 1 | Do downloaded Linux binaries run under proot? | PASS on a Galaxy S23, Android 17 (`docs/spike-1-result.md`) |
-| 2 | Does the official Claude Code binary start there, unmodified? | not run yet |
+| 2 | Does the official Claude Code binary start there, unmodified? | Starts: PASS (`docs/spike-2-result.md`). Sign-in and a real turn: not run yet |
 
 ## Spike 1: do downloaded Linux binaries run under proot?
 
@@ -44,8 +44,17 @@ unpacks it without changing it. Then:
 | 5 | `claude --help` runs |
 | 6 | A full start (`claude -p`) with no login comes up and exits by itself. An error message about not being signed in is the expected output; the step fails only if the process is killed by a signal or hangs. Reports peak memory |
 
-It does not sign in or run a real turn: that needs a terminal, which this test app
-does not have.
+The second half needs your Claude account:
+
+1. **Sign in** opens a crude terminal and runs `claude auth login`, the CLI's own
+   sign-in. Tap the link it prints, finish in the browser and come back. If it asks for
+   a code, paste it in the text field and tap **Send**. The app does not read or keep
+   the credentials; the CLI stores them in its own folder inside the guest.
+2. **Real turn** sends one small prompt on your plan and passes when the CLI runs a
+   shell command and a search and answers.
+
+The terminal is not an emulator: it strips escape sequences and shows what is left, so
+screens that redraw appear as repeated text. It is only there to get through sign-in.
 
 ## Run it
 

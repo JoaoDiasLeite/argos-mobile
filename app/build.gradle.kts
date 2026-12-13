@@ -14,7 +14,7 @@ android {
         // proot still works under the strictest rules the phone applies. The
         // test phone runs API 37, one above what this build compiles against.
         targetSdk = 37
-        versionCode = 2
+        versionCode = 3
         versionName = "spike-2"
         ndk { abiFilters += "arm64-v8a" }
     }

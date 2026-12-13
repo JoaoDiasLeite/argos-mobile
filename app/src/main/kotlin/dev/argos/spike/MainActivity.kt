@@ -55,7 +55,15 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(send, "Share log"))
             }
         }
-        buttons = listOf(run, reset, claude)
+        val signIn = Button(this).apply {
+            text = "Sign in"
+            setOnClickListener { startActivity(Intent(this@MainActivity, TerminalActivity::class.java)) }
+        }
+        val turn = Button(this).apply {
+            text = "Real turn"
+            setOnClickListener { start { it.runTurn() } }
+        }
+        buttons = listOf(run, reset, claude, turn)
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -63,7 +71,7 @@ class MainActivity : Activity() {
         }
         val logBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            listOf(copy, share).forEach { addView(it) }
+            listOf(signIn, turn, copy, share).forEach { addView(it) }
         }
         log = TextView(this).apply {
             typeface = Typeface.MONOSPACE
@@ -72,7 +80,9 @@ class MainActivity : Activity() {
             text = "Spike 1: do downloaded Linux binaries run under proot on this phone?\n" +
                 "Downloads about 4 MB, then some tens of MB of packages.\n\n" +
                 "Spike 2: does the official Claude Code binary start there?\n" +
-                "Needs spike 1 first. Downloads about 160 MB and uses about 330 MB. Use Wi-Fi.\n"
+                "Needs spike 1 first. Downloads about 160 MB and uses about 330 MB. Use Wi-Fi.\n\n" +
+                "Sign in, then Real turn: the rest of spike 2. Sign in opens a crude terminal\n" +
+                "for the CLI's own login. Real turn sends one small prompt on your plan.\n"
         }
         scroll = ScrollView(this).apply { addView(log) }
         val root = LinearLayout(this).apply {
