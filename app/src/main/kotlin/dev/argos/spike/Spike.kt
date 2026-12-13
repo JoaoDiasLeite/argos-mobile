@@ -71,8 +71,8 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
             guest("cat /etc/alpine-release && ls -l /bin/sh && id").code == 0
         }
         directExecControl()
-        step("6. apk installs Node and git from the network") {
-            guest("apk update && apk add nodejs git", timeoutSec = 900).code == 0
+        step("6. apk installs Node, git and bash from the network") {
+            guest("apk update && apk add nodejs git bash", timeoutSec = 900).code == 0
         }
         step("7. Node runs and reports linux arm64") {
             val r = guest("""node -e 'console.log(process.platform, process.arch, process.version)'""")
@@ -157,23 +157,41 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
         deviceInfo()
         prootTmp.mkdirs()
         val signedIn = step("1. the CLI reports that it is signed in") {
-            val r = guest("claude auth status", CLAUDE_ENV, timeoutSec = 60)
-            r.code == 0 && r.output.contains("\"loggedIn\": true")
+            // Only these fields: the full answer holds the account's e-mail and ids,
+            // which have no place in a log that gets shared.
+            val r = guest(
+                "claude auth status | grep -E 'loggedIn|authMethod|subscriptionType'",
+                CLAUDE_ENV,
+                timeoutSec = 60,
+            )
+            r.output.contains("\"loggedIn\": true")
         }
         if (!signedIn) {
             out("\nSign in first: tap Sign in, then Start.")
-            summary("Spike 2, real turn", 2)
+            summary("Spike 2, real turn", 3)
             return
         }
-        step("2. a turn that runs a shell command and a search completes") {
+        step("2. bash is installed (the CLI's shell tool needs bash or zsh)") {
+            guest("apk add bash && bash --version | head -n 1", timeoutSec = 300).code == 0
+        }
+        // The answer must contain the SHA-256 of a random token. The model cannot
+        // work that out by itself, so the hash only appears if the shell tool ran.
+        val token = java.util.UUID.randomUUID().toString()
+        val expected = MessageDigest.getInstance("SHA-256")
+            .digest(token.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        step("3. a turn that runs a shell command and a search completes") {
             val r = guest(
-                """mkdir -p /root/work && cd /root/work && busybox time -v claude -p 'Use the Bash tool to run "uname -a". Then use the Grep tool to find the line that contains PRETTY_NAME in /etc/os-release. Reply with both results.' --allowedTools Bash Grep Read""",
+                """mkdir -p /root/work && cd /root/work && busybox time -v claude -p 'Use the Bash tool to run exactly this command: printf %s $token | sha256sum . Then use the Grep tool to find the line that contains PRETTY_NAME in /etc/os-release. Reply with the full output of both.' --allowedTools Bash Grep""",
                 CLAUDE_ENV,
                 timeoutSec = 300,
             )
-            r.code == 0 && r.output.contains("Linux") && r.output.contains("Alpine")
+            val ranShell = r.output.contains(expected)
+            val ranSearch = r.output.contains("Alpine Linux")
+            out("    shell tool output found: $ranShell, search output found: $ranSearch")
+            r.code == 0 && ranShell && ranSearch
         }
-        summary("Spike 2, real turn", 2)
+        summary("Spike 2, real turn", 3)
     }
 
     private fun deviceInfo() {
@@ -367,6 +385,7 @@ class Spike(private val ctx: Context, private val out: (String) -> Unit) {
             "PATH" to "/opt/argos/cli/claude/current:$GUEST_PATH",
             "CLAUDE_CONFIG_DIR" to "/root/.claude-spike",
             "DISABLE_AUTOUPDATER" to "1",
+            "SHELL" to "/bin/bash",
         )
     }
 
