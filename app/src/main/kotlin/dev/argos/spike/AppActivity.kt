@@ -41,6 +41,7 @@ class AppActivity : ComponentActivity() {
         SpikeApp.takeFailure(this)?.let { Setup.failure = it }
         Setup.refresh(this)
         if (Setup.ready) Accounts.refreshAll(this)
+        Updater.check(this, manual = false)
     }
 
     private fun openUrl(url: String) {

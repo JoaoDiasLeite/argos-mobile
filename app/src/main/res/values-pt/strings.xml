@@ -80,4 +80,14 @@
     <string name="sys_cli_missing">Não instalada · cerca de %1$d MB</string>
     <string name="sys_cli_installed">Versão %1$s</string>
     <string name="sys_update_short">Atualizar</string>
+    <string name="upd_idle">As atualizações vêm do GitHub Releases.</string>
+    <string name="upd_checking">A procurar atualizações…</string>
+    <string name="upd_none">O Argos está atualizado.</string>
+    <string name="upd_available">O Argos %1$s está disponível.</string>
+    <string name="upd_downloading">A descarregar a atualização: %1$d%%</string>
+    <string name="upd_installing">A instalar a atualização…</string>
+    <string name="upd_failed">A atualização falhou: %1$s</string>
+    <string name="upd_sessions">Feche primeiro as conversas a correr: atualizar reinicia a aplicação.</string>
+    <string name="upd_update">Atualizar o Argos</string>
+    <string name="upd_check">Procurar atualizações</string>
 </resources>

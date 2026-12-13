@@ -539,6 +539,7 @@ private fun SystemScreen(appVersion: String, onOpenDiagnostics: () -> Unit) {
             stringResource(R.string.nav_system),
             stringResource(if (version != null) R.string.sys_subtitle_ready else R.string.sys_subtitle_setup),
         )
+        UpdateCard()
         SectionLabel(stringResource(R.string.sys_steps))
         Card {
             StepRow(Setup.STEP_BASE, R.string.sys_step_base, R.string.sys_step_base_detail)
@@ -621,6 +622,52 @@ private fun SystemScreen(appVersion: String, onOpenDiagnostics: () -> Unit) {
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 16.dp),
         )
+    }
+}
+
+/** Shown only in released builds, when there is something to say about updates. */
+@Composable
+private fun UpdateCard() {
+    val c = LocalArgos.current
+    val context = LocalContext.current
+    if (!Updater.enabled(context)) return
+    val state = Updater.state
+    Card(Modifier.padding(bottom = 4.dp)) {
+        Text(
+            when (state) {
+                Updater.State.Idle -> stringResource(R.string.upd_idle)
+                Updater.State.Checking -> stringResource(R.string.upd_checking)
+                Updater.State.UpToDate -> stringResource(R.string.upd_none)
+                is Updater.State.Available -> stringResource(R.string.upd_available, state.version)
+                is Updater.State.Downloading -> stringResource(R.string.upd_downloading, state.percent)
+                Updater.State.Installing -> stringResource(R.string.upd_installing)
+                is Updater.State.Failed -> stringResource(R.string.upd_failed, state.message)
+            },
+            color = if (state is Updater.State.Failed) c.error else c.text0,
+            fontSize = 14.sp,
+        )
+        if (state is Updater.State.Available && Sessions.runningCount > 0) {
+            Text(
+                stringResource(R.string.upd_sessions),
+                color = c.warn,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        if (state is Updater.State.Available) {
+            SecondaryButton(
+                stringResource(R.string.upd_update),
+                enabled = Sessions.runningCount == 0 && !Setup.running,
+            ) { Updater.install(context, state) }
+        } else {
+            SecondaryButton(
+                stringResource(R.string.upd_check),
+                enabled = state !is Updater.State.Checking &&
+                    state !is Updater.State.Downloading &&
+                    state != Updater.State.Installing,
+            ) { Updater.check(context, manual = true) }
+        }
     }
 }
 

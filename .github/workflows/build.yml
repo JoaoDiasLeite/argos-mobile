@@ -25,10 +25,10 @@ jobs:
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" scripts/build-proot.sh
 
       - name: Build the debug APK
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon assembleDebug
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon assembleDebug compileReleaseKotlin
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: argos-spike-apk
+          name: argos-dev-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

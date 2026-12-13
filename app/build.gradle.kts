@@ -11,13 +11,13 @@ android {
     compileSdkMinor = 1
 
     defaultConfig {
-        applicationId = "dev.argos.spike"
+        applicationId = "io.github.joaodiasleite.argos"
         minSdk = 29
         // The newest level on purpose: the spikes ask whether exec through
         // proot still works under the strictest rules the phone applies.
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.1.0-dev"
+        versionCode = 100
+        versionName = "0.1.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -30,6 +30,27 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        // The release key never enters the repository: the release workflow
+        // hands it over through these variables, from the repository's secrets.
+        create("release") {
+            System.getenv("ARGOS_KEYSTORE")?.let { path ->
+                storeFile = file(path)
+                storePassword = System.getenv("ARGOS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ARGOS_KEY_ALIAS")
+                keyPassword = System.getenv("ARGOS_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Lives next to the released app, with its own data.
+            applicationIdSuffix = ".dev"
+        }
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (System.getenv("ARGOS_KEYSTORE") != null) signingConfigs.getByName("release") else null
         }
     }
 
