@@ -1,0 +1,140 @@
+package dev.argos.spike
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** The first run: a welcome, then the installation with its four steps. */
+@Composable
+fun OnboardingScreen() {
+    val c = LocalArgos.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val started = Setup.running || Setup.failure != null || Setup.steps.any { it != StepState.Pending }
+
+    Column(Modifier.fillMaxSize().background(c.bg0).safeDrawingPadding()) {
+        if (!started) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                Icon(Icons.Mark, null, tint = c.accent, modifier = Modifier.size(64.dp))
+                Text(
+                    stringResource(R.string.onb_title),
+                    color = c.text0,
+                    fontSize = 24.sp,
+                    fontWeight = Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 22.dp),
+                )
+                Text(
+                    stringResource(R.string.onb_body),
+                    color = c.text1,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            Column(Modifier.padding(16.dp)) {
+                PrimaryButton(stringResource(R.string.onb_start), Modifier.fillMaxWidth()) {
+                    host.askForNotifications()
+                    Setup.start(context)
+                }
+                Helper(
+                    stringResource(R.string.onb_helper),
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+            }
+            return@Column
+        }
+
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            PageHeader(stringResource(R.string.onb_preparing), stringResource(R.string.onb_preparing_body))
+            val names = listOf(R.string.step_base, R.string.step_tools, R.string.step_claude, R.string.step_verify)
+            names.forEachIndexed { index, name ->
+                val state = Setup.steps[index]
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
+                        when (state) {
+                            StepState.Done -> Icon(Icons.Check, null, tint = c.success, modifier = Modifier.size(18.dp))
+                            StepState.Running -> CircularProgressIndicator(
+                                Modifier.size(16.dp), color = c.accent, strokeWidth = 2.dp,
+                            )
+                            StepState.Failed -> Icon(Icons.Close, null, tint = c.error, modifier = Modifier.size(18.dp))
+                            StepState.Pending -> Box(Modifier.padding(start = 5.dp).size(8.dp).background(c.bg3, CircleShape))
+                        }
+                    }
+                    Text(
+                        stringResource(name),
+                        color = if (state == StepState.Pending) c.text2 else c.text0,
+                        fontSize = 15.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (index < names.size - 1) Hairline(Modifier.padding(horizontal = 16.dp))
+            }
+            if (Setup.running && Setup.lastLine.isNotBlank()) {
+                Text(
+                    Setup.lastLine,
+                    color = c.text2,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+            }
+            val failure = Setup.failure
+            if (!Setup.running && failure != null) {
+                Block(Modifier.padding(16.dp), kind = BlockKind.Error) {
+                    Text(stringResource(R.string.onb_failed), color = c.error, fontSize = 14.sp)
+                    Text(
+                        failure.takeLast(700),
+                        color = c.text1,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+        Column(Modifier.padding(16.dp)) {
+            if (Setup.running) {
+                Helper(stringResource(R.string.onb_keep_open), Modifier.fillMaxWidth())
+            } else {
+                PrimaryButton(stringResource(R.string.onb_retry), Modifier.fillMaxWidth()) { Setup.start(context) }
+            }
+            Spacer(Modifier.size(4.dp))
+        }
+    }
+}

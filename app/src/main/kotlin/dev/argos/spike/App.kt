@@ -1,0 +1,257 @@
+package dev.argos.spike
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** What the screens need from the activity. */
+class Host(
+    val version: String,
+    val openUrl: (String) -> Unit,
+    val openDiagnostics: () -> Unit,
+    val askForNotifications: () -> Unit,
+    val notificationsAllowed: () -> Boolean,
+    val copy: (String) -> Unit,
+    /** The app's language tag ("" follows the phone), or null where Android cannot set one per app. */
+    val language: () -> String?,
+    val setLanguage: (String) -> Unit,
+)
+
+val LocalHost = staticCompositionLocalOf<Host> { error("no host") }
+
+sealed interface Route {
+    data class Chat(val sessionId: Long) : Route
+    data class ProjectDetail(val projectId: String) : Route
+    data class ServerDetail(val serverId: String) : Route
+    data class ServerEdit(val serverId: String?) : Route
+    data object SshKeys : Route
+    data object AccountList : Route
+}
+
+/** Where the user is: a tab, and the screens opened on top of it. */
+object Nav {
+    const val HOME = "home"
+    const val CHAT = "chat"
+    const val PROJECTS = "projects"
+    const val PLANNER = "planner"
+    const val SERVERS = "servers"
+    const val SETTINGS = "settings"
+
+    var tab by mutableStateOf(HOME)
+        private set
+    val stack = mutableStateListOf<Route>()
+
+    /** The Settings section to show next time the tab opens: 0 appearance, 1 general, 2 system. */
+    var settingsSection by mutableStateOf(0)
+
+    private var started = false
+
+    /** Picks the first tab from the "Open on" setting, once per process. */
+    fun start() {
+        if (started) return
+        started = true
+        tab = when (Settings.openOn.value) {
+            "chat" -> CHAT
+            "last" -> Settings.lastTab.value.takeIf { it != PLANNER || Settings.alphaPlanner.value } ?: HOME
+            else -> HOME
+        }
+    }
+
+    fun go(next: String) {
+        stack.clear()
+        tab = next
+        Settings.lastTab.value = next
+    }
+
+    fun push(route: Route) {
+        stack += route
+    }
+
+    fun pop() {
+        if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+    }
+
+    fun open(session: Session?) {
+        if (session != null) push(Route.Chat(session.id))
+    }
+}
+
+@Composable
+fun ArgosApp() {
+    val c = LocalArgos.current
+    Nav.start()
+    BackHandler(enabled = Nav.stack.isNotEmpty()) { Nav.pop() }
+
+    if (Setup.claudeVersion == null) {
+        OnboardingScreen()
+        return
+    }
+
+    when (val route = Nav.stack.lastOrNull()) {
+        is Route.Chat -> {
+            val session = Sessions.list.firstOrNull { it.id == route.sessionId }
+            if (session == null) LaunchedEffect(route) { Nav.pop() } else SessionScreen(session)
+        }
+        is Route.ProjectDetail -> Overlay { ProjectScreen(Projects.byId(route.projectId)) }
+        is Route.ServerDetail -> {
+            val server = Servers.byId(route.serverId)
+            if (server == null) LaunchedEffect(route) { Nav.pop() } else Overlay { ServerScreen(server) }
+        }
+        is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
+        Route.SshKeys -> Overlay { SshKeysScreen() }
+        Route.AccountList -> Overlay { AccountsScreen() }
+        null -> Column(
+            Modifier
+                .fillMaxSize()
+                .background(c.bg0)
+                .statusBarsPadding()
+                .imePadding(),
+        ) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (Nav.tab) {
+                    Nav.CHAT -> ChatScreen()
+                    Nav.PROJECTS -> ProjectsScreen()
+                    Nav.PLANNER -> PlannerScreen()
+                    Nav.SERVERS -> ServersScreen()
+                    Nav.SETTINGS -> SettingsScreen()
+                    else -> HomeScreen()
+                }
+            }
+            BottomBar()
+        }
+    }
+}
+
+/** A screen on top of the tabs: full height, no bottom bar. */
+@Composable
+private fun Overlay(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(LocalArgos.current.bg0)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+    ) { content() }
+}
+
+/** The desktop app's rail, laid along the bottom edge. */
+@Composable
+private fun BottomBar() {
+    val c = LocalArgos.current
+    Column(Modifier.fillMaxWidth().background(c.bg1)) {
+        Hairline()
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().height(62.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarItem(Nav.HOME, Icons.Home, stringResource(R.string.nav_home))
+            BarItem(Nav.CHAT, Icons.Chat, stringResource(R.string.nav_chat), dot = Sessions.runningCount > 0)
+            BarItem(Nav.PROJECTS, Icons.Projects, stringResource(R.string.nav_projects))
+            if (Settings.alphaPlanner.value) BarItem(Nav.PLANNER, Icons.Planner, stringResource(R.string.nav_planner))
+            BarItem(Nav.SERVERS, Icons.Servers, stringResource(R.string.nav_servers))
+            BarItem(Nav.SETTINGS, Icons.Settings, stringResource(R.string.nav_settings))
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.BarItem(
+    id: String,
+    icon: ImageVector,
+    label: String,
+    dot: Boolean = false,
+) {
+    val c = LocalArgos.current
+    val active = Nav.tab == id
+    val tint = if (active) c.accent else c.text2
+    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp)
+                .height(50.dp)
+                .clip(ControlShape)
+                .background(if (active) c.bg2 else Color.Transparent)
+                .clickable(role = Role.Tab) { Nav.go(id) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+                if (dot) StatusDot(c.success, Modifier.align(Alignment.TopEnd).size(7.dp))
+            }
+            Text(
+                label,
+                color = tint,
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun PlannerScreen() {
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(stringResource(R.string.planner_title), stringResource(R.string.planner_subtitle))
+        EmptyState(stringResource(R.string.planner_empty))
+    }
+}
+
+/** "2 h ago", from a moment in the past. */
+@Composable
+fun ago(millis: Long): String {
+    if (millis <= 0) return ""
+    val minutes = (System.currentTimeMillis() - millis) / 60000
+    return when {
+        minutes < 1 -> stringResource(R.string.time_now)
+        minutes < 60 -> stringResource(R.string.time_min, minutes.toInt())
+        minutes < 60 * 24 -> stringResource(R.string.time_hour, (minutes / 60).toInt())
+        else -> stringResource(R.string.time_day, (minutes / (60 * 24)).toInt())
+    }
+}
+
+/** "6 min", for something still going on. */
+@Composable
+fun lasting(since: Long): String {
+    val minutes = ((System.currentTimeMillis() - since) / 60000).coerceAtLeast(0)
+    return when {
+        minutes < 60 -> stringResource(R.string.dur_min, minutes.toInt())
+        else -> stringResource(R.string.dur_hour, (minutes / 60).toInt())
+    }
+}

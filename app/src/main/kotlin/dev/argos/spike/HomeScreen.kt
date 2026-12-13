@@ -1,0 +1,281 @@
+package dev.argos.spike
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** What a new chat needs: which CLI, with which subscription, in which project. */
+class ChatTarget(project: Project? = null) {
+    var cli by mutableStateOf(firstCli())
+    var account by mutableStateOf(Settings.defaultAccount(cli))
+    var project by mutableStateOf(project ?: Projects.recent.first())
+
+    fun pick(next: Cli) {
+        cli = next
+        account = Settings.defaultAccount(next)
+    }
+
+    /** Puts right a choice that Settings has made impossible since. */
+    fun repair() {
+        if (cli !in available()) pick(firstCli())
+        if (account == null || account !in Accounts.list) account = Settings.defaultAccount(cli)
+        if (project !in Projects.list) project = Projects.recent.first()
+    }
+
+    companion object {
+        /** The CLIs a chat can start with: switched on and installed. */
+        fun available(): List<Cli> = Settings.enabledClis.filter { Setup.versions[it] != null }
+
+        fun firstCli(): Cli = available().firstOrNull() ?: Cli.CLAUDE
+    }
+}
+
+/** Starts the chat and opens it. The first message, if any, becomes its name. */
+fun startChat(ctx: Context, host: Host, target: ChatTarget, prompt: String, untitled: String) {
+    val account = target.account ?: return
+    val title = prompt.trim().lineSequence().firstOrNull().orEmpty().take(48).ifBlank { untitled }
+    val session = Sessions.openChat(ctx, account, target.project, prompt, title) ?: return
+    host.askForNotifications()
+    Nav.open(session)
+}
+
+/** The three choices of a new chat, each a select that opens a sheet. */
+@Composable
+fun TargetPickers(target: ChatTarget, modifier: Modifier = Modifier, stacked: Boolean = false) {
+    var sheet by remember { mutableStateOf<String?>(null) }
+    target.repair()
+    val account = target.account
+
+    if (stacked) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Field(stringResource(R.string.pick_cli)) {
+                SelectTrigger(target.cli.label, Modifier.fillMaxWidth(), Icons.of(target.cli)) { sheet = "cli" }
+            }
+            Field(stringResource(R.string.pick_account)) {
+                SelectTrigger(account?.name.orEmpty(), Modifier.fillMaxWidth(), Icons.User) { sheet = "account" }
+            }
+            Field(stringResource(R.string.pick_project)) {
+                SelectTrigger(target.project.name, Modifier.fillMaxWidth(), Icons.Projects) { sheet = "project" }
+            }
+        }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectTrigger(target.project.name, Modifier.weight(1f)) { sheet = "project" }
+            SelectTrigger(target.cli.label, Modifier.weight(1.25f), Icons.of(target.cli)) { sheet = "cli" }
+            SelectTrigger(account?.name.orEmpty(), Modifier.weight(1f)) { sheet = "account" }
+        }
+    }
+
+    when (sheet) {
+        "cli" -> OptionSheet(
+            stringResource(R.string.pick_cli),
+            ChatTarget.available().map { Option(it.id, it.label, Setup.versions[it]?.let { v -> "v$v" }, Icons.of(it)) },
+            target.cli.id,
+            onDismiss = { sheet = null },
+            footer = {
+                SheetLink(stringResource(R.string.pick_more_clis)) {
+                    sheet = null
+                    Nav.settingsSection = 1
+                    Nav.go(Nav.SETTINGS)
+                }
+            },
+        ) { id ->
+            Cli.byId(id)?.let(target::pick)
+            sheet = null
+        }
+        "account" -> OptionSheet(
+            stringResource(R.string.pick_account),
+            Accounts.list.filter { it.cli == target.cli }.map { Option(it.id, it.name, authLabel(it)) },
+            account?.id,
+            onDismiss = { sheet = null },
+            footer = {
+                SheetLink(stringResource(R.string.pick_manage_accounts)) {
+                    sheet = null
+                    Nav.push(Route.AccountList)
+                }
+            },
+        ) { id ->
+            target.account = Accounts.list.firstOrNull { it.id == id }
+            sheet = null
+        }
+        "project" -> OptionSheet(
+            stringResource(R.string.pick_project),
+            Projects.recent.map { Option(it.id, it.name, it.shortPath) },
+            target.project.id,
+            onDismiss = { sheet = null },
+        ) { id ->
+            target.project = Projects.byId(id)
+            sheet = null
+        }
+    }
+}
+
+@Composable
+fun SheetLink(text: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+        GhostButton(text, Modifier.fillMaxWidth(), onClick = onClick)
+    }
+}
+
+/** What the CLI says about the account, in a few words. */
+@Composable
+fun authLabel(account: Account): String = when (val state = Accounts.auth[account.id]) {
+    is AuthState.SignedIn ->
+        if (state.plan == null) {
+            stringResource(R.string.acc_signed_in)
+        } else {
+            stringResource(R.string.acc_signed_in_plan, state.plan.replaceFirstChar { it.uppercase() })
+        }
+    AuthState.SignedOut -> stringResource(R.string.acc_signed_out)
+    AuthState.Checking -> stringResource(R.string.acc_checking)
+    else -> if (account.cli.statusCommand == null) stringResource(R.string.acc_in_cli) else stringResource(R.string.acc_unknown)
+}
+
+@Composable
+fun HomeScreen() {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val target = remember { ChatTarget() }
+    var prompt by rememberSaveable { mutableStateOf("") }
+    val untitled = stringResource(R.string.chat_untitled)
+
+    val date = remember {
+        val locale = Locale.getDefault()
+        val pattern = if (locale.language == "pt") "EEEE, d 'de' MMMM" else "EEEE, d MMMM"
+        SimpleDateFormat(pattern, locale).format(Date()).replaceFirstChar { it.uppercase() }
+    }
+    val signedIn = Accounts.list.count { Accounts.auth[it.id] is AuthState.SignedIn }
+    val needs = Accounts.list.filter {
+        Settings.enabled(it.cli) && Setup.versions[it.cli] != null &&
+            Accounts.auth[it.id] == AuthState.SignedOut && Settings.defaultAccount(it.cli) == it
+    }
+    val running = Sessions.running
+    val open = Sessions.list.mapNotNull { it.recordId }.toSet()
+    val earlier = History.list.filter { it.id !in open }.take(4)
+    val projects = Projects.recent.filter { it.lastUsed > 0 }.take(4)
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        PageHeader(date, stringResource(R.string.home_subtitle, Accounts.list.size, signedIn))
+
+        Column(
+            Modifier
+                .padding(horizontal = m.gutter)
+                .fillMaxWidth()
+                .background(c.bg1, SurfaceShape)
+                .border(1.dp, c.border, SurfaceShape)
+                .padding(12.dp),
+        ) {
+            TextInput(
+                prompt, { prompt = it }, stringResource(R.string.home_prompt),
+                Modifier.fillMaxWidth(), singleLine = false, minHeight = 84.dp,
+            )
+            TargetPickers(target, Modifier.fillMaxWidth().padding(top = 10.dp))
+            PrimaryButton(
+                stringResource(R.string.action_start),
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                icon = Icons.Play,
+                enabled = target.account != null,
+            ) {
+                startChat(context, host, target, prompt, untitled)
+                prompt = ""
+            }
+        }
+        Helper(stringResource(R.string.home_helper), Modifier.padding(start = m.gutter, end = m.gutter, top = 8.dp))
+
+        Spacer(Modifier.height(m.sectionGap))
+        Eyebrow(stringResource(R.string.home_needs), count = needs.size)
+        if (needs.isEmpty()) {
+            EmptyState(stringResource(R.string.home_needs_none))
+        } else {
+            needs.forEachIndexed { index, account ->
+                val title = stringResource(R.string.acc_sign_in_title, account.cli.label)
+                ListRow(
+                    stringResource(R.string.home_needs_sign_in, account.cli.label),
+                    subtitle = account.name,
+                    divider = index < needs.size - 1,
+                    leading = { StatusDot(c.warn) },
+                    trailing = { Icon(Icons.ChevronRight, null, tint = c.text2, modifier = Modifier.size(16.dp)) },
+                ) { signIn(context, account, title) }
+            }
+        }
+
+        Spacer(Modifier.height(m.sectionGap))
+        Eyebrow(stringResource(R.string.home_running), count = running.size)
+        if (running.isEmpty()) {
+            EmptyState(stringResource(R.string.home_running_none))
+        } else {
+            running.forEachIndexed { index, session ->
+                ListRow(
+                    session.title,
+                    subtitle = session.detail,
+                    meta = lasting(session.startedAt),
+                    divider = index < running.size - 1,
+                    leading = { StatusDot(c.success) },
+                ) { Nav.open(session) }
+            }
+        }
+
+        if (earlier.isNotEmpty()) {
+            Spacer(Modifier.height(m.sectionGap))
+            Eyebrow(stringResource(R.string.home_continue))
+            earlier.forEachIndexed { index, record ->
+                ListRow(
+                    record.title,
+                    subtitle = recordDetail(record),
+                    meta = ago(record.lastUsed),
+                    divider = index < earlier.size - 1,
+                ) { Nav.open(Sessions.resume(context, record)) }
+            }
+        }
+
+        if (projects.isNotEmpty()) {
+            Spacer(Modifier.height(m.sectionGap))
+            Eyebrow(stringResource(R.string.home_projects))
+            projects.forEachIndexed { index, project ->
+                ListRow(
+                    project.name,
+                    meta = ago(project.lastUsed),
+                    divider = index < projects.size - 1,
+                ) { Nav.push(Route.ProjectDetail(project.id)) }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** "Claude Code · argos", for a chat in the history. */
+fun recordDetail(record: ChatRecord): String =
+    listOfNotNull(Cli.byId(record.cliId)?.label, Projects.byId(record.projectId).name).joinToString(" · ")
+
+/** Opens the CLI's own sign-in in a terminal and asks it again afterwards who is signed in. */
+fun signIn(ctx: Context, account: Account, title: String) {
+    val app = ctx.applicationContext
+    Nav.open(Sessions.openSignIn(ctx, account, title) { Accounts.refresh(app, account) })
+}

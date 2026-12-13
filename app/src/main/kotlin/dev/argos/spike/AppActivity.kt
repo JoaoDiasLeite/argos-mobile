@@ -1,37 +1,59 @@
 package dev.argos.spike
 
 import android.Manifest
+import android.app.LocaleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 
-/** The app: Conversations, Accounts and System, and a session on top of them. */
+/** The app: one activity, the tabs and whatever is open on top of them. */
 class AppActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Follows the system's light or dark setting, like the theme does.
-        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        enableEdgeToEdge()
         val version = try {
             packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         } catch (_: Exception) {
             ""
         }
+        val host = Host(
+            version = version,
+            openUrl = ::openUrl,
+            openDiagnostics = { startActivity(Intent(this, MainActivity::class.java)) },
+            askForNotifications = ::askForNotifications,
+            notificationsAllowed = ::notificationsAllowed,
+            copy = ::copy,
+            language = ::language,
+            setLanguage = ::setLanguage,
+        )
         setContent {
             ArgosTheme {
-                ArgosApp(
-                    appVersion = version,
-                    onOpenUrl = ::openUrl,
-                    onOpenDiagnostics = { startActivity(Intent(this, MainActivity::class.java)) },
-                    onSessionStarted = ::askForNotifications,
-                )
+                // The bars follow the app's own mode, which may differ from the phone's.
+                val dark = LocalArgos.current.dark
+                LaunchedEffect(dark) {
+                    val style = if (dark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
+                CompositionLocalProvider(LocalHost provides remember { host }) {
+                    ArgosApp()
+                }
             }
         }
     }
@@ -52,12 +74,30 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    private fun notificationsAllowed(): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     /** The notification of the foreground service needs this from Android 13 on. */
     private fun askForNotifications() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed()) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
+    }
+
+    private fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Argos", text))
+    }
+
+    /** Android sets a language per app from version 13 on. */
+    private fun language(): String? {
+        if (Build.VERSION.SDK_INT < 33) return null
+        return getSystemService(LocaleManager::class.java)?.applicationLocales?.toLanguageTags()
+    }
+
+    private fun setLanguage(tag: String) {
+        if (Build.VERSION.SDK_INT < 33) return
+        getSystemService(LocaleManager::class.java)?.applicationLocales =
+            if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
     }
 }

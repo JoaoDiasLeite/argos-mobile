@@ -18,7 +18,11 @@ class SpikeApp : Application() {
             recordFailure(this, "Crash on thread ${thread.name}", error)
             previous?.uncaughtException(thread, error)
         }
+        Settings.load(this)
         Accounts.load(this, getString(R.string.acc_default_name))
+        Projects.load(this, getString(R.string.proj_general))
+        History.load(this)
+        Servers.load(this)
         Setup.refresh(this)
     }
 

@@ -92,6 +92,9 @@ class Guest(ctx: Context) {
         Files.exists(File(rootfs, path).toPath(), LinkOption.NOFOLLOW_LINKS)
 
     companion object {
+        /** [text] as one word for the guest's shell. */
+        fun quote(text: String): String = "'" + text.replace("'", "'\\''") + "'"
+
         const val GUEST_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
         /** What Claude Code needs: its folder on PATH, a config folder, bash, no self-update. */

@@ -1,0 +1,131 @@
+package dev.argos.spike
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun ChatScreen() {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    var creating by remember { mutableStateOf(false) }
+    val untitled = stringResource(R.string.chat_untitled)
+
+    val running = Sessions.list.filter { it.running }
+    val stopped = Sessions.list.filter { !it.running }
+    val open = Sessions.list.mapNotNull { it.recordId }.toSet()
+    val earlier = History.list.filter { it.id !in open }.take(12)
+    val empty = Sessions.list.isEmpty() && earlier.isEmpty()
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        PageHeader(stringResource(R.string.chat_title), stringResource(R.string.chat_subtitle)) {
+            if (!empty) {
+                PrimaryButton(stringResource(R.string.chat_new), icon = Icons.Plus, compact = true) { creating = true }
+            }
+        }
+
+        if (empty) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = m.gutter, vertical = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Mark, null, tint = c.accent, modifier = Modifier.size(44.dp))
+                Text(
+                    stringResource(R.string.chat_welcome),
+                    color = c.text0,
+                    fontSize = 18.sp,
+                    fontWeight = Bold,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+                Text(
+                    stringResource(R.string.chat_welcome_body),
+                    color = c.text2,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 22.dp),
+                )
+                PrimaryButton(stringResource(R.string.chat_new), Modifier.fillMaxWidth(), icon = Icons.Plus) { creating = true }
+            }
+            return@Column
+        }
+
+        if (running.isNotEmpty()) {
+            Eyebrow(stringResource(R.string.home_running), count = running.size)
+            running.forEachIndexed { index, session ->
+                ListRow(
+                    session.title,
+                    subtitle = session.detail,
+                    meta = lasting(session.startedAt),
+                    divider = index < running.size - 1,
+                    leading = { StatusDot(c.success) },
+                ) { Nav.open(session) }
+            }
+            Spacer(Modifier.height(m.sectionGap))
+        }
+        if (stopped.isNotEmpty()) {
+            Eyebrow(stringResource(R.string.chat_stopped), count = stopped.size)
+            stopped.forEachIndexed { index, session ->
+                ListRow(
+                    session.title,
+                    subtitle = session.detail,
+                    divider = index < stopped.size - 1,
+                    leading = { StatusDot(c.text2) },
+                ) { Nav.open(session) }
+            }
+            Spacer(Modifier.height(m.sectionGap))
+        }
+        if (earlier.isNotEmpty()) {
+            Eyebrow(stringResource(R.string.chat_history))
+            earlier.forEachIndexed { index, record ->
+                ListRow(
+                    record.title,
+                    subtitle = recordDetail(record),
+                    meta = ago(record.lastUsed),
+                    divider = index < earlier.size - 1,
+                ) { Nav.open(Sessions.resume(context, record)) }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+
+    if (creating) {
+        NewChatSheet(null, onDismiss = { creating = false }) { target ->
+            creating = false
+            startChat(context, host, target, "", untitled)
+        }
+    }
+}
+
+@Composable
+fun NewChatSheet(project: Project?, onDismiss: () -> Unit, onStart: (ChatTarget) -> Unit) {
+    val target = remember { ChatTarget(project) }
+    Sheet(stringResource(R.string.chat_new), onDismiss) {
+        TargetPickers(target, Modifier.fillMaxWidth().padding(horizontal = 16.dp), stacked = true)
+        PrimaryButton(
+            stringResource(R.string.action_start),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp),
+            icon = Icons.Play,
+            enabled = target.account != null,
+        ) { onStart(target) }
+    }
+}

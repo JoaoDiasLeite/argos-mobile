@@ -1,0 +1,206 @@
+package dev.argos.spike
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun ProjectsScreen() {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    var filter by rememberSaveable { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    val cloneTitle = stringResource(R.string.proj_clone_title)
+
+    val shown = Projects.recent.filter { filter.isBlank() || it.name.contains(filter.trim(), ignoreCase = true) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        PageHeader(stringResource(R.string.proj_title), stringResource(R.string.proj_subtitle)) {
+            GhostButton(stringResource(R.string.action_new), icon = Icons.Plus) { creating = true }
+        }
+        TextInput(
+            filter, { filter = it }, stringResource(R.string.proj_filter),
+            Modifier.fillMaxWidth().padding(horizontal = m.gutter), leading = Icons.Search,
+        )
+        Spacer(Modifier.height(8.dp))
+        if (shown.isEmpty()) EmptyState(stringResource(R.string.proj_none))
+        shown.forEachIndexed { index, project ->
+            val chats = Sessions.list.count { it.project?.id == project.id } +
+                History.list.count { h -> h.projectId == project.id && Sessions.list.none { it.recordId == h.id } }
+            ListRow(
+                project.name,
+                subtitle = project.shortPath,
+                subtitleMono = true,
+                meta = if (chats > 0) stringResource(R.string.proj_chats, chats) else null,
+                divider = index < shown.size - 1,
+                leading = { Icon(Icons.Projects, null, tint = c.text2, modifier = Modifier.size(16.dp)) },
+            ) { Nav.push(Route.ProjectDetail(project.id)) }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+
+    if (creating) {
+        NewProjectSheet(onDismiss = { creating = false }) { name, repository ->
+            creating = false
+            val project = Projects.add(context, name)
+            if (repository.isNotBlank()) {
+                // git runs in a terminal the user can watch; it asks there for whatever it needs.
+                Nav.open(
+                    Sessions.openShell(
+                        context, cloneTitle, "git clone ${Guest.quote(repository.trim())} .", project.path,
+                    ),
+                )
+            } else {
+                Nav.push(Route.ProjectDetail(project.id))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewProjectSheet(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var repository by remember { mutableStateOf("") }
+    Sheet(stringResource(R.string.proj_new), onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Field(stringResource(R.string.field_name)) {
+                TextInput(name, { name = it }, stringResource(R.string.proj_name_hint), Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(14.dp))
+            Field(stringResource(R.string.proj_repo), helper = stringResource(R.string.proj_repo_helper)) {
+                TextInput(
+                    repository, { repository = it }, "https://github.com/…", Modifier.fillMaxWidth(),
+                    mono = true, keyboardType = KeyboardType.Uri,
+                )
+            }
+            PrimaryButton(
+                stringResource(R.string.action_create),
+                Modifier.fillMaxWidth().padding(top = 20.dp),
+                enabled = name.isNotBlank(),
+            ) { onCreate(name, repository) }
+        }
+    }
+}
+
+@Composable
+fun ProjectScreen(project: Project) {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    val untitled = stringResource(R.string.chat_untitled)
+    val shellTitle = stringResource(R.string.alpha_shell)
+
+    val active = Sessions.list.filter { it.project?.id == project.id }
+    val open = active.mapNotNull { it.recordId }.toSet()
+    val earlier = History.list.filter { it.projectId == project.id && it.id !in open }
+
+    TopBar(project.name, onBack = { Nav.pop() }, chip = project.shortPath) {
+        IconBtn(Icons.More, stringResource(R.string.action_more)) { menu = true }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(horizontal = m.gutter, vertical = 16.dp)) {
+            PrimaryButton(stringResource(R.string.chat_new), Modifier.fillMaxWidth(), icon = Icons.Plus) { creating = true }
+            Segmented(
+                listOf(
+                    stringResource(R.string.proj_active, active.size),
+                    stringResource(R.string.proj_history, earlier.size),
+                ),
+                tab,
+                Modifier.padding(top = 16.dp),
+            ) { tab = it }
+        }
+        if (tab == 0) {
+            if (active.isEmpty()) EmptyState(stringResource(R.string.proj_no_active))
+            active.forEachIndexed { index, session ->
+                ListRow(
+                    session.title,
+                    subtitle = session.detail,
+                    meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.state_stopped),
+                    divider = index < active.size - 1,
+                    leading = { StatusDot(if (session.running) c.success else c.text2) },
+                ) { Nav.open(session) }
+            }
+        } else {
+            if (earlier.isEmpty()) EmptyState(stringResource(R.string.proj_no_history))
+            earlier.forEachIndexed { index, record ->
+                ListRow(
+                    record.title,
+                    subtitle = Cli.byId(record.cliId)?.label,
+                    meta = ago(record.lastUsed),
+                    divider = index < earlier.size - 1,
+                ) { Nav.open(Sessions.resume(context, record)) }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+
+    if (creating) {
+        NewChatSheet(project, onDismiss = { creating = false }) { target ->
+            creating = false
+            startChat(context, host, target, "", untitled)
+        }
+    }
+    if (menu) {
+        Sheet(project.name, onDismiss = { menu = false }) {
+            MenuRow(stringResource(R.string.action_rename)) {
+                menu = false
+                renaming = true
+            }
+            if (Settings.devMode.value && Settings.alphaShell.value) {
+                MenuRow(stringResource(R.string.proj_shell_here)) {
+                    menu = false
+                    Nav.open(Sessions.openShell(context, shellTitle, cwd = project.path))
+                }
+            }
+            if (project.id != Projects.GENERAL_ID) {
+                MenuRow(stringResource(R.string.action_remove), danger = true) {
+                    menu = false
+                    removing = true
+                }
+            }
+        }
+    }
+    if (renaming) {
+        RenameSheet(stringResource(R.string.action_rename), project.name, onDismiss = { renaming = false }) {
+            Projects.rename(context, project, it)
+            renaming = false
+        }
+    }
+    if (removing) {
+        ConfirmSheet(
+            stringResource(R.string.proj_remove_title, project.name),
+            stringResource(R.string.proj_remove_body),
+            stringResource(R.string.action_remove),
+            onDismiss = { removing = false },
+        ) {
+            removing = false
+            Nav.pop()
+            Projects.remove(context, project)
+        }
+    }
+}
