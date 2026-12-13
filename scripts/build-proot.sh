@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds proot and its loader from pinned source and puts them where the APK
-# packages them as native libraries (the only place Android 10+ lets an app
-# exec from).
+# Builds proot and its loader from pinned source, and our own pty helper, and
+# puts them where the APK packages them as native libraries (the only place
+# Android 10+ lets an app exec from).
 #
 #   ANDROID_NDK_HOME=/path/to/ndk scripts/build-proot.sh     # arm64 Android
 #   HOST_BUILD=1 scripts/build-proot.sh                      # local Linux, for testing
@@ -71,3 +71,11 @@ cp "$work/proot/src/proot" "$out/libproot.so"
 cp "$work/proot/src/loader/loader" "$out/libproot-loader.so"
 "$strip" "$out/libproot.so" "$out/libproot-loader.so"
 sha256sum "$out/libproot.so" "$out/libproot-loader.so"
+
+# Our own pty helper, loaded by the app through JNI. Android builds only.
+if [ -z "${HOST_BUILD:-}" ]; then
+  "$cc" -shared -fPIC -O2 -Wall -Wextra $extra_ldflags \
+    -o "$out/libargospty.so" "$root/app/src/main/c/pty.c"
+  "$strip" "$out/libargospty.so"
+  sha256sum "$out/libargospty.so"
+fi

@@ -28,12 +28,16 @@ class MainActivity : Activity() {
         val pad = (16 * resources.displayMetrics.density).toInt()
 
         val run = Button(this).apply {
-            text = "Run"
-            setOnClickListener { start(reset = false) }
+            text = "Spike 1"
+            setOnClickListener { start { it.runSpike1(reset = false) } }
         }
         val reset = Button(this).apply {
-            text = "Reset and run"
-            setOnClickListener { start(reset = true) }
+            text = "Reset + spike 1"
+            setOnClickListener { start { it.runSpike1(reset = true) } }
+        }
+        val claude = Button(this).apply {
+            text = "Spike 2"
+            setOnClickListener { start { it.runSpike2() } }
         }
         val copy = Button(this).apply {
             text = "Copy log"
@@ -51,18 +55,34 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(send, "Share log"))
             }
         }
-        buttons = listOf(run, reset)
+        val signIn = Button(this).apply {
+            text = "Sign in"
+            setOnClickListener { startActivity(Intent(this@MainActivity, TerminalActivity::class.java)) }
+        }
+        val turn = Button(this).apply {
+            text = "Real turn"
+            setOnClickListener { start { it.runTurn() } }
+        }
+        buttons = listOf(run, reset, claude, turn)
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            listOf(run, reset, copy, share).forEach { addView(it) }
+            listOf(run, reset, claude).forEach { addView(it) }
+        }
+        val logBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            listOf(signIn, turn, copy, share).forEach { addView(it) }
         }
         log = TextView(this).apply {
             typeface = Typeface.MONOSPACE
             textSize = 11f
             setTextIsSelectable(true)
             text = "Spike 1: do downloaded Linux binaries run under proot on this phone?\n" +
-                "Run downloads about 4 MB, then some tens of MB of packages. Use Wi-Fi.\n"
+                "Downloads about 4 MB, then some tens of MB of packages.\n\n" +
+                "Spike 2: does the official Claude Code binary start there?\n" +
+                "Needs spike 1 first. Downloads about 160 MB and uses about 330 MB. Use Wi-Fi.\n\n" +
+                "Sign in, then Real turn: the rest of spike 2. Sign in opens a crude terminal\n" +
+                "for the CLI's own login. Real turn sends one small prompt on your plan.\n"
         }
         scroll = ScrollView(this).apply { addView(log) }
         val root = LinearLayout(this).apply {
@@ -70,6 +90,7 @@ class MainActivity : Activity() {
             fitsSystemWindows = true
             setPadding(pad, pad, pad, pad)
             addView(bar)
+            addView(logBar)
             addView(
                 scroll,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
@@ -78,13 +99,13 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun start(reset: Boolean) {
+    private fun start(body: (Spike) -> Unit) {
         buttons.forEach { it.isEnabled = false }
         buffer.setLength(0)
         log.text = ""
         worker.execute {
             try {
-                Spike(applicationContext, ::append).run(reset)
+                body(Spike(applicationContext, ::append))
             } catch (e: Throwable) {
                 append("\nStopped by an unexpected error: $e")
             }
