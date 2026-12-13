@@ -21,7 +21,7 @@ It is an early development build.
   the CLI whether it is signed in (Gemini CLI has no such command, so nothing is shown).
 - **System**: the first-run installation (base system, tools, the official Claude Code
   package from npm, unmodified) and later updates. Codex and Gemini CLI are optional
-  and installed from their npm packages with npm itself. **Diagnostics** opens the spikes
+  and installed from their npm packages with npm itself. **Shell** opens a plain shell in the Linux environment. **Diagnostics** opens the spikes
   below.
 
 Not there yet: projects and folders, a wake lock for long turns
@@ -119,6 +119,10 @@ Cutting a release:
 The workflow needs four repository secrets, set once. Create the key on your own
 computer and keep a copy somewhere safe: without it no update can ever be installed
 over a released copy.
+
+Without a computer: in the app, **System**, **Shell**, then `apk add openssl github-cli`,
+`gh auth login` and `scripts/make-release-key.sh`, which creates the key and stores the
+four secrets.
 
 ```
 keytool -genkeypair -v -keystore argos-release.jks -alias argos \

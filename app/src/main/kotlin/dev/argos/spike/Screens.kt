@@ -99,7 +99,7 @@ fun ArgosApp(
                     onGoTo = { tab = it },
                 )
                 TAB_ACCOUNTS -> AccountsScreen(onStarted = ::show)
-                else -> SystemScreen(appVersion, onOpenDiagnostics)
+                else -> SystemScreen(appVersion, onOpenDiagnostics, onStarted = ::show)
             }
         }
         BottomNav(tab) { tab = it }
@@ -192,7 +192,7 @@ private fun ConversationsScreen(
     fun start(account: Account, resume: Boolean) {
         val command = if (resume) account.cli.resumeCommand ?: return else account.cli.command
         val title = if (resume) resumedTitle else newTitle
-        onStarted(Sessions.open(context, account, command, title, DarkColors.text0, DarkColors.bg0))
+        onStarted(Sessions.open(context, account, command, title))
     }
 
     fun ask(resume: Boolean) {
@@ -294,7 +294,7 @@ private fun SessionRow(session: Session, onOpen: (Session) -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(R.string.conv_row_detail, session.account.cli.label, session.account.name),
+                session.detail,
                 color = c.text1,
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -499,8 +499,6 @@ private fun AccountCard(
                                 account,
                                 login,
                                 signInTitle,
-                                DarkColors.text0,
-                                DarkColors.bg0,
                                 onExit = { Accounts.refresh(app, account) },
                             ),
                         )
@@ -517,7 +515,8 @@ private fun AccountCard(
 // ----------------------------------------------------------------------- System
 
 @Composable
-private fun SystemScreen(appVersion: String, onOpenDiagnostics: () -> Unit) {
+private fun SystemScreen(appVersion: String, onOpenDiagnostics: () -> Unit, onStarted: (Session?) -> Unit) {
+    val shellTitle = stringResource(R.string.sys_shell)
     val c = LocalArgos.current
     val context = LocalContext.current
     val running = Setup.running
@@ -615,7 +614,14 @@ private fun SystemScreen(appVersion: String, onOpenDiagnostics: () -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        SecondaryButton(stringResource(R.string.sys_diagnostics), onClick = onOpenDiagnostics)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A plain shell in the guest, for the things no screen covers.
+            SecondaryButton(
+                stringResource(R.string.sys_shell),
+                enabled = !running && Setup.steps[Setup.STEP_TOOLS] == StepState.Done,
+            ) { onStarted(Sessions.openShell(context, shellTitle)) }
+            SecondaryButton(stringResource(R.string.sys_diagnostics), onClick = onOpenDiagnostics)
+        }
         Text(
             stringResource(R.string.sys_about, appVersion),
             color = c.text2,

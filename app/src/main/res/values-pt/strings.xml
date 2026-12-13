@@ -90,4 +90,5 @@
     <string name="upd_sessions">Feche primeiro as conversas a correr: atualizar reinicia a aplicação.</string>
     <string name="upd_update">Atualizar o Argos</string>
     <string name="upd_check">Procurar atualizações</string>
+    <string name="sys_shell">Linha de comandos</string>
 </resources>
