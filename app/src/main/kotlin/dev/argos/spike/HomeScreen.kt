@@ -80,7 +80,7 @@ fun TargetPickers(target: ChatTarget, modifier: Modifier = Modifier, stacked: Bo
                 SelectTrigger(target.cli.label, Modifier.fillMaxWidth(), Icons.of(target.cli)) { sheet = "cli" }
             }
             Field(stringResource(R.string.pick_account)) {
-                SelectTrigger(account?.name.orEmpty(), Modifier.fillMaxWidth(), Icons.User) { sheet = "account" }
+                SelectTrigger(accountLabel(account), Modifier.fillMaxWidth(), Icons.User) { sheet = "account" }
             }
             Field(stringResource(R.string.pick_project)) {
                 SelectTrigger(target.project.name, Modifier.fillMaxWidth(), Icons.Projects) { sheet = "project" }
@@ -90,7 +90,7 @@ fun TargetPickers(target: ChatTarget, modifier: Modifier = Modifier, stacked: Bo
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectTrigger(target.project.name, Modifier.weight(1f)) { sheet = "project" }
             SelectTrigger(target.cli.label, Modifier.weight(1.25f), Icons.of(target.cli)) { sheet = "cli" }
-            SelectTrigger(account?.name.orEmpty(), Modifier.weight(1f)) { sheet = "account" }
+            SelectTrigger(accountLabel(account), Modifier.weight(1f)) { sheet = "account" }
         }
     }
 
@@ -113,7 +113,7 @@ fun TargetPickers(target: ChatTarget, modifier: Modifier = Modifier, stacked: Bo
         }
         "account" -> OptionSheet(
             stringResource(R.string.pick_account),
-            Accounts.list.filter { it.cli == target.cli }.map { Option(it.id, it.name, authLabel(it)) },
+            Accounts.list.filter { it.cli == target.cli }.map { Option(it.id, accountLabel(it), authLabel(it).takeIf { l -> l != accountLabel(it) }) },
             account?.id,
             onDismiss = { sheet = null },
             footer = {
@@ -143,6 +143,15 @@ fun SheetLink(text: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
         GhostButton(text, Modifier.fillMaxWidth(), onClick = onClick)
     }
+}
+
+/** The account's name for a select; an account that never signed in has none to show. */
+@Composable
+fun accountLabel(account: Account?): String = when {
+    account == null -> ""
+    Accounts.auth[account.id] == AuthState.SignedOut && Accounts.list.count { it.cli == account.cli } == 1 ->
+        stringResource(R.string.acc_signed_out)
+    else -> account.name
 }
 
 /** What the CLI says about the account, in a few words. */
@@ -185,7 +194,14 @@ fun HomeScreen() {
     val projects = Projects.recent.filter { it.lastUsed > 0 }.take(4)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageHeader(date, stringResource(R.string.home_subtitle, Accounts.list.size, signedIn))
+        PageHeader(
+            date,
+            when (signedIn) {
+                0 -> stringResource(R.string.home_subtitle_none)
+                1 -> stringResource(R.string.home_subtitle_one)
+                else -> stringResource(R.string.home_subtitle, signedIn)
+            },
+        )
 
         Column(
             Modifier

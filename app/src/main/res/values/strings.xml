@@ -30,7 +30,9 @@
     <string name="time_day">%1$d d ago</string>
     <string name="dur_min">%1$d min</string>
     <string name="dur_hour">%1$d h</string>
-    <string name="home_subtitle">%1$d subscriptions · %2$d signed in</string>
+    <string name="home_subtitle">%1$d subscriptions signed in</string>
+    <string name="home_subtitle_one">1 subscription signed in</string>
+    <string name="home_subtitle_none">No subscription signed in yet.</string>
     <string name="home_prompt">What are we doing?</string>
     <string name="home_helper">Starts in a new chat · the folder is the project\'s.</string>
     <string name="home_needs">Needs you</string>
@@ -166,7 +168,7 @@
     <string name="set_language">Language</string>
     <string name="set_language_system">Same as the phone</string>
     <string name="set_accounts">Accounts</string>
-    <string name="set_accounts_count">%1$d accounts</string>
+    <string name="set_accounts_count">Signed in: %1$d</string>
     <string name="set_clis">Agent CLIs</string>
     <string name="set_cli_installing">Installing…</string>
     <string name="set_cli_failed">The installation failed.</string>
