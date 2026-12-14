@@ -58,6 +58,9 @@ object Settings {
     /** "cli=accountId" pairs separated by commas: the account a new chat proposes. */
     val defaultAccounts = Pref("defaultAccounts", "")
 
+    /** True: Claude Code chats open as a conversation. False: in its terminal, like the others. */
+    val chatForm = Pref("chatForm", true)
+
     val onboarded = Pref("onboarded", false)
     val devMode = Pref("devMode", false)
     val alphaPlanner = Pref("alphaPlanner", false)
@@ -65,7 +68,7 @@ object Settings {
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
-        themeMode, palette, compact, terminalTextSize, openOn, lastTab, disabledClis, defaultAccounts,
+        themeMode, palette, compact, terminalTextSize, openOn, lastTab, disabledClis, defaultAccounts, chatForm,
         onboarded, devMode, alphaPlanner, alphaShell, alphaDiagnostics,
     )
 

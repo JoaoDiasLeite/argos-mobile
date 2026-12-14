@@ -44,8 +44,10 @@ fun ProjectsScreen() {
         Spacer(Modifier.height(8.dp))
         if (shown.isEmpty()) EmptyState(stringResource(R.string.proj_none))
         shown.forEachIndexed { index, project ->
-            val chats = Sessions.list.count { it.project?.id == project.id } +
-                History.list.count { h -> h.projectId == project.id && Sessions.list.none { it.recordId == h.id } }
+            val chats = Sessions.list.count { it.project?.id == project.id } + Chats.list.count { it.project.id == project.id } +
+                History.list.count { h ->
+                    h.projectId == project.id && Sessions.list.none { it.recordId == h.id } && Chats.byId(h.id) == null
+                }
             ListRow(
                 project.name,
                 subtitle = project.shortPath,
@@ -116,7 +118,8 @@ fun ProjectScreen(project: Project) {
     val shellTitle = stringResource(R.string.alpha_shell)
 
     val active = Sessions.list.filter { it.project?.id == project.id }
-    val open = active.mapNotNull { it.recordId }.toSet()
+    val talks = Chats.list.filter { it.project.id == project.id }
+    val open = active.mapNotNull { it.recordId }.toSet() + talks.map { it.id }
     val earlier = History.list.filter { it.projectId == project.id && it.id !in open }
 
     TopBar(project.name, onBack = { Nav.pop() }, chip = project.shortPath) {
@@ -127,7 +130,7 @@ fun ProjectScreen(project: Project) {
             PrimaryButton(stringResource(R.string.chat_new), Modifier.fillMaxWidth(), icon = Icons.Plus) { creating = true }
             Segmented(
                 listOf(
-                    stringResource(R.string.proj_active, active.size),
+                    stringResource(R.string.proj_active, active.size + talks.size),
                     stringResource(R.string.proj_history, earlier.size),
                 ),
                 tab,
@@ -135,7 +138,9 @@ fun ProjectScreen(project: Project) {
             ) { tab = it }
         }
         if (tab == 0) {
-            if (active.isEmpty()) EmptyState(stringResource(R.string.proj_no_active))
+            if (active.isEmpty() && talks.isEmpty()) EmptyState(stringResource(R.string.proj_no_active))
+            TalkRows(talks)
+            if (talks.isNotEmpty() && active.isNotEmpty()) Hairline(Modifier.padding(horizontal = m.gutter))
             active.forEachIndexed { index, session ->
                 ListRow(
                     session.title,
@@ -153,7 +158,7 @@ fun ProjectScreen(project: Project) {
                     subtitle = Cli.byId(record.cliId)?.label,
                     meta = ago(record.lastUsed),
                     divider = index < earlier.size - 1,
-                ) { Nav.open(Sessions.resume(context, record)) }
+                ) { openRecord(context, record) }
             }
         }
         Spacer(Modifier.height(28.dp))

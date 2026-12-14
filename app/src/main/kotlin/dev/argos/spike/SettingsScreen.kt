@@ -221,6 +221,14 @@ private fun GeneralSection() {
         }
     }
 
+    GroupTitle(stringResource(R.string.set_chats))
+    SettingRow(stringResource(R.string.set_chat_form), hint = stringResource(R.string.set_chat_form_hint)) {
+        Segmented(
+            listOf(stringResource(R.string.set_chat_form_chat), stringResource(R.string.set_chat_form_terminal)),
+            if (Settings.chatForm.value) 0 else 1,
+        ) { Settings.chatForm.value = it == 0 }
+    }
+
     GroupTitle(stringResource(R.string.set_navigation))
     SettingRow(stringResource(R.string.set_open_on)) {
         SelectTrigger(

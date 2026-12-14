@@ -52,6 +52,7 @@ val LocalHost = staticCompositionLocalOf<Host> { error("no host") }
 
 sealed interface Route {
     data class Chat(val sessionId: Long) : Route
+    data class Conversation(val talkId: String) : Route
     data class ProjectDetail(val projectId: String) : Route
     data class ServerDetail(val serverId: String) : Route
     data class ServerEdit(val serverId: String?) : Route
@@ -123,6 +124,10 @@ fun ArgosApp() {
             val session = Sessions.list.firstOrNull { it.id == route.sessionId }
             if (session == null) LaunchedEffect(route) { Nav.pop() } else SessionScreen(session)
         }
+        is Route.Conversation -> {
+            val talk = Chats.byId(route.talkId)
+            if (talk == null) LaunchedEffect(route) { Nav.pop() } else TalkScreen(talk)
+        }
         is Route.ProjectDetail -> Overlay { ProjectScreen(Projects.byId(route.projectId)) }
         is Route.ServerDetail -> {
             val server = Servers.byId(route.serverId)
@@ -177,7 +182,7 @@ private fun BottomBar() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BarItem(Nav.HOME, Icons.Home, stringResource(R.string.nav_home))
-            BarItem(Nav.CHAT, Icons.Chat, stringResource(R.string.nav_chat), dot = Sessions.runningCount > 0)
+            BarItem(Nav.CHAT, Icons.Chat, stringResource(R.string.nav_chat), dot = Sessions.runningCount + Chats.busyCount > 0)
             BarItem(Nav.PROJECTS, Icons.Projects, stringResource(R.string.nav_projects))
             if (Settings.alphaPlanner.value) BarItem(Nav.PLANNER, Icons.Planner, stringResource(R.string.nav_planner))
             BarItem(Nav.SERVERS, Icons.Servers, stringResource(R.string.nav_servers))

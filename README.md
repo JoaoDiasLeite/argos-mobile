@@ -14,10 +14,15 @@ colours and palettes, type scale and components, with the rail along the bottom 
 
 - **Home**: write what to do, pick the project, the CLI and the account, and start.
   Below it: what needs you, what is running, where you left off.
-- **Chat**: the open chats and the earlier ones. Each is the CLI's own screen in a real
-  terminal ([termlib](https://github.com/connectbot/termlib)) with a message box under
-  it: Send pastes the text and presses Enter. A short key row has Esc, up, down and
-  Enter for the CLI's questions. Chats keep running in the background, with a
+- **Chat**: the open chats and the earlier ones, in one of two forms. With Claude Code
+  a chat is by default a **conversation**: messages and answers as in a chat app, with
+  Claude Code run behind it once per message (`claude -p`, resumed by session id), on
+  the account's own sign-in. It reads and answers; a switch lets it edit the project's
+  files, and anything further continues in the terminal. The other form, and the only
+  one for the other CLIs, is the CLI's own screen in a real terminal
+  ([termlib](https://github.com/connectbot/termlib)) with a message box under it, or
+  with the phone keyboard typing straight into it. One strip stands in for the arrows:
+  slide on it to move, tap it for Enter. Chats keep running in the background, with a
   notification, and an earlier chat is resumed by its CLI.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder.
@@ -27,8 +32,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
   opens the files in an account's folder.
-- **Developer mode** (seven taps on the version in Settings): the full key row, typing
-  straight into the terminal, and the **Alpha** menu with the planner placeholder, a
+- **Developer mode** (seven taps on the version in Settings): the full key row, and the
+  **Alpha** menu with the planner placeholder, a
   plain system console and the diagnostics (the spikes below).
 
 Not there yet: projects and folders, a wake lock for long turns

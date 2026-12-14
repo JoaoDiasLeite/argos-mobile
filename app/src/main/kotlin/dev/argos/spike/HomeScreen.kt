@@ -59,9 +59,12 @@ class ChatTarget(project: Project? = null) {
 fun startChat(ctx: Context, host: Host, target: ChatTarget, prompt: String, untitled: String) {
     val account = target.account ?: return
     val title = prompt.trim().lineSequence().firstOrNull().orEmpty().take(48).ifBlank { untitled }
-    val session = Sessions.openChat(ctx, account, target.project, prompt, title) ?: return
     host.askForNotifications()
-    Nav.open(session)
+    if (Settings.chatForm.value && Chats.supports(account.cli)) {
+        Nav.push(Route.Conversation(Chats.open(ctx, account, target.project, prompt, title).id))
+        return
+    }
+    Sessions.openChat(ctx, account, target.project, prompt, title)?.let { Nav.open(it) }
 }
 
 /** The three choices of a new chat, each a select that opens a sheet. */
@@ -177,7 +180,7 @@ fun HomeScreen() {
             Accounts.auth[it.id] == AuthState.SignedOut && Settings.defaultAccount(it.cli) == it
     }
     val running = Sessions.running
-    val open = Sessions.list.mapNotNull { it.recordId }.toSet()
+    val open = Sessions.list.mapNotNull { it.recordId }.toSet() + Chats.list.map { it.id }
     val earlier = History.list.filter { it.id !in open }.take(4)
     val projects = Projects.recent.filter { it.lastUsed > 0 }.take(4)
 
@@ -227,10 +230,12 @@ fun HomeScreen() {
         }
 
         Spacer(Modifier.height(m.sectionGap))
-        Eyebrow(stringResource(R.string.home_running), count = running.size)
-        if (running.isEmpty()) {
+        val talking = Chats.list.filter { it.busy }
+        Eyebrow(stringResource(R.string.home_running), count = running.size + talking.size)
+        TalkRows(talking)
+        if (running.isEmpty() && talking.isEmpty()) {
             EmptyState(stringResource(R.string.home_running_none))
-        } else {
+        } else if (running.isNotEmpty()) {
             running.forEachIndexed { index, session ->
                 ListRow(
                     session.title,
@@ -251,7 +256,7 @@ fun HomeScreen() {
                     subtitle = recordDetail(record),
                     meta = ago(record.lastUsed),
                     divider = index < earlier.size - 1,
-                ) { Nav.open(Sessions.resume(context, record)) }
+                ) { openRecord(context, record) }
             }
         }
 
@@ -267,6 +272,30 @@ fun HomeScreen() {
             }
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** Opens a chat from the history in the form it had. */
+fun openRecord(ctx: Context, record: ChatRecord) {
+    if (record.chat) {
+        Chats.resume(ctx, record)?.let { Nav.push(Route.Conversation(it.id)) }
+    } else {
+        Nav.open(Sessions.resume(ctx, record))
+    }
+}
+
+/** The open conversations in chat form, as rows. */
+@Composable
+fun TalkRows(talks: List<Talk>) {
+    val c = LocalArgos.current
+    talks.forEachIndexed { index, talk ->
+        ListRow(
+            talk.title,
+            subtitle = talk.detail,
+            meta = if (talk.busy) stringResource(R.string.talk_working) else null,
+            divider = index < talks.size - 1,
+            leading = { StatusDot(if (talk.busy) c.success else c.text2) },
+        ) { Nav.push(Route.Conversation(talk.id)) }
     }
 }
 

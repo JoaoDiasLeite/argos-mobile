@@ -34,9 +34,9 @@ fun ChatScreen() {
 
     val running = Sessions.list.filter { it.running }
     val stopped = Sessions.list.filter { !it.running }
-    val open = Sessions.list.mapNotNull { it.recordId }.toSet()
+    val open = Sessions.list.mapNotNull { it.recordId }.toSet() + Chats.list.map { it.id }
     val earlier = History.list.filter { it.id !in open }.take(12)
-    val empty = Sessions.list.isEmpty() && earlier.isEmpty()
+    val empty = Sessions.list.isEmpty() && Chats.list.isEmpty() && earlier.isEmpty()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(stringResource(R.string.chat_title), stringResource(R.string.chat_subtitle)) {
@@ -69,6 +69,11 @@ fun ChatScreen() {
             return@Column
         }
 
+        if (Chats.list.isNotEmpty()) {
+            Eyebrow(stringResource(R.string.chat_open), count = Chats.list.size)
+            TalkRows(Chats.list)
+            Spacer(Modifier.height(m.sectionGap))
+        }
         if (running.isNotEmpty()) {
             Eyebrow(stringResource(R.string.home_running), count = running.size)
             running.forEachIndexed { index, session ->
@@ -102,7 +107,7 @@ fun ChatScreen() {
                     subtitle = recordDetail(record),
                     meta = ago(record.lastUsed),
                     divider = index < earlier.size - 1,
-                ) { Nav.open(Sessions.resume(context, record)) }
+                ) { openRecord(context, record) }
             }
         }
         Spacer(Modifier.height(28.dp))
