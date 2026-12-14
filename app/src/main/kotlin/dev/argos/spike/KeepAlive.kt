@@ -67,7 +67,7 @@ class KeepAliveService : Service() {
         val text = if (Setup.running) {
             getString(R.string.notif_setup)
         } else {
-            getString(R.string.notif_sessions, Sessions.runningCount)
+            getString(R.string.notif_sessions, Sessions.runningCount + Chats.busyCount)
         }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_argos)
@@ -89,7 +89,7 @@ class KeepAliveService : Service() {
 }
 
 object KeepAlive {
-    val needed: Boolean get() = Setup.running || Sessions.runningCount > 0
+    val needed: Boolean get() = Setup.running || Sessions.runningCount > 0 || Chats.busyCount > 0
 
     /** Call on the main thread whenever a session starts or ends, or the installation does. */
     fun update(ctx: Context) {

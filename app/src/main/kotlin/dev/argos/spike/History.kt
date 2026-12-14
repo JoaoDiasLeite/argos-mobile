@@ -16,6 +16,8 @@ data class ChatRecord(
     val accountId: String,
     val projectId: String,
     val lastUsed: Long,
+    /** True for a conversation in chat form, false for one in its CLI's terminal. */
+    val chat: Boolean = false,
 )
 
 object History {
@@ -31,7 +33,7 @@ object History {
                 val o = array.getJSONObject(i)
                 list += ChatRecord(
                     o.getString("id"), o.getString("title"), o.getString("cli"),
-                    o.getString("account"), o.getString("project"), o.optLong("lastUsed"),
+                    o.getString("account"), o.getString("project"), o.optLong("lastUsed"), o.optBoolean("chat"),
                 )
             }
         } catch (_: Exception) {
@@ -49,6 +51,7 @@ object History {
 
     fun remove(ctx: Context, id: String) {
         list.removeAll { it.id == id }
+        Chats.forget(ctx, id)
         save(ctx)
     }
 
@@ -59,7 +62,8 @@ object History {
         list.forEach {
             array.put(
                 JSONObject().put("id", it.id).put("title", it.title).put("cli", it.cliId)
-                    .put("account", it.accountId).put("project", it.projectId).put("lastUsed", it.lastUsed),
+                    .put("account", it.accountId).put("project", it.projectId).put("lastUsed", it.lastUsed)
+                    .put("chat", it.chat),
             )
         }
         prefs(ctx).edit().putString("chats", array.toString()).apply()

@@ -3,12 +3,16 @@ package dev.argos.spike
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,7 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import org.connectbot.terminal.ModifierManager
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
+import kotlin.math.abs
 
 private const val MODIFIER_SHIFT = 1
 private const val MODIFIER_CTRL = 4
@@ -47,11 +54,12 @@ private const val MODIFIER_CTRL = 4
 /**
  * A session on screen: the CLI itself, drawn by a terminal, with a message box
  * under it. Send pastes the text and presses Enter, so talking to the CLI needs
- * no command and no special key. The few keys its questions ask for (up, down,
- * Enter, Esc) sit in a row above the box.
+ * no command and no special key. The keyboard button turns the box off and lets
+ * the phone keyboard type straight into the program, which is how a sign-in, a
+ * server or a console starts. What a phone keyboard lacks is one strip: slide a
+ * finger on it and the arrows follow, tap it for Enter.
  *
- * Developer mode adds the rest of the keys and a switch that lets the phone
- * keyboard type straight into the program.
+ * Developer mode trades the strip for a row with every key.
  *
  * The terminal is always dark: the CLIs pick colours for a dark background.
  */
@@ -63,7 +71,7 @@ fun SessionScreen(session: Session) {
     val dev = Settings.devMode.value
     val pty = session.pty
     val typeface = remember { TerminalFont.get(context) }
-    var direct by rememberSaveable(session.id) { mutableStateOf(false) }
+    var direct by rememberSaveable(session.id) { mutableStateOf(session.kind != SessionKind.Chat) }
     var draft by rememberSaveable(session.id) { mutableStateOf(session.draft) }
     var ctrl by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -80,7 +88,7 @@ fun SessionScreen(session: Session) {
         }
     }
     val exit = pty.exitStatus
-    val typing = direct && dev && exit == null
+    val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
 
     fun press(code: Int, modifier: Int = 0) {
@@ -101,7 +109,7 @@ fun SessionScreen(session: Session) {
             .safeDrawingPadding(),
     ) {
         TopBar(session.title, onBack = { Nav.pop() }, chip = session.place) {
-            if (dev && exit == null) {
+            if (exit == null) {
                 IconBtn(
                     Icons.Keyboard,
                     stringResource(R.string.session_direct),
@@ -183,18 +191,14 @@ fun SessionScreen(session: Session) {
                     Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    KeyButton("Esc", wide = true) { press(VTermKey.ESCAPE) }
-                    KeyButton("↑", label = stringResource(R.string.key_up), wide = true) { press(VTermKey.UP) }
-                    KeyButton("↓", label = stringResource(R.string.key_down), wide = true) { press(VTermKey.DOWN) }
-                    KeyButton("⏎", label = "Enter", wide = true) { press(VTermKey.ENTER) }
+                    KeyButton("Esc") { press(VTermKey.ESCAPE) }
+                    SwipePad(Modifier.weight(1f), onEnter = { press(VTermKey.ENTER) }) { press(it) }
+                    KeyButton("Tab") { press(VTermKey.TAB) }
                 }
             }
 
             if (typing) {
-                Helper(
-                    stringResource(R.string.session_direct_on),
-                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                )
+                Spacer(Modifier.height(8.dp))
             } else {
                 Row(
                     Modifier.fillMaxWidth().padding(8.dp),
@@ -311,7 +315,7 @@ private fun RowScope.KeyButton(
     Box(
         Modifier
             .then(if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 50.dp))
-            .heightIn(min = 42.dp)
+            .heightIn(min = 36.dp)
             .clip(ControlShape)
             .background(if (active) c.bg3 else c.bg2)
             .border(1.dp, if (active) c.accent else c.border, ControlShape)
@@ -321,5 +325,52 @@ private fun RowScope.KeyButton(
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = c.text0, fontSize = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+    }
+}
+
+/**
+ * The arrows, as a gesture: a slide on this strip moves the way the finger
+ * goes, one step for each stretch of it, and a tap is Enter. It stays out of
+ * the terminal itself, where a slide already scrolls back through the output.
+ */
+@Composable
+private fun SwipePad(modifier: Modifier, onEnter: () -> Unit, onArrow: (Int) -> Unit) {
+    val c = LocalArgos.current
+    val step = with(LocalDensity.current) { 26.dp.toPx() }
+    val label = stringResource(R.string.key_pad)
+    Box(
+        modifier
+            .heightIn(min = 36.dp)
+            .clip(ControlShape)
+            .background(c.bg2)
+            .border(1.dp, c.border, ControlShape)
+            .pointerInput(Unit) { detectTapGestures { onEnter() } }
+            .pointerInput(Unit) {
+                var x = 0f
+                var y = 0f
+                detectDragGestures(onDragStart = {
+                    x = 0f
+                    y = 0f
+                }) { change, drag ->
+                    change.consume()
+                    x += drag.x
+                    y += drag.y
+                    while (abs(x) >= step || abs(y) >= step) {
+                        if (abs(x) >= abs(y)) {
+                            onArrow(if (x > 0) VTermKey.RIGHT else VTermKey.LEFT)
+                            x -= if (x > 0) step else -step
+                            y = 0f
+                        } else {
+                            onArrow(if (y > 0) VTermKey.DOWN else VTermKey.UP)
+                            y -= if (y > 0) step else -step
+                            x = 0f
+                        }
+                    }
+                }
+            }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("←  ↑  ↓  →", color = c.text2, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
     }
 }
