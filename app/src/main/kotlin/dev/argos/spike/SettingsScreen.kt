@@ -166,7 +166,10 @@ private fun GeneralSection() {
     }
     SettingRow(
         stringResource(R.string.set_accounts),
-        hint = stringResource(R.string.set_accounts_count, Accounts.list.size),
+        hint = stringResource(
+            R.string.set_accounts_count,
+            Accounts.list.count { Accounts.auth[it.id] is AuthState.SignedIn },
+        ),
     ) {
         GhostButton(stringResource(R.string.action_manage)) { Nav.push(Route.AccountList) }
     }
