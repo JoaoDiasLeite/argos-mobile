@@ -30,7 +30,9 @@
     <string name="time_day">há %1$d d</string>
     <string name="dur_min">%1$d min</string>
     <string name="dur_hour">%1$d h</string>
-    <string name="home_subtitle">%1$d subscrições · %2$d com sessão iniciada</string>
+    <string name="home_subtitle">%1$d subscrições com sessão iniciada</string>
+    <string name="home_subtitle_one">1 subscrição com sessão iniciada</string>
+    <string name="home_subtitle_none">Ainda sem nenhuma subscrição com sessão iniciada.</string>
     <string name="home_prompt">O que vamos fazer?</string>
     <string name="home_helper">Começa num chat novo · a pasta é a do projeto.</string>
     <string name="home_needs">Precisa de ti</string>
@@ -152,7 +154,7 @@
     <string name="set_language">Idioma</string>
     <string name="set_language_system">Igual ao telemóvel</string>
     <string name="set_accounts">Contas</string>
-    <string name="set_accounts_count">%1$d contas</string>
+    <string name="set_accounts_count">Com sessão iniciada: %1$d</string>
     <string name="set_clis">CLIs de agente</string>
     <string name="set_cli_installing">A instalar…</string>
     <string name="set_cli_failed">A instalação falhou.</string>

@@ -52,6 +52,18 @@ fun AccountsScreen() {
         clis.forEach { cli ->
             val accounts = Accounts.list.filter { it.cli == cli }
             Eyebrow(cli.label, Modifier.padding(top = 10.dp))
+            val only = accounts.singleOrNull()
+            if (only != null && Accounts.auth[only.id] == AuthState.SignedOut) {
+                // Nothing to list yet: an account exists for the user once it is signed in.
+                val title = stringResource(R.string.acc_sign_in_title, cli.label)
+                ListRow(
+                    stringResource(R.string.acc_signed_out),
+                    divider = false,
+                    trailing = { GhostButton(stringResource(R.string.acc_sign_in)) { signIn(context, only, title) } },
+                )
+                Spacer(Modifier.height(12.dp))
+                return@forEach
+            }
             accounts.forEachIndexed { index, account ->
                 val state = Accounts.auth[account.id]
                 ListRow(
