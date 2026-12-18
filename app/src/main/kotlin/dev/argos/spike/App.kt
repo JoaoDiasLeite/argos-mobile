@@ -46,6 +46,8 @@ class Host(
     /** The app's language tag ("" follows the phone), or null where Android cannot set one per app. */
     val language: () -> String?,
     val setLanguage: (String) -> Unit,
+    /** Lets the user pick a file exported by the desktop Argos; ProfileImport holds what comes of it. */
+    val importProfile: () -> Unit,
 )
 
 val LocalHost = staticCompositionLocalOf<Host> { error("no host") }
