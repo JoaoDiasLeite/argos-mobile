@@ -133,7 +133,7 @@ private fun KeysTab(input: TerminalInput) {
             PanelKey("del") { input.press(VTermKey.DEL, 0) }
         }
         KeyRow {
-            PanelKey("shift+tab") { input.press(VTermKey.TAB, MODIFIER_SHIFT) }
+            PanelKey("⇧tab", "Shift Tab") { input.press(VTermKey.TAB, MODIFIER_SHIFT) }
             PanelKey("enter") { input.press(VTermKey.ENTER, 0) }
             "cdz".forEach { letter -> PanelKey("ctrl+" + letter.uppercase()) { input.control(letter) } }
         }
