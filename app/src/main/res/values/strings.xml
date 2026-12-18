@@ -268,4 +268,16 @@
     <string name="upd_installing">Installing the update…</string>
     <string name="upd_failed">The update failed: %1$s</string>
     <string name="upd_sessions">Close the running chats first: updating restarts the app.</string>
+    <string name="session_new">New terminal</string>
+    <string name="session_direct">Type in the terminal</string>
+    <string name="session_options">Options of %1$s</string>
+    <string name="panel_keys">Keys</string>
+    <string name="panel_snippets">Saved commands</string>
+    <string name="panel_look">Appearance</string>
+    <string name="snip_none">No saved commands yet.</string>
+    <string name="snip_hint">Keep the commands you use most and put them in the terminal with one tap. Pressing Enter stays with you.</string>
+    <string name="snip_new">New command</string>
+    <string name="snip_edit">Saved command</string>
+    <string name="snip_placeholder">Command</string>
+    <string name="term_theme">Terminal colours</string>
 </resources>

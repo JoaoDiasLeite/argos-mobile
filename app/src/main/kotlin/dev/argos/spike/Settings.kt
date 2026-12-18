@@ -48,6 +48,9 @@ object Settings {
     val compact = Pref("compact", false)
     val terminalTextSize = Pref("terminalTextSize", 11)
 
+    /** The id of a TerminalTheme. */
+    val terminalTheme = Pref("terminalTheme", "argos")
+
     /** "home", "chat" or "last". */
     val openOn = Pref("openOn", "home")
     val lastTab = Pref("lastTab", "home")
@@ -68,7 +71,7 @@ object Settings {
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
-        themeMode, palette, compact, terminalTextSize, openOn, lastTab, disabledClis, defaultAccounts, chatForm,
+        themeMode, palette, compact, terminalTextSize, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm,
         onboarded, devMode, alphaPlanner, alphaShell, alphaDiagnostics,
     )
 

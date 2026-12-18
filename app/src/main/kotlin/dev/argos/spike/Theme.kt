@@ -32,10 +32,27 @@ class ArgosColors(
     val error: Color,
 )
 
-/** The terminal is always dark, whatever the theme: the CLIs draw for a dark background. */
+/** One look for the terminal: what it paints behind and in the text that sets no colour of its own. */
+class TerminalTheme(val id: String, val name: String, val background: Color, val foreground: Color, val accent: Color)
+
+/** Every one is dark, whatever the app's theme: the CLIs draw for a dark background. */
+object TerminalThemes {
+    val all = listOf(
+        TerminalTheme("argos", "Argos", Color(0xFF17140F), Color(0xFFE8E2D6), Color(0xFFDF7A52)),
+        TerminalTheme("ink", "Ink", Color(0xFF0F1115), Color(0xFFD7DCE5), Color(0xFF7C83FF)),
+        TerminalTheme("slate", "Slate", Color(0xFF1B1F27), Color(0xFFC9D1DC), Color(0xFF6FB3D9)),
+        TerminalTheme("forest", "Forest", Color(0xFF101713), Color(0xFFCFE3D4), Color(0xFF5CB37E)),
+        TerminalTheme("amber", "Amber", Color(0xFF14110A), Color(0xFFF1C27A), Color(0xFFD9A83C)),
+        TerminalTheme("mono", "Mono", Color(0xFF000000), Color(0xFFE6E6E6), Color(0xFF9A9A9A)),
+    )
+
+    fun byId(id: String): TerminalTheme = all.firstOrNull { it.id == id } ?: all.first()
+}
+
+/** The colours of the terminal theme picked in Settings. */
 object TerminalColors {
-    val background = Color(0xFF17140F)
-    val foreground = Color(0xFFE8E2D6)
+    val background: Color get() = TerminalThemes.byId(Settings.terminalTheme.value).background
+    val foreground: Color get() = TerminalThemes.byId(Settings.terminalTheme.value).foreground
 }
 
 /** Sizes that change with the density setting. */
