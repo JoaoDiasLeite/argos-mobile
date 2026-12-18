@@ -16,8 +16,8 @@ android {
         // The newest level on purpose: the spikes ask whether exec through
         // proot still works under the strictest rules the phone applies.
         targetSdk = 37
-        versionCode = 200
-        versionName = "0.2.0"
+        versionCode = 300
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
