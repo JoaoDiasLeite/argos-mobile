@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import java.util.UUID
 
 enum class SessionKind { Chat, SignIn, Ssh, Shell }
@@ -172,6 +173,13 @@ object Sessions {
         session.restart(ctx, resume)
         KeepAlive.update(ctx.applicationContext)
         remember(ctx, session)
+    }
+
+    /** Gives the open terminals the colours of the theme picked now. */
+    fun recolour() {
+        val foreground = TerminalColors.foreground.toArgb()
+        val background = TerminalColors.background.toArgb()
+        list.forEach { if (it.pty.usable) it.pty.emulator.setDefaultColors(foreground, background) }
     }
 
     fun rename(ctx: Context, session: Session, title: String) {

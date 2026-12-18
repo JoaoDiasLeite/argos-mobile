@@ -1,16 +1,15 @@
 package dev.argos.spike
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -29,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -43,15 +43,12 @@ import org.connectbot.terminal.ModifierManager
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
-private const val MODIFIER_SHIFT = 1
-private const val MODIFIER_CTRL = 4
-
 /**
- * A session on screen: the CLI itself, drawn by a terminal that takes the rest
- * of the screen, with the phone keyboard typing straight into it. Above the
- * keyboard sit the other open terminals and one row of the keys a phone
- * keyboard lacks; its last button trades the keyboard for a panel with the
- * rest. A button in the top bar brings a message box instead, for a long text.
+ * A session on screen: the CLI itself, drawn by a terminal that takes the whole
+ * screen, with the phone keyboard typing straight into it. Under it sit the
+ * open terminals, then one row of the keys a phone keyboard lacks; the last
+ * button of the terminals' bar trades the keyboard for a panel with the rest.
+ * Tapping the terminal's own name brings its options, a message box among them.
  *
  * The terminal is always dark: the CLIs pick colours for a dark background.
  */
@@ -63,43 +60,69 @@ fun SessionScreen(session: Session) {
     val dev = Settings.devMode.value
     val pty = session.pty
     val typeface = remember { TerminalFont.get(context) }
-    var direct by rememberSaveable(session.id) { mutableStateOf(true) }
+    // A first message the CLI could not take waits in the message box, so the box opens with it.
+    var direct by rememberSaveable(session.id) { mutableStateOf(session.draft.isEmpty()) }
     var panel by rememberSaveable(session.id) { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     var draft by rememberSaveable(session.id) { mutableStateOf(session.draft) }
     var ctrl by remember { mutableStateOf(false) }
+    var alt by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmEnd by remember { mutableStateOf(false) }
     val modifiers = remember {
         object : ModifierManager {
             override fun isCtrlActive() = ctrl
-            override fun isAltActive() = false
+            override fun isAltActive() = alt
             override fun isShiftActive() = false
             override fun clearTransients() {
                 ctrl = false
+                alt = false
             }
         }
     }
     val exit = pty.exitStatus
     val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
+    val shellTitle = stringResource(R.string.alpha_shell)
+
+    fun held(): Int = (if (ctrl) MODIFIER_CTRL else 0) or (if (alt) MODIFIER_ALT else 0)
+
+    fun release() {
+        ctrl = false
+        alt = false
+    }
 
     fun press(code: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.emulator.dispatchKey(modifier or (if (ctrl) MODIFIER_CTRL else 0), code)
-        ctrl = false
+        pty.emulator.dispatchKey(modifier or held(), code)
+        release()
     }
 
     fun type(char: Char) {
         if (!pty.usable) return
-        pty.emulator.dispatchCharacter(if (ctrl) MODIFIER_CTRL else 0, char.code)
-        ctrl = false
+        pty.emulator.dispatchCharacter(held(), char.code)
+        release()
+    }
+
+    fun control(letter: Char) {
+        if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
+        release()
+    }
+
+    fun paste(text: String) {
+        if (pty.usable && text.isNotEmpty()) pty.emulator.pasteText(text)
     }
 
     fun close() {
         Sessions.close(context, session)
         Nav.pop()
+    }
+
+    fun show(next: Session?) {
+        adding = false
+        if (next != null) Nav.swap(next)
     }
 
     Column(
@@ -108,19 +131,8 @@ fun SessionScreen(session: Session) {
             .background(c.bg0)
             .safeDrawingPadding(),
     ) {
-        TopBar(session.title, onBack = { Nav.pop() }, chip = session.place) {
-            if (exit == null) {
-                IconBtn(
-                    Icons.Chat,
-                    stringResource(R.string.session_box),
-                    tint = if (direct) c.text1 else c.accent,
-                ) { direct = !direct }
-            }
-            IconBtn(Icons.More, stringResource(R.string.action_more)) { menu = true }
-        }
-
-        // A restart swaps the program, and the text size is read once: both need a new terminal.
-        key(pty, Settings.terminalTextSize.value) {
+        // A restart swaps the program, and size and colours are read once: each needs a new terminal.
+        key(pty, Settings.terminalTextSize.value, Settings.terminalTheme.value) {
             Terminal(
                 terminalEmulator = pty.emulator,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -136,120 +148,153 @@ fun SessionScreen(session: Session) {
         }
         Hairline()
 
-        if (exit != null) {
-            Column(Modifier.fillMaxWidth().background(c.bg1).padding(16.dp)) {
-                Text(stringResource(R.string.session_exited, name), color = c.text0, fontSize = 15.sp)
-                if (dev) {
-                    Text(
-                        stringResource(R.string.session_exit_code, exit),
-                        color = c.text2,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+        Column(Modifier.fillMaxWidth().background(c.bg1)) {
+            // Back, the open terminals, a new one, and the keyboard or the panel.
+            Row(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BarButton(Icons.Back, stringResource(R.string.action_back)) { Nav.pop() }
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    GhostButton(stringResource(R.string.action_close), Modifier.weight(1f)) { close() }
-                    if (session.canRestart) {
-                        PrimaryButton(stringResource(R.string.action_resume), Modifier.weight(1f), compact = true) {
-                            Sessions.restart(context, session, resume = true)
+                    Sessions.list.filter { it.running || it.id == session.id }.forEach { other ->
+                        if (other.id == session.id) {
+                            val options = stringResource(R.string.session_options, other.title)
+                            val end = stringResource(R.string.session_end)
+                            Row(
+                                Modifier.height(38.dp).clip(ControlShape).background(c.accentDim),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .height(38.dp)
+                                        .widthIn(max = 170.dp)
+                                        .clickable(role = Role.Button) { menu = true }
+                                        .padding(start = 12.dp, end = 4.dp)
+                                        .semantics { contentDescription = options },
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    Text(
+                                        other.title,
+                                        color = c.accent,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Box(
+                                    Modifier
+                                        .size(38.dp)
+                                        .clickable(role = Role.Button) { if (exit == null) confirmEnd = true else close() }
+                                        .semantics { contentDescription = end },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Close, null, tint = c.accent, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        } else {
+                            Box(
+                                Modifier
+                                    .height(38.dp)
+                                    .widthIn(max = 150.dp)
+                                    .clip(ControlShape)
+                                    .background(c.bg2)
+                                    .clickable(role = Role.Button) { Nav.swap(other) }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Text(
+                                    other.title,
+                                    color = c.text1,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
-            }
-            return@Column
-        }
-
-        Column(Modifier.fillMaxWidth().background(c.bg1)) {
-            // The other open terminals, one tap away.
-            val others = Sessions.list.filter { it.running || it.id == session.id }
-            if (others.size > 1) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    others.forEach { other ->
-                        val current = other.id == session.id
-                        Text(
-                            other.title,
-                            color = if (current) c.accent else c.text1,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .widthIn(max = 180.dp)
-                                .clip(ControlShape)
-                                .background(if (current) c.bg3 else c.bg2)
-                                .clickable(enabled = !current, role = Role.Button) { Nav.swap(other) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            // What a phone keyboard lacks, in one row that scrolls sideways.
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                    FlatKey("esc") { press(VTermKey.ESCAPE) }
-                    FlatKey("tab") { press(VTermKey.TAB) }
-                    FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
-                    FlatKey("←", stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
-                    FlatKey("↑", stringResource(R.string.key_up)) { press(VTermKey.UP) }
-                    FlatKey("↓", stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
-                    FlatKey("→", stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
-                    FlatKey("-") { type('-') }
-                    FlatKey("/") { type('/') }
-                    FlatKey("|") { type('|') }
-                    FlatKey("~") { type('~') }
-                    FlatKey(stringResource(R.string.key_paste)) {
-                        val text = clipboard.getText()?.text
-                        if (pty.usable && !text.isNullOrEmpty()) pty.emulator.pasteText(text)
-                    }
-                }
+                BarButton(Icons.Plus, stringResource(R.string.session_new)) { adding = true }
                 if (typing) {
-                    IconBtn(
-                        if (panel) Icons.Keyboard else Icons.More,
+                    BarButton(
+                        if (panel) Icons.Keyboard else Icons.Grid,
                         stringResource(if (panel) R.string.key_keyboard else R.string.key_more),
-                        tint = if (panel) c.accent else c.text1,
                     ) { panel = !panel }
                 }
             }
 
-            if (typing && panel) {
-                Column(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    KeyRow {
-                        KeyButton("⏎", label = "Enter", wide = true) { press(VTermKey.ENTER) }
-                        KeyButton("⇧tab", label = "Shift Tab", wide = true) { press(VTermKey.TAB, MODIFIER_SHIFT) }
-                        KeyButton("home", wide = true) { press(VTermKey.HOME) }
-                        KeyButton("end", wide = true) { press(VTermKey.END) }
-                        KeyButton("pgUp", wide = true) { press(VTermKey.PAGEUP) }
-                        KeyButton("pgDn", wide = true) { press(VTermKey.PAGEDOWN) }
+            if (exit != null) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(stringResource(R.string.session_exited, name), color = c.text0, fontSize = 15.sp)
+                    if (dev) {
+                        Text(
+                            stringResource(R.string.session_exit_code, exit),
+                            color = c.text2,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
-                    KeyRow {
-                        "cdzlraew".forEach { letter ->
-                            KeyButton("^" + letter.uppercase(), label = "Control $letter", wide = true) {
-                                if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
-                                ctrl = false
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        GhostButton(stringResource(R.string.action_close), Modifier.weight(1f)) { close() }
+                        if (session.canRestart) {
+                            PrimaryButton(stringResource(R.string.action_resume), Modifier.weight(1f), compact = true) {
+                                Sessions.restart(context, session, resume = true)
                             }
                         }
                     }
-                    listOf("\\?@$*&!", "^%=`<>()", "{}[]:;\"'").forEach { row ->
-                        KeyRow { row.forEach { symbol -> KeyButton(symbol.toString(), wide = true) { type(symbol) } } }
+                }
+                return@Column
+            }
+
+            if (typing && panel) {
+                TerminalPanel(
+                    TerminalInput(
+                        ctrl = ctrl,
+                        alt = alt,
+                        toggleCtrl = { ctrl = !ctrl },
+                        toggleAlt = { alt = !alt },
+                        press = { code, modifier -> press(code, modifier) },
+                        type = { type(it) },
+                        control = { control(it) },
+                        paste = { paste(it) },
+                    ),
+                    onKeyboard = { panel = false },
+                )
+            } else {
+                // What a phone keyboard lacks, in one row that scrolls sideways.
+                val pasteLabel = stringResource(R.string.key_paste)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(ControlShape)
+                            .clickable(role = Role.Button) { paste(clipboard.getText()?.text ?: "") }
+                            .semantics { contentDescription = pasteLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Paste, null, tint = c.accent, modifier = Modifier.size(18.dp))
                     }
-                    KeyRow {
-                        KeyButton("ins", wide = true) { press(VTermKey.INS) }
-                        KeyButton("del", wide = true) { press(VTermKey.DEL) }
-                        (1..6).forEach { n -> KeyButton("F$n", wide = true) { press(VTermKey.FUNCTION_0 + n) } }
-                    }
+                    FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
+                    FlatKey("esc") { press(VTermKey.ESCAPE) }
+                    FlatKey("tab") { press(VTermKey.TAB) }
+                    FlatKey("-") { type('-') }
+                    FlatKey("/") { type('/') }
+                    FlatKey("←", stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
+                    FlatKey("↑", stringResource(R.string.key_up)) { press(VTermKey.UP) }
+                    FlatKey("↓", stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
+                    FlatKey("→", stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
+                    FlatKey("|") { type('|') }
+                    FlatKey("~") { type('~') }
                 }
             }
 
@@ -287,6 +332,12 @@ fun SessionScreen(session: Session) {
 
     if (menu) {
         Sheet(session.title, onDismiss = { menu = false }) {
+            if (exit == null) {
+                MenuRow(stringResource(if (direct) R.string.session_box else R.string.session_direct)) {
+                    menu = false
+                    direct = !direct
+                }
+            }
             if (session.canRestart) {
                 MenuRow(stringResource(R.string.session_restart)) {
                     menu = false
@@ -297,14 +348,26 @@ fun SessionScreen(session: Session) {
                 menu = false
                 renaming = true
             }
-            SettingRow(stringResource(R.string.session_text_size)) {
-                Stepper(Settings.terminalTextSize.value, 8..18, stringResource(R.string.session_text_size)) {
-                    Settings.terminalTextSize.value = it
-                }
-            }
             MenuRow(stringResource(R.string.session_end), danger = true) {
                 menu = false
                 if (exit == null) confirmEnd = true else close()
+            }
+        }
+    }
+    if (adding) {
+        Sheet(stringResource(R.string.session_new), onDismiss = { adding = false }) {
+            Servers.list.forEach { server ->
+                MenuRow(server.name) {
+                    host.askForNotifications()
+                    show(Sessions.openServer(context, server, null, server.name))
+                }
+            }
+            if (Settings.alphaShell.value) {
+                MenuRow(shellTitle) { show(Sessions.openShell(context, shellTitle)) }
+            }
+            MenuRow(stringResource(R.string.chat_new)) {
+                adding = false
+                Nav.go(Nav.CHAT)
             }
         }
     }
@@ -357,28 +420,20 @@ fun RenameSheet(title: String, current: String, onDismiss: () -> Unit, onSave: (
     }
 }
 
+/** A square button of the terminals' bar. */
 @Composable
-private fun RowScope.KeyButton(
-    text: String,
-    label: String = text,
-    active: Boolean = false,
-    wide: Boolean = false,
-    onClick: () -> Unit,
-) {
+private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     val c = LocalArgos.current
     Box(
         Modifier
-            .then(if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 50.dp))
-            .heightIn(min = 36.dp)
+            .size(38.dp)
             .clip(ControlShape)
-            .background(if (active) c.bg3 else c.bg2)
-            .border(1.dp, if (active) c.accent else c.border, ControlShape)
+            .background(c.bg2)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = c.text0, fontSize = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+        Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -388,24 +443,15 @@ private fun FlatKey(text: String, label: String = text, active: Boolean = false,
     val c = LocalArgos.current
     Box(
         Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp)
+            .height(40.dp)
+            .widthIn(min = 38.dp)
+            .clip(ControlShape)
+            .background(if (active) c.accentDim else c.bg1)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 10.dp)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            color = if (active) c.accent else c.text0,
-            fontSize = 15.sp,
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-        )
+        Text(text, color = c.accent, fontSize = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
     }
-}
-
-@Composable
-private fun KeyRow(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
 }

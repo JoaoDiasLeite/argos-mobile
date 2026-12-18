@@ -268,4 +268,16 @@
     <string name="upd_installing">A instalar a atualização…</string>
     <string name="upd_failed">A atualização falhou: %1$s</string>
     <string name="upd_sessions">Fecha primeiro os chats em execução: atualizar reinicia a aplicação.</string>
+    <string name="session_new">Novo terminal</string>
+    <string name="session_direct">Escrever no terminal</string>
+    <string name="session_options">Opções de %1$s</string>
+    <string name="panel_keys">Teclas</string>
+    <string name="panel_snippets">Comandos guardados</string>
+    <string name="panel_look">Aspeto</string>
+    <string name="snip_none">Ainda não tens comandos guardados.</string>
+    <string name="snip_hint">Guarda os comandos que mais usas e põe-nos no terminal com um toque. Carregar em Enter fica contigo.</string>
+    <string name="snip_new">Novo comando</string>
+    <string name="snip_edit">Comando guardado</string>
+    <string name="snip_placeholder">Comando</string>
+    <string name="term_theme">Cores do terminal</string>
 </resources>
