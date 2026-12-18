@@ -30,6 +30,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   a Git repository. A chat starts in its project's folder.
 - **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
   side. The phone has one ed25519 key; passwords are asked for by SSH and never kept.
+- **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
+  Argos and brings its servers (address, port, user name) and, on request, the
+  appearance. It never opens the file's secrets: no password or key travels.
 - **Settings**: appearance (mode, density, the desktop app's thirty palettes), language,
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never

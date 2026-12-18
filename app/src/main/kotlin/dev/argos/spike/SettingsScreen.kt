@@ -281,6 +281,7 @@ private fun GeneralSection() {
 
 @Composable
 private fun SystemSection() {
+    val c = LocalArgos.current
     val context = LocalContext.current
     val host = LocalHost.current
     val running = Setup.running
@@ -326,6 +327,74 @@ private fun SystemSection() {
         }
     } else {
         SettingRow(stringResource(R.string.set_app_updates), hint = stringResource(R.string.upd_test_build)) {}
+    }
+
+    GroupTitle(stringResource(R.string.set_desktop))
+    SettingRow(
+        stringResource(R.string.import_title),
+        hint = stringResource(R.string.import_hint),
+        onClick = { if (!ProfileImport.busy) host.importProfile() },
+    ) {
+        if (ProfileImport.busy) Chip(stringResource(R.string.import_reading))
+    }
+    ProfileImport.found?.let { found ->
+        var appearance by remember(found) { mutableStateOf(false) }
+        Sheet(stringResource(R.string.import_title), onDismiss = { ProfileImport.found = null }) {
+            Text(
+                stringResource(R.string.import_found, found.servers.size) +
+                    if (found.skipped > 0) " " + stringResource(R.string.import_skipped, found.skipped) else "",
+                color = c.text0,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Helper(stringResource(R.string.import_no_secrets), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            if (found.appearance) {
+                SettingRow(stringResource(R.string.import_appearance)) {
+                    Toggle(appearance, stringResource(R.string.import_appearance)) { appearance = it }
+                }
+            }
+            PrimaryButton(
+                stringResource(R.string.import_do),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                enabled = found.servers.isNotEmpty() || appearance,
+            ) { ProfileImport.apply(context, found, appearance) }
+        }
+    }
+    ProfileImport.problem?.let { problem ->
+        Sheet(stringResource(R.string.import_title), onDismiss = { ProfileImport.problem = null }) {
+            Block(Modifier.padding(horizontal = 16.dp), BlockKind.Warn) {
+                Text(
+                    stringResource(
+                        when (problem) {
+                            ProfileImport.Problem.NotArgos -> R.string.import_not_argos
+                            ProfileImport.Problem.Empty -> R.string.import_empty
+                            ProfileImport.Problem.Unreadable -> R.string.import_unreadable
+                        },
+                    ),
+                    color = c.text1,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                )
+            }
+        }
+    }
+    ProfileImport.done?.let { count ->
+        Sheet(stringResource(R.string.import_title), onDismiss = { ProfileImport.done = null }) {
+            Text(
+                stringResource(R.string.import_done, count),
+                color = c.text0,
+                fontSize = 15.sp,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            GhostButton(
+                stringResource(R.string.import_see_servers),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            ) {
+                ProfileImport.done = null
+                Nav.go(Nav.SERVERS)
+            }
+        }
     }
 
     GroupTitle(stringResource(R.string.set_sessions))

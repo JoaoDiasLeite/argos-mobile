@@ -38,6 +38,7 @@ class AppActivity : ComponentActivity() {
             copy = ::copy,
             language = ::language,
             setLanguage = ::setLanguage,
+            importProfile = ::importProfile,
         )
         setContent {
             ArgosTheme {
@@ -85,6 +86,26 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    private fun importProfile() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(pick, PICK_PROFILE)
+        } catch (_: Exception) {
+            ProfileImport.problem = ProfileImport.Problem.Unreadable
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode == PICK_PROFILE && resultCode == RESULT_OK && uri != null) {
+            ProfileImport.read { contentResolver.openInputStream(uri) }
+        }
+    }
+
     private fun copy(text: String) {
         getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Argos", text))
     }
@@ -99,5 +120,9 @@ class AppActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < 33) return
         getSystemService(LocaleManager::class.java)?.applicationLocales =
             if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+    }
+
+    private companion object {
+        const val PICK_PROFILE = 41
     }
 }
