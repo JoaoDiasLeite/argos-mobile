@@ -103,6 +103,11 @@ object Nav {
         if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
     }
 
+    /** Shows [session] in place of the one on screen. */
+    fun swap(session: Session) {
+        if (stack.isNotEmpty()) stack[stack.size - 1] = Route.Chat(session.id)
+    }
+
     fun open(session: Session?) {
         if (session != null) push(Route.Chat(session.id))
     }

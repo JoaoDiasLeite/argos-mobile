@@ -20,9 +20,11 @@ colours and palettes, type scale and components, with the rail along the bottom 
   the account's own sign-in. It reads and answers; a switch lets it edit the project's
   files, and anything further continues in the terminal. The other form, and the only
   one for the other CLIs, is the CLI's own screen in a real terminal
-  ([termlib](https://github.com/connectbot/termlib)) with a message box under it, or
-  with the phone keyboard typing straight into it. One strip stands in for the arrows:
-  slide on it to move, tap it for Enter. Chats keep running in the background, with a
+  ([termlib](https://github.com/connectbot/termlib)) with the phone keyboard typing
+  straight into it. Above the keyboard sit the other open terminals and one row of the
+  keys a phone keyboard lacks (Esc, Tab, Ctrl, the arrows, paste); its last button
+  trades the keyboard for a panel with the rest, and a button in the top bar brings a
+  message box for a long text. Chats keep running in the background, with a
   notification, and an earlier chat is resumed by its CLI.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder.
