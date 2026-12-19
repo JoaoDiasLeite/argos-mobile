@@ -99,6 +99,7 @@ fun SessionScreen(session: Session) {
     val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
+    val untitledChat = stringResource(R.string.chat_untitled)
 
     fun held(): Int = (if (ctrl) MODIFIER_CTRL else 0) or (if (alt) MODIFIER_ALT else 0)
 
@@ -107,27 +108,54 @@ fun SessionScreen(session: Session) {
         alt = false
     }
 
+    // A chat started without a first message is called "New chat". It takes the
+    // name of the first line written to it here; a line that is a command of the
+    // CLI ("/model") is not a name. Only chats: a server's first line may be a password.
+    val line = remember(session.id) { StringBuilder() }
+
+    fun nameFrom(text: String) {
+        val name = text.trim().lineSequence().firstOrNull().orEmpty().take(48)
+        if (session.kind == SessionKind.Chat && session.title == untitledChat && name.isNotBlank() && !name.startsWith("/")) {
+            Sessions.rename(context, session, name)
+        }
+    }
+
     fun press(code: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.emulator.dispatchKey(modifier or held(), code)
+        val mods = modifier or held()
+        when {
+            code == VTermKey.ENTER && mods == 0 -> {
+                nameFrom(line.toString())
+                line.setLength(0)
+            }
+            code == VTermKey.BACKSPACE && line.isNotEmpty() -> line.setLength(line.offsetByCodePoints(line.length, -1))
+        }
+        pty.emulator.dispatchKey(mods, code)
         release()
     }
 
     fun typePoint(point: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.emulator.dispatchCharacter(modifier or held(), point)
+        val mods = modifier or held()
+        // Ctrl and a letter is an order to the program, and ends the line being written.
+        if (mods == 0) line.appendCodePoint(point) else line.setLength(0)
+        pty.emulator.dispatchCharacter(mods, point)
         release()
     }
 
     fun type(char: Char) = typePoint(char.code)
 
     fun control(letter: Char) {
+        line.setLength(0)
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
         release()
     }
 
     fun paste(text: String) {
-        if (pty.usable && text.isNotEmpty()) pty.emulator.pasteText(text)
+        if (pty.usable && text.isNotEmpty()) {
+            line.append(text)
+            pty.emulator.pasteText(text)
+        }
     }
 
     fun close() {
@@ -424,6 +452,7 @@ fun SessionScreen(session: Session) {
                             .clickable(role = Role.Button) {
                                 if (pty.usable) {
                                     if (draft.isNotEmpty()) pty.emulator.pasteText(draft)
+                                    nameFrom(draft)
                                     pty.emulator.dispatchKey(0, VTermKey.ENTER)
                                     draft = ""
                                 }
