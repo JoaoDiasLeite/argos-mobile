@@ -1,13 +1,22 @@
 name: release
 
-# A vX.Y.Z tag on main builds the signed APK and puts it on a draft release.
-# Installed copies see the update once the draft is published.
+# A new versionName reaching main builds the signed APK and puts it on a draft
+# release. Publishing the draft creates the vX.Y.Z tag and lets installed copies
+# see the update. A vX.Y.Z tag pushed by hand, or a manual run on main, does the
+# same; a version that already has a release, draft or not, is left alone.
 on:
   push:
+    branches: [main]
+    paths: [app/build.gradle.kts]
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -18,15 +27,27 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Refuse a tag that is not on main or does not match the version
+      - name: Refuse a commit that is not on main, or a tag that does not match the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           version=$(grep -o 'versionName = "[^"]*' app/build.gradle.kts | cut -d'"' -f2)
-          test "$GITHUB_REF_NAME" = "v$version"
+          test -n "$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          # Drafts have no tag yet, so the releases are listed, not looked up by tag.
+          if gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -qx "v$version"; then
+            echo "Version $version already has a release: nothing to build."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Refuse to build without the release key
+        if: steps.version.outputs.build == 'true'
         env:
           KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
@@ -34,6 +55,7 @@ jobs:
           printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
 
       - name: Check the pinned rootfs hash against Alpine's CDN
+        if: steps.version.outputs.build == 'true'
         run: |
           url=$(grep -o 'https://dl-cdn[^"]*' app/src/main/kotlin/dev/argos/spike/BaseSystem.kt)
           want=$(grep -o 'ROOTFS_SHA256 = "[0-9a-f]*' app/src/main/kotlin/dev/argos/spike/BaseSystem.kt | cut -d'"' -f2)
@@ -42,9 +64,11 @@ jobs:
           rm rootfs.tar.gz
 
       - name: Build proot and its loader from pinned source
+        if: steps.version.outputs.build == 'true'
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" scripts/build-proot.sh
 
       - name: Build the signed APK
+        if: steps.version.outputs.build == 'true'
         env:
           ARGOS_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           ARGOS_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -56,8 +80,9 @@ jobs:
           rm "$RUNNER_TEMP/release.jks"
 
       - name: Create the draft release
+        if: steps.version.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "argos-$VERSION.apk" \
+          gh release create "v$VERSION" "argos-$VERSION.apk" --target "$GITHUB_SHA" \
             --draft --title "Argos $VERSION" --generate-notes
