@@ -39,7 +39,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.connectbot.terminal.ModifierManager
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
@@ -70,6 +69,8 @@ fun SessionScreen(session: Session) {
     var lowered by rememberSaveable(session.id) { mutableStateOf(false) }
     var keyboardUp by remember { mutableStateOf(false) }
     val touch = remember { TerminalTouchState() }
+    // Counts the times the keyboard was asked for again.
+    var kick by remember { mutableStateOf(0) }
     val clipboard = LocalClipboardManager.current
     var draft by rememberSaveable(session.id) { mutableStateOf(session.draft) }
     var ctrl by remember { mutableStateOf(false) }
@@ -78,18 +79,9 @@ fun SessionScreen(session: Session) {
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmEnd by remember { mutableStateOf(false) }
-    val modifiers = remember {
-        object : ModifierManager {
-            override fun isCtrlActive() = ctrl
-            override fun isAltActive() = alt
-            override fun isShiftActive() = false
-            override fun clearTransients() {
-                ctrl = false
-                alt = false
-            }
-        }
-    }
     val exit = pty.exitStatus
+    // A sheet may hold a text field of its own, which then has the keyboard.
+    val sheet = menu || adding || renaming || confirmEnd
     val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
@@ -107,11 +99,13 @@ fun SessionScreen(session: Session) {
         release()
     }
 
-    fun type(char: Char) {
+    fun typePoint(point: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.emulator.dispatchCharacter(held(), char.code)
+        pty.emulator.dispatchCharacter(modifier or held(), point)
         release()
     }
+
+    fun type(char: Char) = typePoint(char.code)
 
     fun control(letter: Char) {
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
@@ -143,10 +137,13 @@ fun SessionScreen(session: Session) {
             TerminalTouch(
                 state = touch,
                 enabled = pty.usable,
+                background = TerminalColors.background,
+                canPaste = { clipboard.hasText() },
                 onArrow = { press(it) },
                 onPaste = { paste(clipboard.getText()?.text ?: "") },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
+                // The keyboard types into an editor of ours, not the terminal's: see [TerminalKeys].
                 Terminal(
                     terminalEmulator = pty.emulator,
                     modifier = Modifier.fillMaxSize(),
@@ -155,19 +152,32 @@ fun SessionScreen(session: Session) {
                     backgroundColor = TerminalColors.background,
                     foregroundColor = TerminalColors.foreground,
                     selectionBackgroundColor = c.accent.copy(alpha = 0.35f),
-                    keyboardEnabled = typing,
-                    showSoftKeyboard = typing && !panel && !lowered,
-                    onTerminalTap = { if (!touch.replaying) lowered = false },
+                    keyboardEnabled = false,
+                    showSoftKeyboard = false,
+                    onTerminalTap = {
+                        if (!touch.replaying) {
+                            lowered = false
+                            kick++
+                        }
+                    },
                     // The keyboard closed by its own key or by Back leaves the bars at the bottom.
                     onImeVisibilityChanged = { visible ->
-                        if (!visible && keyboardUp && typing && !panel) lowered = true
+                        if (!visible && keyboardUp && typing && !panel && !sheet) lowered = true
                         keyboardUp = visible
                     },
-                    modifierManager = modifiers,
                     onSelectionControllerAvailable = { touch.selection = it },
                     onHyperlinkClick = host.openUrl,
                     onPasteRequest = { paste(clipboard.getText()?.text ?: "") },
                 )
+                if (typing) {
+                    TerminalKeys(
+                        show = !panel && !lowered,
+                        paused = sheet,
+                        kick = kick,
+                        onCodePoint = { point, modifier -> typePoint(point, modifier) },
+                        onKey = { key, modifier -> press(key, modifier) },
+                    )
+                }
             }
         }
         Hairline()
@@ -323,10 +333,10 @@ fun SessionScreen(session: Session) {
                     FlatKey("esc") { press(VTermKey.ESCAPE) }
                     FlatKey("-") { type('-') }
                     FlatKey("/") { type('/') }
-                    FlatKey("←", stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
-                    FlatKey("↑", stringResource(R.string.key_up)) { press(VTermKey.UP) }
-                    FlatKey("↓", stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
-                    FlatKey("→", stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
+                    FlatIcon(Icons.ArrowLeft, stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
+                    FlatIcon(Icons.ArrowUp, stringResource(R.string.key_up)) { press(VTermKey.UP) }
+                    FlatIcon(Icons.ArrowDown, stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
+                    FlatIcon(Icons.ArrowRight, stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
                     FlatKey("ctrl+B, %") { tmux('%') }
                     FlatKey("ctrl+B, \"") { tmux('"') }
                     FlatKey("ctrl+B, O") { tmux('o') }

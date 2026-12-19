@@ -27,8 +27,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   trades the keyboard for a panel with the rest of the keys, the commands you saved and
   the terminal's text size and colours; with the keyboard put away, from the panel or
   with Back, the bars rest on the bottom edge and the same button brings it back. A long
-  press on the terminal offers paste, select and select all; held and dragged, it moves
-  the cursor with the arrow keys. Tapping
+  press on text selects the word under the finger, with copy, paste and select all under
+  the selection; on an empty place it offers paste and select all; held and dragged, it
+  moves the cursor with the arrow keys. The keyboard is asked for its visible-password
+  layout, which most keyboards draw with a row of numbers. Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
   notification, and an earlier chat is resumed by its CLI.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
