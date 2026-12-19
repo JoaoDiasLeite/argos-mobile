@@ -1,9 +1,9 @@
 name: release
 
-# A new versionName reaching main builds the signed APK and puts it on a draft
-# release. Publishing the draft creates the vX.Y.Z tag and lets installed copies
-# see the update. A vX.Y.Z tag pushed by hand, or a manual run on main, does the
-# same; a version that already has a release, draft or not, is left alone.
+# A new versionName reaching main builds the signed APK and publishes a release
+# with it, which creates the vX.Y.Z tag and lets installed copies see the
+# update. A vX.Y.Z tag pushed by hand, or a manual run on main, does the same;
+# a version that already has a release, draft or not, is left alone.
 on:
   push:
     branches: [main]
@@ -79,10 +79,18 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "argos-$VERSION.apk"
           rm "$RUNNER_TEMP/release.jks"
 
-      - name: Create the draft release
+      - name: Publish the release
         if: steps.version.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" "argos-$VERSION.apk" --target "$GITHUB_SHA" \
-            --draft --title "Argos $VERSION" --generate-notes
+          # Publishing creates the vX.Y.Z tag. Where a rule keeps this workflow from
+          # creating it, the release is left as a draft for a person to publish.
+          create() {
+            gh release create "v$VERSION" "argos-$VERSION.apk" --target "$GITHUB_SHA" \
+              --title "Argos $VERSION" --generate-notes "$@"
+          }
+          if ! create; then
+            echo "::warning::Could not publish v$VERSION; leaving a draft release instead."
+            create --draft
+          fi

@@ -133,11 +133,13 @@ Cutting a release:
 1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` and merge that to
    `main` through a pull request.
 2. The **release** workflow starts on that merge: a `versionName` with no release yet
-   gets the signed APK built and a draft release created with it. No tag is pushed by
-   hand; a `vX.Y.Z` tag pushed on `main`, or a manual run of the workflow, does the same.
-3. Review the draft on GitHub and publish it. Publishing creates the `vX.Y.Z` tag.
-   Installed copies see the release within six hours, or at once with **Check for
-   updates** in System.
+   gets the signed APK built and a release published with it, which creates the
+   `vX.Y.Z` tag. No tag is pushed by hand; a `vX.Y.Z` tag pushed on `main`, or a manual
+   run of the workflow, does the same. When the workflow cannot publish, it leaves a
+   draft to publish by hand.
+3. Installed copies see the release within six hours, or at once with **Check for
+   updates** in System. Nothing stands between the merge and the update: what is
+   merged with a new version goes out.
 
 The workflow needs four repository secrets, set once. Create the key on your own
 computer and keep a copy somewhere safe: without it no update can ever be installed
