@@ -131,6 +131,8 @@ fun TerminalTouch(
     canPaste: () -> Boolean,
     onArrow: (Int) -> Unit,
     onPaste: () -> Unit,
+    /** A plain tap, at its place in the terminal. */
+    onTap: (Offset) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -154,6 +156,7 @@ fun TerminalTouch(
     val theirFirst = with(LocalDensity.current) { 56.dp.toPx() }
     val currentEnabled by rememberUpdatedState(enabled)
     val currentArrow by rememberUpdatedState(onArrow)
+    val currentTap by rememberUpdatedState(onTap)
     val currentBackground by rememberUpdatedState(background)
 
     LaunchedEffect(state, view) {
@@ -194,16 +197,25 @@ fun TerminalTouch(
                     if (!currentEnabled || state.selection?.isSelectionActive == true) return@awaitEachGesture
 
                     val slop = viewConfiguration.touchSlop
-                    val released = withTimeoutOrNull(base.longPressTimeoutMillis) {
+                    // True for a finger lifted where it came down, false for anything else that is not a long press.
+                    val tapped = withTimeoutOrNull(base.longPressTimeoutMillis) {
+                        var lifted = false
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (event.changes.size > 1 || change == null || !change.pressed) break
+                            if (event.changes.size > 1 || change == null) break
                             if ((change.position - down.position).getDistance() > slop) break
+                            if (!change.pressed) {
+                                lifted = true
+                                break
+                            }
                         }
-                        true
+                        lifted
                     }
-                    if (released != null) return@awaitEachGesture
+                    if (tapped != null) {
+                        if (tapped) currentTap(down.position)
+                        return@awaitEachGesture
+                    }
 
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     var anchor = down.position

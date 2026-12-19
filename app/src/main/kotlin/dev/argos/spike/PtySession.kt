@@ -69,6 +69,7 @@ class PtySession(
                 while (true) {
                     val n = fromProgram.read(buffer)
                     if (n < 0) break
+                    watchModes(buffer, n)
                     emulator.writeInput(buffer, 0, n)
                 }
             } catch (_: IOException) {
@@ -82,6 +83,65 @@ class PtySession(
                 onExit()
             }
         }
+    }
+
+    // What the program asked of the mouse. The emulator keeps this to itself, so
+    // the private modes are read off the program's output on their way to it.
+    @Volatile
+    private var mouseModes = 0
+
+    @Volatile
+    private var mouseSgr = false
+    private var modeState = 0
+    private val modeDigits = StringBuilder()
+
+    /** Follows "ESC [ ? n ; n h" and "... l" across reads; only the reader thread calls it. */
+    private fun watchModes(bytes: ByteArray, count: Int) {
+        for (i in 0 until count) {
+            val byte = bytes[i].toInt()
+            when {
+                byte == 0x1B -> modeState = 1
+                modeState == 1 -> modeState = if (byte == '['.code) 2 else 0
+                modeState == 2 -> {
+                    modeState = if (byte == '?'.code) 3 else 0
+                    modeDigits.setLength(0)
+                }
+                modeState == 3 -> when {
+                    (byte in '0'.code..'9'.code || byte == ';'.code) && modeDigits.length < 48 -> modeDigits.append(byte.toChar())
+                    byte == 'h'.code || byte == 'l'.code -> {
+                        val on = byte == 'h'.code
+                        modeDigits.split(';').forEach { mode ->
+                            when (mode) {
+                                "1000" -> mouseModes = if (on) mouseModes or 1 else mouseModes and 1.inv()
+                                "1002" -> mouseModes = if (on) mouseModes or 2 else mouseModes and 2.inv()
+                                "1003" -> mouseModes = if (on) mouseModes or 4 else mouseModes and 4.inv()
+                                "1006" -> mouseSgr = on
+                            }
+                        }
+                        modeState = 0
+                    }
+                    else -> modeState = 0
+                }
+            }
+        }
+    }
+
+    /**
+     * A click of the left button on a cell, counted from 1, when the program
+     * asked for the mouse. False when it did not: the tap is then nobody's.
+     */
+    fun click(column: Int, row: Int): Boolean {
+        if (!usable || mouseModes == 0) return false
+        val report = if (mouseSgr) {
+            "\u001B[<0;$column;${row}M\u001B[<0;$column;${row}m".toByteArray()
+        } else {
+            // The older report holds a cell in one byte, which ends at 223.
+            if (column > 223 || row > 223) return false
+            byteArrayOf(0x1B, '['.code.toByte(), 'M'.code.toByte(), 32, (32 + column).toByte(), (32 + row).toByte()) +
+                byteArrayOf(0x1B, '['.code.toByte(), 'M'.code.toByte(), 35, (32 + column).toByte(), (32 + row).toByte())
+        }
+        send(report)
+        return true
     }
 
     @Volatile
