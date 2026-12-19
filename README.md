@@ -22,9 +22,13 @@ colours and palettes, type scale and components, with the rail along the bottom 
   one for the other CLIs, is the CLI's own screen in a real terminal
   ([termlib](https://github.com/connectbot/termlib)) with the phone keyboard typing
   straight into it. The terminal takes the whole screen; under it sit a bar with the
-  open terminals and one row of the keys a phone keyboard lacks (paste, Ctrl, Esc, Tab,
-  the arrows). The last button of the bar trades the keyboard for a panel with the rest
-  of the keys, the commands you saved and the terminal's text size and colours. Tapping
+  open terminals and one row of the keys a phone keyboard lacks (the saved commands,
+  paste, Ctrl, Esc, the arrows, the window keys of tmux). The last button of the bar
+  trades the keyboard for a panel with the rest of the keys, the commands you saved and
+  the terminal's text size and colours; with the keyboard put away, from the panel or
+  with Back, the bars rest on the bottom edge and the same button brings it back. A long
+  press on the terminal offers paste, select and select all; held and dragged, it moves
+  the cursor with the arrow keys. Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
   notification, and an earlier chat is resumed by its CLI.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from

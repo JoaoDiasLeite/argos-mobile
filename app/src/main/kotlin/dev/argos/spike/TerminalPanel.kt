@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,9 +64,14 @@ class TerminalInput(
  * them and gives the keyboard back.
  */
 @Composable
-fun TerminalPanel(input: TerminalInput, onKeyboard: () -> Unit) {
+fun TerminalPanel(
+    input: TerminalInput,
+    tab: Int,
+    onTab: (Int) -> Unit,
+    onKeyboard: () -> Unit,
+    onLower: () -> Unit,
+) {
     val c = LocalArgos.current
-    var tab by rememberSaveable { mutableStateOf(0) }
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(252.dp)) {
             when (tab) {
@@ -81,11 +85,12 @@ fun TerminalPanel(input: TerminalInput, onKeyboard: () -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PanelTab(Icons.Grid, stringResource(R.string.panel_keys), tab == 0) { tab = 0 }
-            PanelTab(Icons.Braces, stringResource(R.string.panel_snippets), tab == 1) { tab = 1 }
-            PanelTab(Icons.Sliders, stringResource(R.string.panel_look), tab == 2) { tab = 2 }
+            PanelTab(Icons.Grid, stringResource(R.string.panel_keys), tab == 0) { onTab(0) }
+            PanelTab(Icons.Braces, stringResource(R.string.panel_snippets), tab == 1) { onTab(1) }
+            PanelTab(Icons.Sliders, stringResource(R.string.panel_look), tab == 2) { onTab(2) }
             Box(Modifier.width(1.dp).height(20.dp).background(c.border))
             PanelTab(Icons.Keyboard, stringResource(R.string.key_keyboard), false, onClick = onKeyboard)
+            PanelTab(Icons.KeyboardHide, stringResource(R.string.key_lower), false, onClick = onLower)
         }
     }
 }
@@ -114,52 +119,44 @@ private fun KeysTab(input: TerminalInput) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        fun tmux(key: Char) {
+            input.control('b')
+            input.type(key)
+        }
         KeyRow {
             PanelKey("ctrl", active = input.ctrl, onClick = input.toggleCtrl)
-            PanelKey("alt", active = input.alt, onClick = input.toggleAlt)
             PanelKey("esc") { input.press(VTermKey.ESCAPE, 0) }
-            PanelKey("tab") { input.press(VTermKey.TAB, 0) }
+            PanelKey("-") { input.type('-') }
+            PanelKey("/") { input.type('/') }
             PanelKey("←", stringResource(R.string.key_left)) { input.press(VTermKey.LEFT, 0) }
             PanelKey("↑", stringResource(R.string.key_up)) { input.press(VTermKey.UP, 0) }
             PanelKey("↓", stringResource(R.string.key_down)) { input.press(VTermKey.DOWN, 0) }
             PanelKey("→", stringResource(R.string.key_right)) { input.press(VTermKey.RIGHT, 0) }
         }
+        // The window keys of tmux: its prefix, then the key.
+        KeyRow { "%\"ox".forEach { key -> PanelKey("ctrl+B, ${key.uppercase()}", span = 2) { tmux(key) } } }
         KeyRow {
-            PanelKey("home") { input.press(VTermKey.HOME, 0) }
-            PanelKey("end") { input.press(VTermKey.END, 0) }
-            PanelKey("pgUp") { input.press(VTermKey.PAGEUP, 0) }
-            PanelKey("pgDn") { input.press(VTermKey.PAGEDOWN, 0) }
+            PanelKey("alt", active = input.alt, onClick = input.toggleAlt)
+            PanelKey("tab") { input.press(VTermKey.TAB, 0) }
             PanelKey("ins") { input.press(VTermKey.INS, 0) }
             PanelKey("del") { input.press(VTermKey.DEL, 0) }
+            PanelKey("home") { input.press(VTermKey.HOME, 0) }
+            PanelKey("pgUp") { input.press(VTermKey.PAGEUP, 0) }
+            PanelKey("pgDn") { input.press(VTermKey.PAGEDOWN, 0) }
+            PanelKey("end") { input.press(VTermKey.END, 0) }
         }
         KeyRow {
-            PanelKey("⇧tab", "Shift Tab") { input.press(VTermKey.TAB, MODIFIER_SHIFT) }
-            PanelKey("enter") { input.press(VTermKey.ENTER, 0) }
-            "cdz".forEach { letter -> PanelKey("ctrl+" + letter.uppercase()) { input.control(letter) } }
+            PanelKey("shift+tab", span = 2) { input.press(VTermKey.TAB, MODIFIER_SHIFT) }
+            PanelKey("enter", span = 2) { input.press(VTermKey.ENTER, 0) }
+            "|\\?_".forEach { symbol -> PanelKey(symbol.toString()) { input.type(symbol) } }
         }
-        KeyRow {
-            "lraew".forEach { letter -> PanelKey("ctrl+" + letter.uppercase()) { input.control(letter) } }
-        }
-        // The window keys of tmux: its prefix, then the key.
-        KeyRow {
-            "%\"ox".forEach { key ->
-                PanelKey("ctrl+B, $key") {
-                    input.control('b')
-                    input.type(key)
-                }
-            }
-        }
-        KeyRow {
-            "cnd[".forEach { key ->
-                PanelKey("ctrl+B, $key") {
-                    input.control('b')
-                    input.type(key)
-                }
-            }
-        }
-        listOf("|\\/~-_?@", "\$*&!^%=`", "<>(){}[]", ":;\"'#+,.").forEach { row ->
+        listOf("&:;!~@\$*", "^%=`<>()", "{}[]\"'#+").forEach { row ->
             KeyRow { row.forEach { symbol -> PanelKey(symbol.toString()) { input.type(symbol) } } }
         }
+        listOf("cdzl", "raew").forEach { row ->
+            KeyRow { row.forEach { letter -> PanelKey("ctrl+" + letter.uppercase(), span = 2) { input.control(letter) } } }
+        }
+        KeyRow { "cnd[".forEach { key -> PanelKey("ctrl+B, ${key.uppercase()}", span = 2) { tmux(key) } } }
         KeyRow { (1..6).forEach { n -> PanelKey("F$n") { input.press(VTermKey.FUNCTION_0 + n, 0) } } }
         KeyRow { (7..12).forEach { n -> PanelKey("F$n") { input.press(VTermKey.FUNCTION_0 + n, 0) } } }
     }
@@ -303,11 +300,17 @@ private fun LookTab() {
 }
 
 @Composable
-private fun RowScope.PanelKey(text: String, label: String = text, active: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.PanelKey(
+    text: String,
+    label: String = text,
+    active: Boolean = false,
+    span: Int = 1,
+    onClick: () -> Unit,
+) {
     val c = LocalArgos.current
     Box(
         Modifier
-            .weight(1f)
+            .weight(span.toFloat())
             .height(38.dp)
             .clip(ControlShape)
             .background(if (active) c.accentDim else c.bg2)
