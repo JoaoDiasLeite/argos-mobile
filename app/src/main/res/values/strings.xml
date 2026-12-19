@@ -140,6 +140,7 @@
     <string name="srv_state_failed">Last test failed</string>
     <string name="srv_state_open">Session open</string>
     <string name="srv_connect">Connect</string>
+    <string name="connect_title">New connection</string>
     <string name="srv_connect_key_helper">Signs in with this phone\'s SSH key.</string>
     <string name="srv_connect_password_helper">SSH asks for the password in the terminal. Argos does not keep it.</string>
     <string name="srv_claude">Claude Code on the server</string>
