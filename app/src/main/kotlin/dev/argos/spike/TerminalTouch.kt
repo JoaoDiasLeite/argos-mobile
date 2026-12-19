@@ -18,36 +18,49 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.SelectionMode
@@ -55,7 +68,7 @@ import org.connectbot.terminal.VTermKey
 
 /** What the terminal hands to the touch layer around it. */
 class TerminalTouchState {
-    var selection: SelectionController? = null
+    var selection: SelectionController? by mutableStateOf(null)
 
     /** True while taps are replayed to select a word: those are not the user's. */
     var replaying = false
@@ -64,7 +77,8 @@ class TerminalTouchState {
 
 /**
  * The long press of the terminal. Held still, it offers paste, select and
- * select all where the finger is. Held and dragged, it moves the cursor: each
+ * select all where the finger is; a finished selection gets copy, paste and
+ * select all under it. Held and dragged, it moves the cursor: each
  * stretch of travel is one arrow key, and a small pad in the corner shows which.
  *
  * The terminal has a long press of its own, which starts selecting at once. It
@@ -94,6 +108,32 @@ fun TerminalTouch(
     // Null while hidden, 0 with no direction yet, else the last arrow sent.
     var pad by remember { mutableStateOf<Int?>(null) }
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // Where the terminal put its own buttons for a finished selection, in the root.
+    var selected by remember { mutableStateOf<Rect?>(null) }
+    val theirButton = stringResource(org.connectbot.terminal.R.string.terminal_selection_more_options_description)
+    val theirWidth = with(LocalDensity.current) { 104.dp.toPx() }
+
+    // The terminal draws two buttons of its own under a finished selection and
+    // has no switch for them: they are found on screen and covered by the menu.
+    LaunchedEffect(state, view) {
+        snapshotFlow { state.selection?.isSelectionActive == true }.collectLatest { active ->
+            selected = null
+            if (!active) return@collectLatest
+            try {
+                while (true) {
+                    withFrameNanos { }
+                    selected = (view as? RootForTest)?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false)
+                        ?.firstOrNull { node ->
+                            node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(theirButton) == true
+                        }
+                        ?.boundsInRoot
+                        ?.let { Rect(it.right - theirWidth, it.top, it.right, it.bottom) }
+                }
+            } finally {
+                selected = null
+            }
+        }
+    }
     val currentEnabled by rememberUpdatedState(enabled)
     val currentArrow by rememberUpdatedState(onArrow)
 
@@ -188,43 +228,73 @@ fun TerminalTouch(
         }
 
         menu?.let { at ->
-            Layout(
-                content = {
-                    Row(
-                        Modifier
-                            .shadow(8.dp, RoundedCornerShape(8.dp))
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White)
-                            .padding(horizontal = 6.dp),
-                    ) {
-                        MenuWord(stringResource(R.string.touch_paste)) {
-                            menu = null
-                            onPaste()
-                        }
-                        MenuWord(stringResource(R.string.touch_select)) {
-                            menu = null
-                            scope.launch { selectWordAt(state, view, origin + at) }
-                        }
-                        MenuWord(stringResource(R.string.touch_select_all)) {
-                            menu = null
-                            state.selection?.selectAll()
-                        }
-                    }
+            MenuPill(
+                where = { pill, width, _ ->
+                    val margin = 8.dp.roundToPx()
+                    val gap = 28.dp.roundToPx()
+                    val x = (at.x - pill.width / 2f).roundToInt().coerceIn(margin, maxOf(margin, width - pill.width - margin))
+                    val above = at.y.roundToInt() - gap - pill.height
+                    IntOffset(x, if (above >= margin) above else at.y.roundToInt() + gap)
                 },
                 modifier = Modifier.matchParentSize(),
-            ) { measurables, constraints ->
-                val pill = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val margin = 8.dp.roundToPx()
-                val gap = 28.dp.roundToPx()
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    val x = (at.x - pill.width / 2f).roundToInt()
-                        .coerceIn(margin, maxOf(margin, constraints.maxWidth - pill.width - margin))
-                    val above = at.y.roundToInt() - gap - pill.height
-                    val y = if (above >= margin) above else at.y.roundToInt() + gap
-                    pill.place(x, y)
+            ) {
+                MenuWord(stringResource(R.string.touch_paste)) {
+                    menu = null
+                    onPaste()
+                }
+                MenuWord(stringResource(R.string.touch_select)) {
+                    menu = null
+                    scope.launch { selectWordAt(state, view, origin + at) }
+                }
+                MenuWord(stringResource(R.string.touch_select_all)) {
+                    menu = null
+                    state.selection?.selectAll()
                 }
             }
         }
+
+        selected?.let { theirs ->
+            MenuPill(
+                // Over their buttons, edge to edge, so none of them shows or takes a touch.
+                where = { pill, width, _ ->
+                    val left = (theirs.left - origin.x).roundToInt()
+                    IntOffset(left.coerceIn(0, maxOf(0, width - pill.width)), (theirs.top - origin.y).roundToInt())
+                },
+                modifier = Modifier.matchParentSize(),
+            ) {
+                MenuWord(stringResource(R.string.touch_copy)) { state.selection?.copySelection() }
+                MenuWord(stringResource(R.string.touch_paste)) {
+                    state.selection?.clearSelection()
+                    onPaste()
+                }
+                MenuWord(stringResource(R.string.touch_select_all)) { state.selection?.selectAll() }
+            }
+        }
+    }
+}
+
+/** The white menu of the terminal: a row of words, put where [where] says. */
+@Composable
+private fun MenuPill(
+    where: Density.(pill: Placeable, width: Int, height: Int) -> IntOffset,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        content = {
+            Row(
+                Modifier
+                    .shadow(8.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 6.dp),
+            ) { content() }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val pill = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val spot = where(pill, constraints.maxWidth, constraints.maxHeight)
+        layout(constraints.maxWidth, constraints.maxHeight) { pill.place(spot) }
     }
 }
 

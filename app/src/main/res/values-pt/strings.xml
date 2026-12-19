@@ -82,6 +82,7 @@
     <string name="key_more">Mais teclas</string>
     <string name="key_keyboard">Teclado</string>
     <string name="key_lower">Baixar o teclado</string>
+    <string name="touch_copy">Copiar</string>
     <string name="touch_paste">Colar</string>
     <string name="touch_select">Selecionar</string>
     <string name="touch_select_all">Selecionar tudo</string>

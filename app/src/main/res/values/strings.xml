@@ -82,6 +82,7 @@
     <string name="key_more">More keys</string>
     <string name="key_keyboard">Keyboard</string>
     <string name="key_lower">Put the keyboard away</string>
+    <string name="touch_copy">Copy</string>
     <string name="touch_paste">Paste</string>
     <string name="touch_select">Select</string>
     <string name="touch_select_all">Select all</string>
