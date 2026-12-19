@@ -59,6 +59,9 @@ sealed interface Route {
     data class ServerDetail(val serverId: String) : Route
     data class ServerEdit(val serverId: String?) : Route
     data object SshKeys : Route
+
+    /** The servers to open in a new terminal, in place of the one on screen. */
+    data object Connect : Route
     data object AccountList : Route
 }
 
@@ -142,6 +145,7 @@ fun ArgosApp() {
         }
         is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
         Route.SshKeys -> Overlay { SshKeysScreen() }
+        Route.Connect -> Overlay { ConnectScreen() }
         Route.AccountList -> Overlay { AccountsScreen() }
         null -> Column(
             Modifier

@@ -311,3 +311,75 @@ fun SshKeysScreen() {
         }
     }
 }
+
+/**
+ * Reached from the + of a server's terminal: the servers, and what to open on
+ * the one picked. The new terminal takes the place of the one the + was on.
+ */
+@Composable
+fun ConnectScreen() {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    var filter by rememberSaveable { mutableStateOf("") }
+    var picked by remember { mutableStateOf<Server?>(null) }
+    val shown = Servers.sorted.filter {
+        filter.isBlank() || it.name.contains(filter.trim(), true) || it.host.contains(filter.trim(), true)
+    }
+
+    fun open(session: Session?) {
+        picked = null
+        if (session == null) return
+        Nav.pop()
+        Nav.swap(session)
+    }
+
+    TopBar(stringResource(R.string.connect_title), onBack = { Nav.pop() })
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        TextInput(
+            filter, { filter = it }, stringResource(R.string.srv_filter),
+            Modifier.fillMaxWidth().padding(start = m.gutter, end = m.gutter, top = 14.dp), leading = Icons.Search,
+        )
+        GhostButton(
+            stringResource(R.string.srv_add),
+            Modifier.fillMaxWidth().padding(start = m.gutter, end = m.gutter, top = 10.dp, bottom = 10.dp),
+            icon = Icons.Plus,
+        ) { Nav.push(Route.ServerEdit(null)) }
+        if (Servers.list.isEmpty()) {
+            EmptyState(stringResource(R.string.srv_none))
+        } else if (shown.isEmpty()) {
+            EmptyState(stringResource(R.string.srv_no_match))
+        }
+        shown.forEachIndexed { index, server ->
+            ListRow(
+                server.name,
+                subtitle = server.address,
+                subtitleMono = true,
+                meta = stateLabel(server),
+                divider = index < shown.size - 1,
+                leading = { StatusDot(stateColor(server)) },
+                badge = if (server.production) {
+                    { Chip(stringResource(R.string.srv_prod), color = c.error) }
+                } else {
+                    null
+                },
+            ) { picked = server }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+
+    picked?.let { server ->
+        val claudeTitle = stringResource(R.string.srv_claude_title, server.name)
+        Sheet(server.name, onDismiss = { picked = null }) {
+            MenuRow(stringResource(R.string.srv_connect)) {
+                host.askForNotifications()
+                open(Sessions.openServer(context, server, null, server.name))
+            }
+            MenuRow(stringResource(R.string.srv_claude)) {
+                host.askForNotifications()
+                open(Sessions.openServer(context, server, "claude", claudeTitle))
+            }
+        }
+    }
+}

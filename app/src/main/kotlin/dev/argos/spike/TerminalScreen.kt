@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +13,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,17 +37,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
@@ -85,6 +99,7 @@ fun SessionScreen(session: Session) {
     val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
+    val untitledChat = stringResource(R.string.chat_untitled)
 
     fun held(): Int = (if (ctrl) MODIFIER_CTRL else 0) or (if (alt) MODIFIER_ALT else 0)
 
@@ -93,27 +108,54 @@ fun SessionScreen(session: Session) {
         alt = false
     }
 
+    // A chat started without a first message is called "New chat". It takes the
+    // name of the first line written to it here; a line that is a command of the
+    // CLI ("/model") is not a name. Only chats: a server's first line may be a password.
+    val line = remember(session.id) { StringBuilder() }
+
+    fun nameFrom(text: String) {
+        val name = text.trim().lineSequence().firstOrNull().orEmpty().take(48)
+        if (session.kind == SessionKind.Chat && session.title == untitledChat && name.isNotBlank() && !name.startsWith("/")) {
+            Sessions.rename(context, session, name)
+        }
+    }
+
     fun press(code: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.emulator.dispatchKey(modifier or held(), code)
+        val mods = modifier or held()
+        when {
+            code == VTermKey.ENTER && mods == 0 -> {
+                nameFrom(line.toString())
+                line.setLength(0)
+            }
+            code == VTermKey.BACKSPACE && line.isNotEmpty() -> line.setLength(line.offsetByCodePoints(line.length, -1))
+        }
+        pty.emulator.dispatchKey(mods, code)
         release()
     }
 
     fun typePoint(point: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.emulator.dispatchCharacter(modifier or held(), point)
+        val mods = modifier or held()
+        // Ctrl and a letter is an order to the program, and ends the line being written.
+        if (mods == 0) line.appendCodePoint(point) else line.setLength(0)
+        pty.emulator.dispatchCharacter(mods, point)
         release()
     }
 
     fun type(char: Char) = typePoint(char.code)
 
     fun control(letter: Char) {
+        line.setLength(0)
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
         release()
     }
 
     fun paste(text: String) {
-        if (pty.usable && text.isNotEmpty()) pty.emulator.pasteText(text)
+        if (pty.usable && text.isNotEmpty()) {
+            line.append(text)
+            pty.emulator.pasteText(text)
+        }
     }
 
     fun close() {
@@ -126,11 +168,22 @@ fun SessionScreen(session: Session) {
         if (next != null) Nav.swap(next)
     }
 
+    // The keyboard changes height between its own layouts (its "123" is shorter),
+    // and every change of the terminal's size makes the program in it draw its
+    // whole screen again. So the room left for the keyboard only grows while it
+    // is up, and is given back when it goes away.
+    val density = LocalDensity.current
+    val keyboardRoom = remember { IntArray(1) }
+    val keyboardNow = WindowInsets.ime.getBottom(density)
+    keyboardRoom[0] = if (keyboardNow == 0) 0 else maxOf(keyboardRoom[0], keyboardNow)
+    val below = maxOf(keyboardRoom[0], WindowInsets.navigationBars.getBottom(density))
+
     Column(
         Modifier
             .fillMaxSize()
             .background(c.bg0)
-            .safeDrawingPadding(),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(bottom = with(density) { below.toDp() }),
     ) {
         // A restart swaps the program, and size and colours are read once: each needs a new terminal.
         key(pty, Settings.terminalTextSize.value, Settings.terminalTheme.value) {
@@ -251,7 +304,41 @@ fun SessionScreen(session: Session) {
                         }
                     }
                 }
-                BarButton(Icons.Plus, stringResource(R.string.session_new)) { adding = true }
+                Box {
+                    BarButton(Icons.Plus, stringResource(R.string.session_new)) { adding = !adding }
+                    if (adding) {
+                        // What the + offers follows the terminal it is on: a chat's accounts, or the servers.
+                        BarMenu(onDismiss = { adding = false }) {
+                            if (session.server == null && session.kind != SessionKind.Shell) {
+                                val untitled = stringResource(R.string.chat_untitled)
+                                val clis = ChatTarget.available().sortedBy { it != session.cli }
+                                clis.forEach { cli ->
+                                    Accounts.list.filter { it.cli == cli }.forEach { account ->
+                                        BarMenuRow(Icons.User, cli.label + " · " + accountLabel(account)) {
+                                            host.askForNotifications()
+                                            val project = session.project ?: Projects.recent.first()
+                                            show(Sessions.openChat(context, account, project, "", untitled))
+                                        }
+                                    }
+                                }
+                                if (clis.isEmpty()) {
+                                    BarMenuRow(Icons.Chat, stringResource(R.string.chat_new)) {
+                                        adding = false
+                                        Nav.go(Nav.CHAT)
+                                    }
+                                }
+                            } else {
+                                BarMenuRow(Icons.Servers, stringResource(R.string.srv_connect)) {
+                                    adding = false
+                                    Nav.push(Route.Connect)
+                                }
+                                if (Settings.alphaShell.value) {
+                                    BarMenuRow(Icons.Terminal, shellTitle) { show(Sessions.openShell(context, shellTitle)) }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (typing) {
                     val away = panel || lowered
                     BarButton(
@@ -365,6 +452,7 @@ fun SessionScreen(session: Session) {
                             .clickable(role = Role.Button) {
                                 if (pty.usable) {
                                     if (draft.isNotEmpty()) pty.emulator.pasteText(draft)
+                                    nameFrom(draft)
                                     pty.emulator.dispatchKey(0, VTermKey.ENTER)
                                     draft = ""
                                 }
@@ -400,23 +488,6 @@ fun SessionScreen(session: Session) {
             MenuRow(stringResource(R.string.session_end), danger = true) {
                 menu = false
                 if (exit == null) confirmEnd = true else close()
-            }
-        }
-    }
-    if (adding) {
-        Sheet(stringResource(R.string.session_new), onDismiss = { adding = false }) {
-            Servers.list.forEach { server ->
-                MenuRow(server.name) {
-                    host.askForNotifications()
-                    show(Sessions.openServer(context, server, null, server.name))
-                }
-            }
-            if (Settings.alphaShell.value) {
-                MenuRow(shellTitle) { show(Sessions.openShell(context, shellTitle)) }
-            }
-            MenuRow(stringResource(R.string.chat_new)) {
-                adding = false
-                Nav.go(Nav.CHAT)
             }
         }
     }
@@ -466,6 +537,53 @@ fun RenameSheet(title: String, current: String, onDismiss: () -> Unit, onSave: (
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
             enabled = text.isNotBlank(),
         ) { onSave(text) }
+    }
+}
+
+/** A small menu that opens above a button of the terminals' bar, its right edge on the button's. */
+@Composable
+private fun BarMenu(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val c = LocalArgos.current
+    val gap = with(LocalDensity.current) { 46.dp.roundToPx() }
+    Popup(
+        alignment = Alignment.BottomEnd,
+        offset = IntOffset(0, -gap),
+        onDismissRequest = onDismiss,
+        // Not focusable: the keyboard under it stays up.
+        properties = PopupProperties(focusable = false, dismissOnClickOutside = true),
+    ) {
+        Column(
+            Modifier
+                .widthIn(min = 200.dp, max = 300.dp)
+                .width(IntrinsicSize.Max)
+                .shadow(10.dp, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.bg2)
+                .padding(vertical = 6.dp),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun BarMenuRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+    val c = LocalArgos.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = c.text1, modifier = Modifier.size(18.dp))
+        Text(
+            text,
+            color = c.text0,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 14.dp),
+        )
     }
 }
 

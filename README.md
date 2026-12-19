@@ -30,7 +30,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   press on text selects the word under the finger, with copy, paste and select all under
   the selection; on an empty place it offers paste and select all; held and dragged, it
   moves the cursor with the arrow keys. The keyboard is asked for its visible-password
-  layout, which most keyboards draw with a row of numbers. Tapping
+  layout, which most keyboards draw with a row of numbers. The + of the bar opens a small
+  menu that follows the terminal it is on: the accounts to start a new chat with, or, on a
+  server, the way to the list of servers. Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
   notification, and an earlier chat is resumed by its CLI.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from

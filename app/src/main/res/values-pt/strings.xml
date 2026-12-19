@@ -140,6 +140,7 @@
     <string name="srv_state_failed">O último teste falhou</string>
     <string name="srv_state_open">Sessão aberta</string>
     <string name="srv_connect">Ligar</string>
+    <string name="connect_title">Nova ligação</string>
     <string name="srv_connect_key_helper">Entra com a chave SSH deste telemóvel.</string>
     <string name="srv_connect_password_helper">O SSH pede a palavra-passe no terminal. O Argos não a guarda.</string>
     <string name="srv_claude">Claude Code no servidor</string>
