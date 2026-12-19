@@ -47,7 +47,9 @@ import org.connectbot.terminal.VTermKey
  * A session on screen: the CLI itself, drawn by a terminal that takes the whole
  * screen, with the phone keyboard typing straight into it. Under it sit the
  * open terminals, then one row of the keys a phone keyboard lacks; the last
- * button of the terminals' bar trades the keyboard for a panel with the rest.
+ * button of the terminals' bar trades the keyboard for a panel with the rest,
+ * and brings the keyboard back once it was put away. A long press on the
+ * terminal is read by [TerminalTouch].
  * Tapping the terminal's own name brings its options, a message box among them.
  *
  * The terminal is always dark: the CLIs pick colours for a dark background.
@@ -63,6 +65,11 @@ fun SessionScreen(session: Session) {
     // A first message the CLI could not take waits in the message box, so the box opens with it.
     var direct by rememberSaveable(session.id) { mutableStateOf(session.draft.isEmpty()) }
     var panel by rememberSaveable(session.id) { mutableStateOf(false) }
+    var panelTab by rememberSaveable(session.id) { mutableStateOf(0) }
+    // The keyboard put away, with the bars resting on the bottom edge.
+    var lowered by rememberSaveable(session.id) { mutableStateOf(false) }
+    var keyboardUp by remember { mutableStateOf(false) }
+    val touch = remember { TerminalTouchState() }
     val clipboard = LocalClipboardManager.current
     var draft by rememberSaveable(session.id) { mutableStateOf(session.draft) }
     var ctrl by remember { mutableStateOf(false) }
@@ -133,18 +140,35 @@ fun SessionScreen(session: Session) {
     ) {
         // A restart swaps the program, and size and colours are read once: each needs a new terminal.
         key(pty, Settings.terminalTextSize.value, Settings.terminalTheme.value) {
-            Terminal(
-                terminalEmulator = pty.emulator,
+            TerminalTouch(
+                state = touch,
+                enabled = pty.usable,
+                onArrow = { press(it) },
+                onPaste = { paste(clipboard.getText()?.text ?: "") },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                typeface = typeface,
-                initialFontSize = Settings.terminalTextSize.value.sp,
-                backgroundColor = TerminalColors.background,
-                foregroundColor = TerminalColors.foreground,
-                keyboardEnabled = typing,
-                showSoftKeyboard = typing && !panel,
-                modifierManager = modifiers,
-                onHyperlinkClick = host.openUrl,
-            )
+            ) {
+                Terminal(
+                    terminalEmulator = pty.emulator,
+                    modifier = Modifier.fillMaxSize(),
+                    typeface = typeface,
+                    initialFontSize = Settings.terminalTextSize.value.sp,
+                    backgroundColor = TerminalColors.background,
+                    foregroundColor = TerminalColors.foreground,
+                    selectionBackgroundColor = c.accent.copy(alpha = 0.35f),
+                    keyboardEnabled = typing,
+                    showSoftKeyboard = typing && !panel && !lowered,
+                    onTerminalTap = { if (!touch.replaying) lowered = false },
+                    // The keyboard closed by its own key or by Back leaves the bars at the bottom.
+                    onImeVisibilityChanged = { visible ->
+                        if (!visible && keyboardUp && typing && !panel) lowered = true
+                        keyboardUp = visible
+                    },
+                    modifierManager = modifiers,
+                    onSelectionControllerAvailable = { touch.selection = it },
+                    onHyperlinkClick = host.openUrl,
+                    onPasteRequest = { paste(clipboard.getText()?.text ?: "") },
+                )
+            }
         }
         Hairline()
 
@@ -219,10 +243,14 @@ fun SessionScreen(session: Session) {
                 }
                 BarButton(Icons.Plus, stringResource(R.string.session_new)) { adding = true }
                 if (typing) {
+                    val away = panel || lowered
                     BarButton(
-                        if (panel) Icons.Keyboard else Icons.Grid,
-                        stringResource(if (panel) R.string.key_keyboard else R.string.key_more),
-                    ) { panel = !panel }
+                        if (away) Icons.Keyboard else Icons.Grid,
+                        stringResource(if (away) R.string.key_keyboard else R.string.key_more),
+                    ) {
+                        panel = !away
+                        lowered = false
+                    }
                 }
             }
 
@@ -265,34 +293,45 @@ fun SessionScreen(session: Session) {
                         control = { control(it) },
                         paste = { paste(it) },
                     ),
+                    tab = panelTab,
+                    onTab = { panelTab = it },
                     onKeyboard = { panel = false },
+                    onLower = {
+                        panel = false
+                        lowered = true
+                    },
                 )
             } else {
                 // What a phone keyboard lacks, in one row that scrolls sideways.
                 val pasteLabel = stringResource(R.string.key_paste)
+                val snippetsLabel = stringResource(R.string.panel_snippets)
+                fun tmux(key: Char) {
+                    control('b')
+                    type(key)
+                }
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(ControlShape)
-                            .clickable(role = Role.Button) { paste(clipboard.getText()?.text ?: "") }
-                            .semantics { contentDescription = pasteLabel },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Paste, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                    FlatIcon(Icons.Braces, snippetsLabel) {
+                        panelTab = 1
+                        panel = true
+                        lowered = false
                     }
+                    FlatIcon(Icons.Paste, pasteLabel) { paste(clipboard.getText()?.text ?: "") }
                     FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
                     FlatKey("esc") { press(VTermKey.ESCAPE) }
-                    FlatKey("tab") { press(VTermKey.TAB) }
                     FlatKey("-") { type('-') }
                     FlatKey("/") { type('/') }
                     FlatKey("←", stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
                     FlatKey("↑", stringResource(R.string.key_up)) { press(VTermKey.UP) }
                     FlatKey("↓", stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
                     FlatKey("→", stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
+                    FlatKey("ctrl+B, %") { tmux('%') }
+                    FlatKey("ctrl+B, \"") { tmux('"') }
+                    FlatKey("ctrl+B, O") { tmux('o') }
+                    FlatKey("ctrl+B, X") { tmux('x') }
+                    FlatKey("tab") { press(VTermKey.TAB) }
                     FlatKey("|") { type('|') }
                     FlatKey("~") { type('~') }
                 }
@@ -429,6 +468,22 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
             .size(38.dp)
             .clip(ControlShape)
             .background(c.bg2)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** An action of the row above the keyboard, drawn as an icon. */
+@Composable
+private fun FlatIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val c = LocalArgos.current
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(ControlShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,

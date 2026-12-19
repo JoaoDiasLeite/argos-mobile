@@ -48,6 +48,7 @@ object Icons {
     val Refresh = stroke("M20 5v5h-5M4 19v-5h5M19.4 10A8 8 0 0 0 5.2 7.5M4.6 14a8 8 0 0 0 14.2 2.5")
     val Copy = stroke("M10 8h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1")
     val Keyboard = stroke("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10")
+    val KeyboardHide = stroke("M4 3h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 7h.01M10 7h.01M14 7h.01M18 7h.01M7 10.5h10M9 18l3 3 3-3")
     val User = stroke("M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 21c0-4 4-6 8-6s8 2 8 6")
     val Terminal = stroke("M4 17l6-5-6-5M12 19h8")
     val Grid = stroke("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z")

@@ -81,6 +81,11 @@
     <string name="key_paste">paste</string>
     <string name="key_more">More keys</string>
     <string name="key_keyboard">Keyboard</string>
+    <string name="key_lower">Put the keyboard away</string>
+    <string name="touch_copy">Copy</string>
+    <string name="touch_paste">Paste</string>
+    <string name="touch_select">Select</string>
+    <string name="touch_select_all">Select all</string>
     <string name="session_box">Message box</string>
     <string name="set_desktop">Argos on the computer</string>
     <string name="import_title">Import from Argos</string>

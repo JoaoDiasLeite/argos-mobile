@@ -81,6 +81,11 @@
     <string name="key_paste">colar</string>
     <string name="key_more">Mais teclas</string>
     <string name="key_keyboard">Teclado</string>
+    <string name="key_lower">Baixar o teclado</string>
+    <string name="touch_copy">Copiar</string>
+    <string name="touch_paste">Colar</string>
+    <string name="touch_select">Selecionar</string>
+    <string name="touch_select_all">Selecionar tudo</string>
     <string name="session_box">Caixa de mensagem</string>
     <string name="set_desktop">Argos no computador</string>
     <string name="import_title">Importar do Argos</string>
