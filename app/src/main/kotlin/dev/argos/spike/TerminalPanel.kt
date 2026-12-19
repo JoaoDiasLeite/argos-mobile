@@ -128,10 +128,10 @@ private fun KeysTab(input: TerminalInput) {
             PanelKey("esc") { input.press(VTermKey.ESCAPE, 0) }
             PanelKey("-") { input.type('-') }
             PanelKey("/") { input.type('/') }
-            PanelKey("←", stringResource(R.string.key_left)) { input.press(VTermKey.LEFT, 0) }
-            PanelKey("↑", stringResource(R.string.key_up)) { input.press(VTermKey.UP, 0) }
-            PanelKey("↓", stringResource(R.string.key_down)) { input.press(VTermKey.DOWN, 0) }
-            PanelKey("→", stringResource(R.string.key_right)) { input.press(VTermKey.RIGHT, 0) }
+            PanelKey("←", stringResource(R.string.key_left), icon = Icons.ArrowLeft) { input.press(VTermKey.LEFT, 0) }
+            PanelKey("↑", stringResource(R.string.key_up), icon = Icons.ArrowUp) { input.press(VTermKey.UP, 0) }
+            PanelKey("↓", stringResource(R.string.key_down), icon = Icons.ArrowDown) { input.press(VTermKey.DOWN, 0) }
+            PanelKey("→", stringResource(R.string.key_right), icon = Icons.ArrowRight) { input.press(VTermKey.RIGHT, 0) }
         }
         // The window keys of tmux: its prefix, then the key.
         KeyRow { "%\"ox".forEach { key -> PanelKey("ctrl+B, ${key.uppercase()}", span = 2) { tmux(key) } } }
@@ -305,6 +305,7 @@ private fun RowScope.PanelKey(
     label: String = text,
     active: Boolean = false,
     span: Int = 1,
+    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val c = LocalArgos.current
@@ -318,6 +319,10 @@ private fun RowScope.PanelKey(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
+        if (icon != null) {
+            Icon(icon, null, tint = c.text0, modifier = Modifier.size(16.dp))
+            return@Box
+        }
         Text(
             text,
             color = if (active) c.accent else c.text0,

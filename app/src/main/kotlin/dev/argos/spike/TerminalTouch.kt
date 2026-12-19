@@ -1,8 +1,15 @@
 package dev.argos.spike
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.PixelCopy
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,7 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,13 +70,16 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.SelectionMode
 import org.connectbot.terminal.VTermKey
@@ -75,20 +93,42 @@ class TerminalTouchState {
         internal set
 }
 
+/** The menu of a long press on an empty place; [select] only when the place could not be read. */
+private class TouchMenu(val at: Offset, val select: Boolean)
+
+/** A shape with nothing in it: what is drawn with it neither shows nor takes a touch. */
+private object NoShape : CornerBasedShape(CornerSize(0), CornerSize(0), CornerSize(0), CornerSize(0)) {
+    override fun copy(topStart: CornerSize, topEnd: CornerSize, bottomEnd: CornerSize, bottomStart: CornerSize) = this
+
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection,
+    ): Outline = Outline.Rectangle(Rect.Zero)
+}
+
 /**
- * The long press of the terminal. Held still, it offers paste, select and
- * select all where the finger is; a finished selection gets copy, paste and
- * select all under it. Held and dragged, it moves the cursor: each
- * stretch of travel is one arrow key, and a small pad in the corner shows which.
+ * The long press of the terminal. On text, it selects the word under the
+ * finger, and the selection gets copy, paste and select all under it. On an
+ * empty place, it offers paste and select all. Held and dragged, it moves the
+ * cursor: each stretch of travel is one arrow key, and a small pad in the
+ * corner shows which.
  *
  * The terminal has a long press of its own, which starts selecting at once. It
  * is given a long-press time it never reaches, and the press is read here, on
- * the way down to it; once claimed, the terminal sees a cancelled gesture.
+ * the way down to it; once claimed, the terminal sees a cancelled gesture. Its
+ * two buttons for a finished selection are drawn with a shape that holds
+ * nothing, and their place is where the menu goes.
  */
 @Composable
 fun TerminalTouch(
     state: TerminalTouchState,
     enabled: Boolean,
+    background: Color,
+    canPaste: () -> Boolean,
     onArrow: (Int) -> Unit,
     onPaste: () -> Unit,
     modifier: Modifier = Modifier,
@@ -104,17 +144,18 @@ fun TerminalTouch(
             override val longPressTimeoutMillis: Long get() = 3_600_000L
         }
     }
-    var menu by remember { mutableStateOf<Offset?>(null) }
+    var menu by remember { mutableStateOf<TouchMenu?>(null) }
     // Null while hidden, 0 with no direction yet, else the last arrow sent.
     var pad by remember { mutableStateOf<Int?>(null) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     // Where the terminal put its own buttons for a finished selection, in the root.
-    var selected by remember { mutableStateOf<Rect?>(null) }
+    var selected by remember { mutableStateOf<Offset?>(null) }
     val theirButton = stringResource(org.connectbot.terminal.R.string.terminal_selection_more_options_description)
-    val theirWidth = with(LocalDensity.current) { 104.dp.toPx() }
+    val theirFirst = with(LocalDensity.current) { 56.dp.toPx() }
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentArrow by rememberUpdatedState(onArrow)
+    val currentBackground by rememberUpdatedState(background)
 
-    // The terminal draws two buttons of its own under a finished selection and
-    // has no switch for them: they are found on screen and covered by the menu.
     LaunchedEffect(state, view) {
         snapshotFlow { state.selection?.isSelectionActive == true }.collectLatest { active ->
             selected = null
@@ -127,15 +168,13 @@ fun TerminalTouch(
                             node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(theirButton) == true
                         }
                         ?.boundsInRoot
-                        ?.let { Rect(it.right - theirWidth, it.top, it.right, it.bottom) }
+                        ?.let { Offset(it.left - theirFirst, it.top) }
                 }
             } finally {
                 selected = null
             }
         }
     }
-    val currentEnabled by rememberUpdatedState(enabled)
-    val currentArrow by rememberUpdatedState(onArrow)
 
     Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
         Box(
@@ -151,7 +190,7 @@ fun TerminalTouch(
                         down.consume()
                         return@awaitEachGesture
                     }
-                    // With a selection up, its handles and its buttons are the terminal's.
+                    // With a selection up, its handles are the terminal's.
                     if (!currentEnabled || state.selection?.isSelectionActive == true) return@awaitEachGesture
 
                     val slop = viewConfiguration.touchSlop
@@ -167,7 +206,6 @@ fun TerminalTouch(
                     if (released != null) return@awaitEachGesture
 
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menu = down.position
                     var anchor = down.position
                     var dragging = false
                     try {
@@ -180,7 +218,6 @@ fun TerminalTouch(
                             if (!dragging) {
                                 if ((at - anchor).getDistance() <= slop) continue
                                 dragging = true
-                                menu = null
                                 pad = 0
                             }
                             while (true) {
@@ -205,10 +242,22 @@ fun TerminalTouch(
                     } finally {
                         pad = null
                     }
+                    if (dragging) return@awaitEachGesture
+                    // Held still and let go: text under the finger is selected, an empty place gets the menu.
+                    val at = down.position
+                    scope.launch {
+                        when (inkAt(view, origin + at, currentBackground.toArgb())) {
+                            true -> selectWordAt(state, view, origin + at)
+                            false -> menu = TouchMenu(at, select = false)
+                            null -> menu = TouchMenu(at, select = true)
+                        }
+                    }
                 }
             },
         ) {
-            CompositionLocalProvider(LocalViewConfiguration provides patient, content = content)
+            CompositionLocalProvider(LocalViewConfiguration provides patient) {
+                MaterialTheme(shapes = MaterialTheme.shapes.copy(large = NoShape), content = content)
+            }
         }
 
         pad?.let { key ->
@@ -216,35 +265,40 @@ fun TerminalTouch(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(c.bg2.copy(alpha = 0.9f)),
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(c.bg2.copy(alpha = 0.92f)),
             ) {
-                PadArrow("↑", key == VTermKey.UP, Modifier.align(Alignment.TopCenter))
-                PadArrow("←", key == VTermKey.LEFT, Modifier.align(Alignment.CenterStart))
-                PadArrow("→", key == VTermKey.RIGHT, Modifier.align(Alignment.CenterEnd))
-                PadArrow("↓", key == VTermKey.DOWN, Modifier.align(Alignment.BottomCenter))
+                PadArrow(Icons.ArrowUp, key == VTermKey.UP, Modifier.align(Alignment.TopCenter))
+                PadArrow(Icons.ArrowLeft, key == VTermKey.LEFT, Modifier.align(Alignment.CenterStart))
+                PadArrow(Icons.ArrowRight, key == VTermKey.RIGHT, Modifier.align(Alignment.CenterEnd))
+                PadArrow(Icons.ArrowDown, key == VTermKey.DOWN, Modifier.align(Alignment.BottomCenter))
             }
         }
 
-        menu?.let { at ->
+        menu?.let { shown ->
+            val at = shown.at
             MenuPill(
                 where = { pill, width, _ ->
                     val margin = 8.dp.roundToPx()
-                    val gap = 28.dp.roundToPx()
+                    val gap = 24.dp.roundToPx()
                     val x = (at.x - pill.width / 2f).roundToInt().coerceIn(margin, maxOf(margin, width - pill.width - margin))
                     val above = at.y.roundToInt() - gap - pill.height
                     IntOffset(x, if (above >= margin) above else at.y.roundToInt() + gap)
                 },
                 modifier = Modifier.matchParentSize(),
             ) {
-                MenuWord(stringResource(R.string.touch_paste)) {
-                    menu = null
-                    onPaste()
+                if (canPaste()) {
+                    MenuWord(stringResource(R.string.touch_paste)) {
+                        menu = null
+                        onPaste()
+                    }
                 }
-                MenuWord(stringResource(R.string.touch_select)) {
-                    menu = null
-                    scope.launch { selectWordAt(state, view, origin + at) }
+                if (shown.select) {
+                    MenuWord(stringResource(R.string.touch_select)) {
+                        menu = null
+                        scope.launch { selectWordAt(state, view, origin + at) }
+                    }
                 }
                 MenuWord(stringResource(R.string.touch_select_all)) {
                     menu = null
@@ -255,17 +309,22 @@ fun TerminalTouch(
 
         selected?.let { theirs ->
             MenuPill(
-                // Over their buttons, edge to edge, so none of them shows or takes a touch.
                 where = { pill, width, _ ->
-                    val left = (theirs.left - origin.x).roundToInt()
-                    IntOffset(left.coerceIn(0, maxOf(0, width - pill.width)), (theirs.top - origin.y).roundToInt())
+                    val margin = 8.dp.roundToPx()
+                    val left = (theirs.x - origin.x).roundToInt()
+                    IntOffset(
+                        left.coerceIn(margin, maxOf(margin, width - pill.width - margin)),
+                        (theirs.y - origin.y).roundToInt(),
+                    )
                 },
                 modifier = Modifier.matchParentSize(),
             ) {
                 MenuWord(stringResource(R.string.touch_copy)) { state.selection?.copySelection() }
-                MenuWord(stringResource(R.string.touch_paste)) {
-                    state.selection?.clearSelection()
-                    onPaste()
+                if (canPaste()) {
+                    MenuWord(stringResource(R.string.touch_paste)) {
+                        state.selection?.clearSelection()
+                        onPaste()
+                    }
                 }
                 MenuWord(stringResource(R.string.touch_select_all)) { state.selection?.selectAll() }
             }
@@ -284,10 +343,10 @@ private fun MenuPill(
         content = {
             Row(
                 Modifier
-                    .shadow(8.dp, RoundedCornerShape(8.dp))
-                    .clip(RoundedCornerShape(8.dp))
+                    .shadow(6.dp, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(Color.White)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 4.dp),
             ) { content() }
         },
         modifier = modifier,
@@ -299,31 +358,76 @@ private fun MenuPill(
 }
 
 @Composable
-private fun PadArrow(glyph: String, active: Boolean, modifier: Modifier) {
+private fun PadArrow(icon: ImageVector, active: Boolean, modifier: Modifier) {
     val c = LocalArgos.current
-    Text(
-        glyph,
-        color = if (active) c.accent else c.text2,
-        fontSize = 18.sp,
-        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-        modifier = modifier.padding(6.dp),
-    )
+    Icon(icon, null, tint = if (active) c.accent else c.text2, modifier = modifier.padding(6.dp).size(16.dp))
 }
 
 @Composable
 private fun MenuWord(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.height(48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.height(36.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text.uppercase(),
             color = Color(0xFF1B1F2A),
-            fontSize = 13.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 0.4.sp,
+            letterSpacing = 0.3.sp,
             maxLines = 1,
         )
+    }
+}
+
+private fun Context.activity(): Activity? {
+    var context = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
+}
+
+/**
+ * Whether something is drawn at a point of the screen: the terminal does not
+ * say what its cells hold, so a patch the size of a fingertip is copied from
+ * the window and compared with the background. Null when it could not be read.
+ */
+private suspend fun inkAt(view: View, at: Offset, background: Int): Boolean? {
+    val window = view.context.activity()?.window ?: return null
+    val place = IntArray(2)
+    view.getLocationInWindow(place)
+    val density = view.resources.displayMetrics.density
+    val halfWidth = (8 * density).toInt()
+    val halfHeight = (7 * density).toInt()
+    val x = place[0] + at.x.toInt()
+    val y = place[1] + at.y.toInt()
+    val patch = android.graphics.Rect(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight)
+    if (!patch.intersect(0, 0, window.decorView.width, window.decorView.height)) return null
+    val bitmap = Bitmap.createBitmap(patch.width(), patch.height(), Bitmap.Config.ARGB_8888)
+    try {
+        val copied = suspendCancellableCoroutine<Boolean> { waiting ->
+            try {
+                PixelCopy.request(
+                    window, patch, bitmap,
+                    { result -> if (waiting.isActive) waiting.resume(result == PixelCopy.SUCCESS) },
+                    Handler(Looper.getMainLooper()),
+                )
+            } catch (_: IllegalArgumentException) {
+                waiting.resume(false)
+            }
+        }
+        if (!copied) return null
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        return pixels.any { pixel ->
+            abs((pixel shr 16 and 0xFF) - (background shr 16 and 0xFF)) +
+                abs((pixel shr 8 and 0xFF) - (background shr 8 and 0xFF)) +
+                abs((pixel and 0xFF) - (background and 0xFF)) > 60
+        }
+    } finally {
+        bitmap.recycle()
     }
 }
 
