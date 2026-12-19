@@ -39,6 +39,9 @@ class Session(
         internal set
 
     val running: Boolean get() = pty.exitStatus == null
+
+    /** A terminal on a server or a plain console, as opposed to a chat with a CLI. */
+    val isConnection: Boolean get() = kind == SessionKind.Ssh || kind == SessionKind.Shell
     val canRestart: Boolean get() = againCommand != null
 
     /** The line under the name in lists: "Claude Code · Personal · argos". */
@@ -64,6 +67,10 @@ object Sessions {
 
     val running: List<Session> get() = list.filter { it.running }
     val runningCount: Int get() = list.count { it.running }
+
+    /** The chats on one side, the connections on the other: each has its own tab and its own bar. */
+    val chats: List<Session> get() = list.filter { !it.isConnection }
+    val connections: List<Session> get() = list.filter { it.isConnection }
 
     /** A chat with [account]'s CLI in [project], optionally with a first message. */
     fun openChat(ctx: Context, account: Account, project: Project, prompt: String, title: String): Session? {

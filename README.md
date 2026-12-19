@@ -32,13 +32,16 @@ colours and palettes, type scale and components, with the rail along the bottom 
   moves the cursor with the arrow keys. The keyboard is asked for its visible-password
   layout, which most keyboards draw with a row of numbers. The + of the bar opens a small
   menu that follows the terminal it is on: the accounts to start a new chat with, or, on a
-  server, the way to the list of servers. Tapping
+  server, the way to the list of servers. A tap on the terminal is a click of the mouse
+  for a program that asked for one, which is how the options of a CLI's question are
+  picked. Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
   notification, and an earlier chat is resumed by its CLI.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder.
 - **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
-  side. The phone has one ed25519 key; passwords are asked for by SSH and never kept.
+  side. The terminals open on servers are listed here and have a bar of their own,
+  apart from the chats. The phone has one ed25519 key; passwords are asked for by SSH and never kept.
 - **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
   Argos and brings its servers (address, port, user name) and, on request, the
   appearance. It never opens the file's secrets: no password or key travels.

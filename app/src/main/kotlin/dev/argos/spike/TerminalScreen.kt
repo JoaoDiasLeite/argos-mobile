@@ -1,5 +1,7 @@
 package dev.argos.spike
 
+import android.text.TextPaint
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import kotlin.math.ceil
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
@@ -178,6 +181,16 @@ fun SessionScreen(session: Session) {
     keyboardRoom[0] = if (keyboardNow == 0) 0 else maxOf(keyboardRoom[0], keyboardNow)
     val below = maxOf(keyboardRoom[0], WindowInsets.navigationBars.getBottom(density))
 
+    // The size of one cell, measured as the terminal measures it.
+    val textSize = with(density) { Settings.terminalTextSize.value.sp.toPx() }
+    val cell = remember(typeface, textSize) {
+        val paint = TextPaint().apply {
+            this.typeface = typeface
+            this.textSize = textSize
+        }
+        paint.measureText("M") to ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -194,6 +207,13 @@ fun SessionScreen(session: Session) {
                 canPaste = { clipboard.hasText() },
                 onArrow = { press(it) },
                 onPaste = { paste(clipboard.getText()?.text ?: "") },
+                // A tap is a click of the mouse for a program that asked for one: the options of a CLI's question.
+                onTap = { at ->
+                    val size = pty.emulator.dimensions
+                    val column = (at.x / cell.first).toInt().coerceIn(0, size.columns - 1) + 1
+                    val row = (at.y / cell.second).toInt().coerceIn(0, size.rows - 1) + 1
+                    pty.click(column, row)
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 // The keyboard types into an editor of ours, not the terminal's: see [TerminalKeys].
@@ -247,7 +267,7 @@ fun SessionScreen(session: Session) {
                     Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Sessions.list.filter { it.running || it.id == session.id }.forEach { other ->
+                    Sessions.list.filter { (it.running && it.isConnection == session.isConnection) || it.id == session.id }.forEach { other ->
                         if (other.id == session.id) {
                             val options = stringResource(R.string.session_options, other.title)
                             val end = stringResource(R.string.session_end)

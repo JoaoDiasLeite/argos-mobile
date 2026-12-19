@@ -32,11 +32,11 @@ fun ChatScreen() {
     var creating by remember { mutableStateOf(false) }
     val untitled = stringResource(R.string.chat_untitled)
 
-    val running = Sessions.list.filter { it.running }
-    val stopped = Sessions.list.filter { !it.running }
+    val running = Sessions.chats.filter { it.running }
+    val stopped = Sessions.chats.filter { !it.running }
     val open = Sessions.list.mapNotNull { it.recordId }.toSet() + Chats.list.map { it.id }
     val earlier = History.list.filter { it.id !in open }.take(12)
-    val empty = Sessions.list.isEmpty() && Chats.list.isEmpty() && earlier.isEmpty()
+    val empty = Sessions.chats.isEmpty() && Chats.list.isEmpty() && earlier.isEmpty()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(stringResource(R.string.chat_title), stringResource(R.string.chat_subtitle)) {

@@ -78,6 +78,23 @@ fun ServersScreen() {
             )
         }
         Spacer(Modifier.height(10.dp))
+        // The terminals open on servers live here, not among the chats.
+        val open = Sessions.connections
+        if (open.isNotEmpty()) {
+            Eyebrow(stringResource(R.string.srv_open), count = open.size)
+            open.forEachIndexed { index, session ->
+                ListRow(
+                    session.title,
+                    subtitle = session.detail.ifBlank { session.place },
+                    subtitleMono = true,
+                    meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.chat_stopped),
+                    divider = index < open.size - 1,
+                    leading = { StatusDot(if (session.running) c.success else c.text2) },
+                ) { Nav.open(session) }
+            }
+            Spacer(Modifier.height(m.sectionGap))
+            Eyebrow(stringResource(R.string.srv_title))
+        }
         if (Servers.list.isEmpty()) {
             EmptyState(stringResource(R.string.srv_none))
         } else if (shown.isEmpty()) {

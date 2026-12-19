@@ -193,10 +193,10 @@ private fun BottomBar() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BarItem(Nav.HOME, Icons.Home, stringResource(R.string.nav_home))
-            BarItem(Nav.CHAT, Icons.Chat, stringResource(R.string.nav_chat), dot = Sessions.runningCount + Chats.busyCount > 0)
+            BarItem(Nav.CHAT, Icons.Chat, stringResource(R.string.nav_chat), dot = Sessions.chats.count { it.running } + Chats.busyCount > 0)
             BarItem(Nav.PROJECTS, Icons.Projects, stringResource(R.string.nav_projects))
             if (Settings.alphaPlanner.value) BarItem(Nav.PLANNER, Icons.Planner, stringResource(R.string.nav_planner))
-            BarItem(Nav.SERVERS, Icons.Servers, stringResource(R.string.nav_servers))
+            BarItem(Nav.SERVERS, Icons.Servers, stringResource(R.string.nav_servers), dot = Sessions.connections.any { it.running })
             BarItem(Nav.SETTINGS, Icons.Settings, stringResource(R.string.nav_settings))
         }
     }
