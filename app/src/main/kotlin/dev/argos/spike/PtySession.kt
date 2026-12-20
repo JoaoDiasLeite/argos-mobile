@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.connectbot.terminal.TerminalEmulator
 import org.connectbot.terminal.TerminalEmulatorFactory
+import org.connectbot.terminal.VTermKey
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -92,6 +93,10 @@ class PtySession(
 
     @Volatile
     private var mouseSgr = false
+
+    // On its other screen a program draws everything itself and the terminal keeps no history of it.
+    @Volatile
+    private var otherScreen = false
     private var modeState = 0
     private val modeDigits = StringBuilder()
 
@@ -116,6 +121,7 @@ class PtySession(
                                 "1002" -> mouseModes = if (on) mouseModes or 2 else mouseModes and 2.inv()
                                 "1003" -> mouseModes = if (on) mouseModes or 4 else mouseModes and 4.inv()
                                 "1006" -> mouseSgr = on
+                                "47", "1047", "1049" -> otherScreen = on
                             }
                         }
                         modeState = 0
@@ -142,6 +148,31 @@ class PtySession(
         }
         send(report)
         return true
+    }
+
+    /** Whether a drag is the program's to scroll with, not the terminal's own history. */
+    val scrollsItself: Boolean get() = usable && (mouseModes != 0 || otherScreen)
+
+    /**
+     * Scrolls the program by [lines], up when positive: turns of the mouse wheel
+     * over a cell when it asked for the mouse, else the arrow keys, as terminals
+     * do for a program on its other screen.
+     */
+    fun scroll(lines: Int, column: Int, row: Int) {
+        if (!scrollsItself || lines == 0) return
+        val up = lines > 0
+        repeat(kotlin.math.abs(lines)) {
+            when {
+                mouseModes == 0 -> emulator.dispatchKey(0, if (up) VTermKey.UP else VTermKey.DOWN)
+                mouseSgr -> send("\u001B[<${if (up) 64 else 65};$column;${row}M".toByteArray())
+                column <= 223 && row <= 223 -> send(
+                    byteArrayOf(
+                        0x1B, '['.code.toByte(), 'M'.code.toByte(),
+                        (32 + if (up) 64 else 65).toByte(), (32 + column).toByte(), (32 + row).toByte(),
+                    ),
+                )
+            }
+        }
     }
 
     @Volatile
