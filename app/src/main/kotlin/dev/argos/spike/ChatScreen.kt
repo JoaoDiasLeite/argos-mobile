@@ -77,40 +77,43 @@ fun ChatScreen() {
         if (running.isNotEmpty()) {
             Eyebrow(stringResource(R.string.home_running), count = running.size)
             running.forEachIndexed { index, session ->
-                ListRow(
-                    session.title,
-                    subtitle = session.detail,
-                    meta = lasting(session.startedAt),
-                    divider = index < running.size - 1,
-                    leading = { StatusDot(c.success) },
-                    trailing = { EndSessionButton(session) },
-                ) { Nav.open(session) }
+                EndableRow(session) {
+                    ListRow(
+                        session.title,
+                        subtitle = session.detail,
+                        meta = lasting(session.startedAt),
+                        divider = index < running.size - 1,
+                        leading = { StatusDot(c.success) },
+                    ) { Nav.open(session) }
+                }
             }
             Spacer(Modifier.height(m.sectionGap))
         }
         if (stopped.isNotEmpty()) {
             Eyebrow(stringResource(R.string.chat_stopped), count = stopped.size)
             stopped.forEachIndexed { index, session ->
-                ListRow(
-                    session.title,
-                    subtitle = session.detail,
-                    divider = index < stopped.size - 1,
-                    leading = { StatusDot(c.text2) },
-                    trailing = { EndSessionButton(session) },
-                ) { Nav.open(session) }
+                EndableRow(session) {
+                    ListRow(
+                        session.title,
+                        subtitle = session.detail,
+                        divider = index < stopped.size - 1,
+                        leading = { StatusDot(c.text2) },
+                    ) { Nav.open(session) }
+                }
             }
             Spacer(Modifier.height(m.sectionGap))
         }
         if (earlier.isNotEmpty()) {
             Eyebrow(stringResource(R.string.chat_history))
             earlier.forEachIndexed { index, record ->
-                ListRow(
-                    record.title,
-                    subtitle = recordDetail(record),
-                    meta = ago(record.lastUsed),
-                    divider = index < earlier.size - 1,
-                    trailing = { ForgetRecordButton(record) },
-                ) { openRecord(context, record) }
+                ForgettableRow(record) {
+                    ListRow(
+                        record.title,
+                        subtitle = recordDetail(record),
+                        meta = ago(record.lastUsed),
+                        divider = index < earlier.size - 1,
+                    ) { openRecord(context, record) }
+                }
             }
         }
         Spacer(Modifier.height(28.dp))

@@ -83,15 +83,16 @@ fun ServersScreen() {
         if (open.isNotEmpty()) {
             Eyebrow(stringResource(R.string.srv_open), count = open.size)
             open.forEachIndexed { index, session ->
-                ListRow(
-                    session.title,
-                    subtitle = session.detail.ifBlank { session.place },
-                    subtitleMono = true,
-                    meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.chat_stopped),
-                    divider = index < open.size - 1,
-                    leading = { StatusDot(if (session.running) c.success else c.text2) },
-                    trailing = { EndSessionButton(session) },
-                ) { Nav.open(session) }
+                EndableRow(session) {
+                    ListRow(
+                        session.title,
+                        subtitle = session.detail.ifBlank { session.place },
+                        subtitleMono = true,
+                        meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.chat_stopped),
+                        divider = index < open.size - 1,
+                        leading = { StatusDot(if (session.running) c.success else c.text2) },
+                    ) { Nav.open(session) }
+                }
             }
             Spacer(Modifier.height(m.sectionGap))
             Eyebrow(stringResource(R.string.srv_title))

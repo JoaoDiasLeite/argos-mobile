@@ -2,11 +2,14 @@ package dev.argos.spike
 
 import android.content.Context
 import android.text.InputType
+import android.text.Selection
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.size
@@ -59,14 +62,96 @@ class TerminalKeysView(context: Context) : View(context) {
     // The word the keyboard is still composing, as already written to the terminal.
     private var composing = ""
 
-    /** Puts [next] where [composing] is: backspaces over what differs, then the new end. */
-    private fun rewrite(next: String) {
+    /** Puts [to] where [from] is in the terminal: backspaces over what differs, then the new end. */
+    private fun rewrite(from: String, to: String) {
         var same = 0
-        while (same < composing.length && same < next.length && composing[same] == next[same]) same++
+        while (same < from.length && same < to.length && from[same] == to[same]) same++
         // Never split a pair of surrogates.
-        if (same > 0 && Character.isHighSurrogate(composing[same - 1])) same--
-        repeat(composing.codePointCount(same, composing.length)) { onKey(VTermKey.BACKSPACE, 0) }
-        send(next.substring(same))
+        if (same > 0 && Character.isHighSurrogate(from[same - 1])) same--
+        repeat(from.codePointCount(same, from.length)) { onKey(VTermKey.BACKSPACE, 0) }
+        send(to.substring(same))
+    }
+
+    private fun rewrite(next: String) = rewrite(composing, next)
+
+    /**
+     * The editor for suggestions. Keyboards such as SwiftKey only suggest in a
+     * field whose text they can read back, so this one keeps the line being
+     * written as real text, lets the keyboard edit it as it would any field,
+     * and after each edit makes the terminal match with backspaces and typing.
+     */
+    private inner class Mirror : BaseInputConnection(this@TerminalKeysView, true) {
+        /** What of the text is in the terminal. */
+        var shown = ""
+
+        fun sync() {
+            val text = editable ?: return
+            val now = text.toString()
+            rewrite(shown, now)
+            shown = now
+            if (now.length > 300 || now.contains('\n')) {
+                forget()
+                return
+            }
+            val end = now.length
+            Selection.setSelection(text, end)
+            context.getSystemService(InputMethodManager::class.java)
+                ?.updateSelection(this@TerminalKeysView, end, end, getComposingSpanStart(text), getComposingSpanEnd(text))
+        }
+
+        /** One character less, for a backspace that came as a key. */
+        fun dropLast(): Boolean {
+            val text = editable ?: return false
+            if (text.isEmpty()) return false
+            text.delete(text.length - Character.charCount(Character.codePointBefore(text, text.length)), text.length)
+            sync()
+            return true
+        }
+
+        override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
+            super.commitText(text, newCursorPosition).also { sync() }
+
+        override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
+            super.setComposingText(text, newCursorPosition).also { sync() }
+
+        override fun setComposingRegion(start: Int, end: Int): Boolean = super.setComposingRegion(start, end).also { sync() }
+
+        override fun finishComposingText(): Boolean = super.finishComposingText().also { sync() }
+
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+            val had = editable?.length ?: 0
+            super.deleteSurroundingText(beforeLength, afterLength)
+            sync()
+            // What it asks to delete beyond the text kept here is in the terminal all the same.
+            repeat((beforeLength - had).coerceAtLeast(0)) { onKey(VTermKey.BACKSPACE, 0) }
+            return true
+        }
+
+        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
+            deleteSurroundingText(beforeLength, afterLength)
+
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText {
+            val now = editable?.toString().orEmpty()
+            return ExtractedText().apply {
+                text = now
+                selectionStart = now.length
+                selectionEnd = now.length
+            }
+        }
+    }
+
+    private var mirror: Mirror? = null
+
+    /**
+     * Drops the line kept for the keyboard and starts its input again: the line
+     * was sent, or a key outside the keyboard changed it in the terminal.
+     */
+    fun forget() {
+        val kept = mirror ?: return
+        if (kept.editable.isNullOrEmpty() && kept.shown.isEmpty()) return
+        kept.editable?.clear()
+        kept.shown = ""
+        context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
@@ -83,6 +168,10 @@ class TerminalKeysView(context: Context) : View(context) {
             EditorInfo.IME_FLAG_NO_ENTER_ACTION or
             EditorInfo.IME_ACTION_NONE
         composing = ""
+        outAttrs.initialSelStart = 0
+        outAttrs.initialSelEnd = 0
+        if (suggestions) return Mirror().also { mirror = it }
+        mirror = null
         // Nothing is kept here: what the keyboard writes goes to the terminal at once,
         // a word still being composed included, and is corrected there with backspaces.
         return object : BaseInputConnection(this, false) {
@@ -150,7 +239,10 @@ class TerminalKeysView(context: Context) : View(context) {
             else -> VTermKey.NONE
         }
         if (key != VTermKey.NONE) {
+            // With a line kept for the keyboard, a backspace edits it and an enter ends it.
+            if (key == VTermKey.BACKSPACE && held == 0 && mirror?.dropLast() == true) return true
             onKey(key, held or if (event.isShiftPressed) MODIFIER_SHIFT else 0)
+            if (key != VTermKey.BACKSPACE) forget()
             return true
         }
         if (event.isSystem) return super.onKeyDown(keyCode, event)
@@ -172,6 +264,8 @@ fun TerminalKeys(
     suggestions: Boolean,
     paused: Boolean,
     kick: Int,
+    /** Changes when a key outside the keyboard wrote to the terminal. */
+    touched: Int,
     onCodePoint: (Int, Int) -> Unit,
     onKey: (Int, Int) -> Unit,
 ) {
@@ -213,6 +307,7 @@ fun TerminalKeys(
         if (editor.told == null || editor.told == suggestions) return@LaunchedEffect
         editor.context.getSystemService(InputMethodManager::class.java)?.restartInput(editor)
     }
+    LaunchedEffect(touched) { view?.forget() }
     DisposableEffect(view) {
         val editor = view
         onDispose {
