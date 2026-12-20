@@ -186,7 +186,7 @@ object Sessions {
     fun recolour() {
         val foreground = TerminalColors.foreground.toArgb()
         val background = TerminalColors.background.toArgb()
-        list.forEach { if (it.pty.usable) it.pty.emulator.setDefaultColors(foreground, background) }
+        list.forEach { it.pty.colours(foreground, background) }
     }
 
     fun rename(ctx: Context, session: Session, title: String) {
