@@ -30,7 +30,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   press on text selects the word under the finger, with copy, paste and select all under
   the selection; on an empty place it offers paste and select all; held and dragged, it
   moves the cursor with the arrow keys. The keyboard is asked for its visible-password
-  layout, which most keyboards draw with a row of numbers. The + of the bar opens a small
+  layout, which most keyboards draw with a row of numbers. The panel's appearance tab trades that
+  for the keyboard's suggestions. The + of the bar opens a small
   menu that follows the terminal it is on: the accounts to start a new chat with, or, on a
   server, the way to the list of servers. A tap on the terminal is a click of the mouse
   for a program that asked for one, which is how the options of a CLI's question are

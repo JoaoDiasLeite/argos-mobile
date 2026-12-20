@@ -267,6 +267,7 @@ fun SessionScreen(session: Session) {
                 if (typing) {
                     TerminalKeys(
                         show = !panel && !lowered,
+                        suggestions = Settings.terminalSuggestions.value,
                         paused = sheet,
                         kick = kick,
                         onCodePoint = { point, modifier -> typePoint(point, modifier) },

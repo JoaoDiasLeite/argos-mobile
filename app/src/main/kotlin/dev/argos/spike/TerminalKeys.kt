@@ -28,7 +28,8 @@ import org.connectbot.terminal.VTermKey
  * The view the phone keyboard types into. The terminal has an editor of its
  * own, but it asks the keyboard for no particular layout; this one asks for
  * the layout of a visible password, which keyboards draw with a row of numbers
- * and without suggestions, and hands on what is typed one character at a time.
+ * and without suggestions, or for plain text with suggestions, as Settings say,
+ * and hands on what is typed one character at a time.
  */
 class TerminalKeysView(context: Context) : View(context) {
     /** A typed character, as a code point, with the modifiers of a real keyboard. */
@@ -44,36 +45,62 @@ class TerminalKeysView(context: Context) : View(context) {
 
     override fun onCheckIsTextEditor(): Boolean = true
 
+    /**
+     * False asks for the layout of a visible password: a row of numbers, no
+     * suggestions. True asks for plain text: the keyboard's suggestions, and no
+     * row of numbers on most keyboards. The caller restarts the input after a change.
+     */
+    var suggestions = false
+
+    // The word the keyboard is still composing, as already written to the terminal.
+    private var composing = ""
+
+    /** Puts [next] where [composing] is: backspaces over what differs, then the new end. */
+    private fun rewrite(next: String) {
+        var same = 0
+        while (same < composing.length && same < next.length && composing[same] == next[same]) same++
+        // Never split a pair of surrogates.
+        if (same > 0 && Character.isHighSurrogate(composing[same - 1])) same--
+        repeat(composing.codePointCount(same, composing.length)) { onKey(VTermKey.BACKSPACE, 0) }
+        send(next.substring(same))
+    }
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or
-            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
-            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.inputType = if (suggestions) {
+            InputType.TYPE_CLASS_TEXT
+        } else {
+            InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfo.IME_FLAG_NO_ENTER_ACTION or
             EditorInfo.IME_ACTION_NONE
-        return object : BaseInputConnection(this, true) {
-            // Nothing is kept here: what the keyboard commits goes to the terminal at once.
-            private fun flush() {
-                val held = editable ?: return
-                val text = held.toString()
-                held.clear()
-                send(text)
+        composing = ""
+        // Nothing is kept here: what the keyboard writes goes to the terminal at once,
+        // a word still being composed included, and is corrected there with backspaces.
+        return object : BaseInputConnection(this, false) {
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                val next = text?.toString().orEmpty()
+                rewrite(next)
+                composing = next
+                return true
             }
 
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-                super.commitText(text, newCursorPosition)
-                flush()
+                rewrite(text?.toString().orEmpty())
+                composing = ""
                 return true
             }
 
             override fun finishComposingText(): Boolean {
-                super.finishComposingText()
-                flush()
+                composing = ""
                 return true
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                composing = ""
                 repeat(beforeLength) { onKey(VTermKey.BACKSPACE, 0) }
                 repeat(afterLength) { onKey(VTermKey.DEL, 0) }
                 return true
@@ -137,6 +164,7 @@ class TerminalKeysView(context: Context) : View(context) {
 @Composable
 fun TerminalKeys(
     show: Boolean,
+    suggestions: Boolean,
     paused: Boolean,
     kick: Int,
     onCodePoint: (Int, Int) -> Unit,
@@ -169,6 +197,13 @@ fun TerminalKeys(
             if (editor.hasFocus() && editor.hasWindowFocus() && keyboard.showSoftInput(editor, 0)) return@LaunchedEffect
             delay(120)
         }
+    }
+    // The keyboard only reads what layout is asked for when the input starts.
+    LaunchedEffect(view, suggestions) {
+        val editor = view ?: return@LaunchedEffect
+        if (editor.suggestions == suggestions) return@LaunchedEffect
+        editor.suggestions = suggestions
+        editor.context.getSystemService(InputMethodManager::class.java)?.restartInput(editor)
     }
     DisposableEffect(view) {
         val editor = view

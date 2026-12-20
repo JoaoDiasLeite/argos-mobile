@@ -287,4 +287,7 @@
     <string name="snip_edit">Saved command</string>
     <string name="snip_placeholder">Command</string>
     <string name="term_theme">Terminal colours</string>
+    <string name="term_keyboard">Keyboard</string>
+    <string name="term_keyboard_numbers">Number row</string>
+    <string name="term_keyboard_words">Suggestions</string>
 </resources>

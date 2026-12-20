@@ -258,6 +258,12 @@ private fun LookTab() {
                 Settings.terminalTextSize.value = it
             }
         }
+        Text(stringResource(R.string.term_keyboard), color = c.text1, fontSize = 13.sp)
+        Segmented(
+            listOf(stringResource(R.string.term_keyboard_numbers), stringResource(R.string.term_keyboard_words)),
+            if (Settings.terminalSuggestions.value) 1 else 0,
+            Modifier.fillMaxWidth(),
+        ) { Settings.terminalSuggestions.value = it == 1 }
         Text(stringResource(R.string.term_theme), color = c.text1, fontSize = 13.sp)
         TerminalThemes.all.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
