@@ -27,7 +27,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   trades the keyboard for a panel with the rest of the keys, the commands you saved and
   the terminal's text size and colours; with the keyboard put away, from the panel or
   with Back, the bars rest on the bottom edge and the same button brings it back. The terminal
-  keeps one size through all of this, so the program in it never has to draw its screen again. A long
+  keeps one size through all of this, so the program in it never has to draw its screen again,
+  and follows the bars down: what the keyboard leaves over is above it. A long
   press on text selects the word under the finger, with copy, paste and select all under
   the selection; on an empty place it offers paste and select all; held and dragged, it
   moves the cursor with the arrow keys. The keyboard is asked for its visible-password
@@ -39,8 +40,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   picked, and a drag scrolls a program that draws its own screen, as Claude Code does.
   Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
-  notification and the processor kept awake while any session is open, screen off included, and an earlier chat is resumed by its CLI. The lists of chats end a running one or
-  take an earlier one off the list from the row itself.
+  notification and the processor kept awake while any session is open, screen off included, and an earlier chat is resumed by its CLI. In the lists, a row slid to the left shows the
+  action that ends a running chat or takes an earlier one off the list.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder.
 - **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far

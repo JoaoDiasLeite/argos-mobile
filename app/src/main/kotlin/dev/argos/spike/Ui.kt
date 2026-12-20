@@ -1,5 +1,17 @@
 package dev.argos.spike
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -711,14 +723,58 @@ fun Stepper(value: Int, range: IntRange, label: String, onChange: (Int) -> Unit)
     }
 }
 
-/** At the end of a row: ends the session, after asking when its program still runs. */
+/**
+ * A row that slides to the left and shows a red action under its right end;
+ * a tap on the action does it, and the row slides back.
+ */
 @Composable
-fun EndSessionButton(session: Session) {
+fun SwipeAction(icon: ImageVector, label: String, onAct: () -> Unit, content: @Composable () -> Unit) {
+    val c = LocalArgos.current
+    val reveal = with(LocalDensity.current) { 76.dp.toPx() }
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        Box(Modifier.matchParentSize().background(c.error), contentAlignment = Alignment.CenterEnd) {
+            Box(
+                Modifier
+                    .width(76.dp)
+                    .fillMaxHeight()
+                    .clickable(role = Role.Button) {
+                        scope.launch { offset.animateTo(0f) }
+                        onAct()
+                    }
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+        }
+        Box(
+            Modifier
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .background(c.bg0)
+                .draggable(
+                    rememberDraggableState { moved ->
+                        scope.launch { offset.snapTo((offset.value + moved).coerceIn(-reveal, 0f)) }
+                    },
+                    Orientation.Horizontal,
+                    onDragStopped = { offset.animateTo(if (offset.value < -reveal / 2) -reveal else 0f) },
+                ),
+        ) { content() }
+    }
+}
+
+/** A session's row: slid to the left it can be ended, after asking when its program still runs. */
+@Composable
+fun EndableRow(session: Session, content: @Composable () -> Unit) {
     val context = LocalContext.current
     var asking by remember(session.id) { mutableStateOf(false) }
-    IconBtn(Icons.Close, stringResource(R.string.session_end)) {
-        if (session.running) asking = true else Sessions.close(context, session)
-    }
+    SwipeAction(
+        if (session.running) Icons.Stop else Icons.Trash,
+        stringResource(R.string.session_end),
+        onAct = { if (session.running) asking = true else Sessions.close(context, session) },
+        content = content,
+    )
     if (asking) {
         ConfirmSheet(
             stringResource(R.string.session_end_title),
@@ -732,21 +788,14 @@ fun EndSessionButton(session: Session) {
     }
 }
 
-/** At the end of a row: takes an earlier chat off the list, after asking. */
+/** An earlier chat's row: slid to the left it can be taken off the list. */
 @Composable
-fun ForgetRecordButton(record: ChatRecord) {
+fun ForgettableRow(record: ChatRecord, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    var asking by remember(record.id) { mutableStateOf(false) }
-    IconBtn(Icons.Close, stringResource(R.string.hist_forget)) { asking = true }
-    if (asking) {
-        ConfirmSheet(
-            stringResource(R.string.hist_forget_title),
-            stringResource(R.string.hist_forget_body),
-            stringResource(R.string.action_remove),
-            onDismiss = { asking = false },
-        ) {
-            asking = false
-            History.remove(context, record.id)
-        }
-    }
+    SwipeAction(
+        Icons.Trash,
+        stringResource(R.string.hist_forget),
+        onAct = { History.remove(context, record.id) },
+        content = content,
+    )
 }

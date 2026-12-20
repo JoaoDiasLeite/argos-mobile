@@ -90,6 +90,8 @@ fun SessionScreen(session: Session) {
     val touch = remember { TerminalTouchState() }
     // Counts the times the keyboard was asked for again.
     var kick by remember { mutableStateOf(0) }
+    // Counts the keys that did not come from the keyboard: its editor must forget its line then.
+    var touched by remember { mutableStateOf(0) }
     val clipboard = LocalClipboardManager.current
     var draft by rememberSaveable(session.id) { mutableStateOf(session.draft) }
     var ctrl by remember { mutableStateOf(false) }
@@ -125,8 +127,9 @@ fun SessionScreen(session: Session) {
         }
     }
 
-    fun press(code: Int, modifier: Int = 0) {
+    fun press(code: Int, modifier: Int = 0, fromKeyboard: Boolean = false) {
         if (!pty.usable) return
+        if (!fromKeyboard) touched++
         val mods = modifier or held()
         when {
             code == VTermKey.ENTER && mods == 0 -> {
@@ -148,9 +151,13 @@ fun SessionScreen(session: Session) {
         release()
     }
 
-    fun type(char: Char) = typePoint(char.code)
+    fun type(char: Char) {
+        touched++
+        typePoint(char.code)
+    }
 
     fun control(letter: Char) {
+        touched++
         line.setLength(0)
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
         release()
@@ -158,6 +165,7 @@ fun SessionScreen(session: Session) {
 
     fun paste(text: String) {
         if (pty.usable && text.isNotEmpty()) {
+            touched++
             line.append(text)
             pty.emulator.pasteText(text)
         }
@@ -178,7 +186,7 @@ fun SessionScreen(session: Session) {
     // terminal keeps one size: the room under it is that of the keyboard at its
     // tallest, whether the keyboard, a shorter layout of it ("123") or the panel
     // is there, and also with the keyboard put away. What a shorter keyboard, or
-    // none, leaves over is a band in the terminal's colour above the bars.
+    // none, leaves over is a band in the terminal's colour above the terminal.
     val density = LocalDensity.current
     val keyboardNow = WindowInsets.ime.getBottom(density)
     val bars = WindowInsets.navigationBars.getBottom(density)
@@ -220,6 +228,11 @@ fun SessionScreen(session: Session) {
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(bottom = with(density) { under.toDp() }),
     ) {
+        // What the keyboard leaves over goes above the terminal, so that the terminal
+        // follows the bars down and its last lines stay next to them.
+        if (band > 0) {
+            Box(Modifier.fillMaxWidth().height(with(density) { band.toDp() }).background(TerminalColors.background))
+        }
         // A restart swaps the program, and size and colours are read once: each needs a new terminal.
         key(pty, Settings.terminalTextSize.value, Settings.terminalTheme.value) {
             TerminalTouch(
@@ -277,14 +290,12 @@ fun SessionScreen(session: Session) {
                         suggestions = Settings.terminalSuggestions.value,
                         paused = sheet,
                         kick = kick,
+                        touched = touched,
                         onCodePoint = { point, modifier -> typePoint(point, modifier) },
-                        onKey = { key, modifier -> press(key, modifier) },
+                        onKey = { key, modifier -> press(key, modifier, fromKeyboard = true) },
                     )
                 }
             }
-        }
-        if (band > 0) {
-            Box(Modifier.fillMaxWidth().height(with(density) { band.toDp() }).background(TerminalColors.background))
         }
         Hairline()
 

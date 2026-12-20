@@ -294,38 +294,8 @@ private fun SystemSection() {
     ) {
         GhostButton(stringResource(R.string.set_repair), enabled = !running) { Setup.start(context) }
     }
-    if (Updater.enabled(context)) {
-        val state = Updater.state
-        SettingRow(
-            stringResource(R.string.set_app_updates),
-            hint = when (state) {
-                Updater.State.Idle -> stringResource(R.string.upd_idle)
-                Updater.State.Checking -> stringResource(R.string.upd_checking)
-                Updater.State.UpToDate -> stringResource(R.string.upd_none)
-                is Updater.State.Available ->
-                    if (Sessions.runningCount > 0) {
-                        stringResource(R.string.upd_sessions)
-                    } else {
-                        stringResource(R.string.upd_available, state.version)
-                    }
-                is Updater.State.Downloading -> stringResource(R.string.upd_downloading, state.percent)
-                Updater.State.Installing -> stringResource(R.string.upd_installing)
-                is Updater.State.Failed -> stringResource(R.string.upd_failed, state.message)
-            },
-        ) {
-            if (state is Updater.State.Available) {
-                GhostButton(stringResource(R.string.action_install), enabled = Sessions.runningCount == 0) {
-                    Updater.install(context, state)
-                }
-            } else {
-                GhostButton(
-                    stringResource(R.string.set_check),
-                    enabled = state !is Updater.State.Checking && state !is Updater.State.Downloading &&
-                        state !is Updater.State.Installing,
-                ) { Updater.check(context, manual = true) }
-            }
-        }
-    } else {
+    // Updates live at the foot of the page, next to the version.
+    if (!Updater.enabled(context)) {
         SettingRow(stringResource(R.string.set_app_updates), hint = stringResource(R.string.upd_test_build)) {}
     }
 
@@ -467,9 +437,17 @@ private fun VersionBar() {
                 Text(
                     " · " + when {
                         !dev && taps >= 4 -> stringResource(R.string.dev_taps_left, 7 - taps)
-                        dev -> stringResource(R.string.dev_on)
-                        state is Updater.State.Available -> stringResource(R.string.upd_available, state.version)
+                        state is Updater.State.Available ->
+                            if (Sessions.runningCount > 0) {
+                                stringResource(R.string.upd_sessions)
+                            } else {
+                                stringResource(R.string.upd_available, state.version)
+                            }
                         state is Updater.State.Checking -> stringResource(R.string.upd_checking)
+                        state is Updater.State.Downloading -> stringResource(R.string.upd_downloading, state.percent)
+                        state is Updater.State.Installing -> stringResource(R.string.upd_installing)
+                        state is Updater.State.Failed -> stringResource(R.string.upd_failed, state.message)
+                        dev -> stringResource(R.string.dev_on)
                         else -> stringResource(R.string.upd_none)
                     },
                     color = c.text2,
@@ -479,7 +457,18 @@ private fun VersionBar() {
                 )
             }
             if (Updater.enabled(context)) {
-                IconBtn(Icons.Refresh, stringResource(R.string.set_check)) { Updater.check(context, manual = true) }
+                // One button: it looks for an update, and once there is one it installs it.
+                when {
+                    state is Updater.State.Available ->
+                        IconBtn(
+                            Icons.Download, stringResource(R.string.action_install),
+                            tint = if (Sessions.runningCount == 0) c.accent else c.text2,
+                        ) { if (Sessions.runningCount == 0) Updater.install(context, state) }
+                    state is Updater.State.Checking || state is Updater.State.Downloading ||
+                        state is Updater.State.Installing ->
+                        IconBtn(Icons.Refresh, stringResource(R.string.set_check), tint = c.text2) {}
+                    else -> IconBtn(Icons.Refresh, stringResource(R.string.set_check)) { Updater.check(context, manual = true) }
+                }
             }
             if (dev) IconBtn(Icons.Tool, "Alpha", tint = c.accent) { alpha = true }
         }

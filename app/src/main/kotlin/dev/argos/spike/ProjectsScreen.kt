@@ -142,25 +142,27 @@ fun ProjectScreen(project: Project) {
             TalkRows(talks)
             if (talks.isNotEmpty() && active.isNotEmpty()) Hairline(Modifier.padding(horizontal = m.gutter))
             active.forEachIndexed { index, session ->
-                ListRow(
-                    session.title,
-                    subtitle = session.detail,
-                    meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.state_stopped),
-                    divider = index < active.size - 1,
-                    leading = { StatusDot(if (session.running) c.success else c.text2) },
-                    trailing = { EndSessionButton(session) },
-                ) { Nav.open(session) }
+                EndableRow(session) {
+                    ListRow(
+                        session.title,
+                        subtitle = session.detail,
+                        meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.state_stopped),
+                        divider = index < active.size - 1,
+                        leading = { StatusDot(if (session.running) c.success else c.text2) },
+                    ) { Nav.open(session) }
+                }
             }
         } else {
             if (earlier.isEmpty()) EmptyState(stringResource(R.string.proj_no_history))
             earlier.forEachIndexed { index, record ->
-                ListRow(
-                    record.title,
-                    subtitle = Cli.byId(record.cliId)?.label,
-                    meta = ago(record.lastUsed),
-                    divider = index < earlier.size - 1,
-                    trailing = { ForgetRecordButton(record) },
-                ) { openRecord(context, record) }
+                ForgettableRow(record) {
+                    ListRow(
+                        record.title,
+                        subtitle = Cli.byId(record.cliId)?.label,
+                        meta = ago(record.lastUsed),
+                        divider = index < earlier.size - 1,
+                    ) { openRecord(context, record) }
+                }
             }
         }
         Spacer(Modifier.height(28.dp))
