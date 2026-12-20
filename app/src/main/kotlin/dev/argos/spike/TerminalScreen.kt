@@ -185,8 +185,9 @@ fun SessionScreen(session: Session) {
     // screen again, which shows as a flicker. So while the keyboard is in use the
     // terminal keeps one size: the room under it is that of the keyboard at its
     // tallest, whether the keyboard, a shorter layout of it ("123") or the panel
-    // is there, and also with the keyboard put away. What a shorter keyboard, or
-    // none, leaves over is a band in the terminal's colour above the terminal.
+    // is there. What a shorter keyboard leaves over is a band in the terminal's
+    // colour above the terminal. Putting the keyboard away gives the room to the
+    // terminal, in one change of size; bringing it back is one more.
     val density = LocalDensity.current
     val keyboardNow = WindowInsets.ime.getBottom(density)
     val bars = WindowInsets.navigationBars.getBottom(density)
@@ -208,7 +209,7 @@ fun SessionScreen(session: Session) {
     val keyboardMode = pty.exitStatus == null && direct
     // What is under the bars now: the keyboard, or the system's own bar.
     val under = if (keyboardMode && (panel || lowered)) bars else maxOf(keyboardNow, bars)
-    val band = if (keyboardMode && !panel) reserve - under else 0
+    val band = if (keyboardMode && !panel && !lowered) reserve - under else 0
     val panelHeight = with(density) { maxOf(reserve - bars, 160.dp.roundToPx()).toDp() } + 40.dp
 
     // The size of one cell, measured as the terminal measures it.

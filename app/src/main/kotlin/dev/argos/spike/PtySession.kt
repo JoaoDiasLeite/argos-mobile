@@ -43,6 +43,14 @@ class PtySession(
 
     val emulator: TerminalEmulator
 
+    // Declared before the start below, which sets them.
+    @Volatile
+    private var foregroundNow = 0
+
+    @Volatile
+    private var backgroundNow = 0
+    private var coloursReset = false
+
     init {
         val guest = Guest(context)
         val argv = guest.argv("mkdir -p /root/work ${Guest.quote(folder)} ${Guest.quote(cwd)} && cd ${Guest.quote(cwd)} && $command")
@@ -62,7 +70,9 @@ class PtySession(
         )
         // The factory's colours reach the Compose side only; without this the
         // emulator itself keeps painting black behind every cell.
-        emulator.setDefaultColors(foreground.toArgb(), background.toArgb())
+        foregroundNow = foreground.toArgb()
+        backgroundNow = background.toArgb()
+        emulator.setDefaultColors(foregroundNow, backgroundNow)
         thread(name = "pty-reader") {
             val fromProgram = FileInputStream(master.fileDescriptor)
             val buffer = ByteArray(16 * 1024)
@@ -72,6 +82,12 @@ class PtySession(
                     if (n < 0) break
                     watchModes(buffer, n)
                     emulator.writeInput(buffer, 0, n)
+                    // A program that resets the terminal, or its colours, leaves the
+                    // emulator painting black again behind every cell.
+                    if (coloursReset) {
+                        coloursReset = false
+                        emulator.setDefaultColors(foregroundNow, backgroundNow)
+                    }
                 }
             } catch (_: IOException) {
                 // The pty reports an I/O error once the program is gone: the end.
@@ -88,6 +104,13 @@ class PtySession(
 
     // What the program asked of the mouse. The emulator keeps this to itself, so
     // the private modes are read off the program's output on their way to it.
+    /** The colours of text and background where the program asks for none. */
+    fun colours(foreground: Int, background: Int) {
+        foregroundNow = foreground
+        backgroundNow = background
+        if (usable) emulator.setDefaultColors(foreground, background)
+    }
+
     @Volatile
     private var mouseModes = 0
 
@@ -106,7 +129,26 @@ class PtySession(
             val byte = bytes[i].toInt()
             when {
                 byte == 0x1B -> modeState = 1
-                modeState == 1 -> modeState = if (byte == '['.code) 2 else 0
+                modeState == 1 -> when (byte) {
+                    '['.code -> modeState = 2
+                    // "ESC c" resets the whole terminal.
+                    'c'.code -> {
+                        coloursReset = true
+                        modeState = 0
+                    }
+                    ']'.code -> {
+                        modeState = 4
+                        modeDigits.setLength(0)
+                    }
+                    else -> modeState = 0
+                }
+                // "ESC ] 110", "111" and "104" put the default colours and the palette back.
+                modeState == 4 -> if (byte in '0'.code..'9'.code && modeDigits.length < 8) {
+                    modeDigits.append(byte.toChar())
+                } else {
+                    if (modeDigits.toString() in setOf("104", "110", "111")) coloursReset = true
+                    modeState = 0
+                }
                 modeState == 2 -> {
                     modeState = if (byte == '?'.code) 3 else 0
                     modeDigits.setLength(0)
