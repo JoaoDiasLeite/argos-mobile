@@ -10,11 +10,15 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 
 /**
  * Keeps the process alive, with a notification, while a session runs or the
  * installation is under way. Android stops background processes and their
  * children; a foreground service is the supported way to say work is going on.
+ * It also keeps the processor awake: with the screen off the phone would let
+ * it sleep, and a long turn would stand still until the screen came back. That
+ * costs battery for as long as a session is open, a quiet one too.
  */
 class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -36,8 +40,36 @@ class KeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!KeepAlive.needed) stopSelf()
+        if (!KeepAlive.needed) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        hold()
         return START_NOT_STICKY
+    }
+
+    private var awake: PowerManager.WakeLock? = null
+
+    private fun hold() {
+        if (awake?.isHeld == true) return
+        try {
+            awake = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "argos:sessions")
+                .apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+        } catch (e: Exception) {
+            SpikeApp.recordFailure(this, "Could not keep the processor awake", e)
+        }
+    }
+
+    private fun rest() {
+        try {
+            if (awake?.isHeld == true) awake?.release()
+        } catch (_: Exception) {
+        }
+        awake = null
     }
 
     fun refresh() {
@@ -49,6 +81,7 @@ class KeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        rest()
         if (instance === this) instance = null
         super.onDestroy()
     }

@@ -38,7 +38,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   for a program that asked for one, which is how the options of a CLI's question are
   picked. Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
-  notification, and an earlier chat is resumed by its CLI. The lists of chats end a running one or
+  notification and the processor kept awake while any session is open, screen off included, and an earlier chat is resumed by its CLI. The lists of chats end a running one or
   take an earlier one off the list from the row itself.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder.
@@ -56,8 +56,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   **Alpha** menu with the planner placeholder, a
   plain system console and the diagnostics (the spikes below).
 
-Not there yet: projects and folders, a wake lock for long turns
-with the screen off.
+Not there yet: projects and folders.
 
 ## The spikes
 
