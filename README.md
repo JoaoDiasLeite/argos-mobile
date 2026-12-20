@@ -26,7 +26,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   paste, Ctrl, Esc, the arrows, the window keys of tmux). The last button of the bar
   trades the keyboard for a panel with the rest of the keys, the commands you saved and
   the terminal's text size and colours; with the keyboard put away, from the panel or
-  with Back, the bars rest on the bottom edge and the same button brings it back. A long
+  with Back, the bars rest on the bottom edge and the same button brings it back. The terminal
+  keeps one size through all of this, so the program in it never has to draw its screen again. A long
   press on text selects the word under the finger, with copy, paste and select all under
   the selection; on an empty place it offers paste and select all; held and dragged, it
   moves the cursor with the arrow keys. The keyboard is asked for its visible-password
