@@ -148,6 +148,7 @@ fun ProjectScreen(project: Project) {
                     meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.state_stopped),
                     divider = index < active.size - 1,
                     leading = { StatusDot(if (session.running) c.success else c.text2) },
+                    trailing = { EndSessionButton(session) },
                 ) { Nav.open(session) }
             }
         } else {
@@ -158,6 +159,7 @@ fun ProjectScreen(project: Project) {
                     subtitle = Cli.byId(record.cliId)?.label,
                     meta = ago(record.lastUsed),
                     divider = index < earlier.size - 1,
+                    trailing = { ForgetRecordButton(record) },
                 ) { openRecord(context, record) }
             }
         }

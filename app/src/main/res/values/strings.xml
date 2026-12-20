@@ -64,6 +64,9 @@
     <string name="session_end">Close terminal</string>
     <string name="session_end_title">Close this terminal?</string>
     <string name="session_end_body">The program in it stops. A chat can be resumed later from Chat.</string>
+    <string name="hist_forget">Remove from the list</string>
+    <string name="hist_forget_title">Remove this chat from the list?</string>
+    <string name="hist_forget_body">Argos forgets its name and where it ran. The conversation itself stays with its CLI.</string>
     <string name="talk_working">Working…</string>
     <string name="talk_stop">Stop</string>
     <string name="talk_send">Send</string>

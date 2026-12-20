@@ -29,6 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -703,5 +708,45 @@ fun Stepper(value: Int, range: IntRange, label: String, onChange: (Int) -> Unit)
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         IconBtn(Icons.Plus, "+", Modifier.size(40.dp)) { if (value < range.last) onChange(value + 1) }
+    }
+}
+
+/** At the end of a row: ends the session, after asking when its program still runs. */
+@Composable
+fun EndSessionButton(session: Session) {
+    val context = LocalContext.current
+    var asking by remember(session.id) { mutableStateOf(false) }
+    IconBtn(Icons.Close, stringResource(R.string.session_end)) {
+        if (session.running) asking = true else Sessions.close(context, session)
+    }
+    if (asking) {
+        ConfirmSheet(
+            stringResource(R.string.session_end_title),
+            stringResource(R.string.session_end_body),
+            stringResource(R.string.session_end),
+            onDismiss = { asking = false },
+        ) {
+            asking = false
+            Sessions.close(context, session)
+        }
+    }
+}
+
+/** At the end of a row: takes an earlier chat off the list, after asking. */
+@Composable
+fun ForgetRecordButton(record: ChatRecord) {
+    val context = LocalContext.current
+    var asking by remember(record.id) { mutableStateOf(false) }
+    IconBtn(Icons.Close, stringResource(R.string.hist_forget)) { asking = true }
+    if (asking) {
+        ConfirmSheet(
+            stringResource(R.string.hist_forget_title),
+            stringResource(R.string.hist_forget_body),
+            stringResource(R.string.action_remove),
+            onDismiss = { asking = false },
+        ) {
+            asking = false
+            History.remove(context, record.id)
+        }
     }
 }

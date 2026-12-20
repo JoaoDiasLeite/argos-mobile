@@ -64,6 +64,9 @@
     <string name="session_end">Fechar terminal</string>
     <string name="session_end_title">Fechar este terminal?</string>
     <string name="session_end_body">O programa que lá corre é parado. Um chat pode ser retomado mais tarde em Chat.</string>
+    <string name="hist_forget">Tirar da lista</string>
+    <string name="hist_forget_title">Tirar esta conversa da lista?</string>
+    <string name="hist_forget_body">O Argos esquece o nome e onde correu. A conversa em si fica com o CLI.</string>
     <string name="talk_working">A trabalhar…</string>
     <string name="talk_stop">Parar</string>
     <string name="talk_send">Enviar</string>

@@ -90,6 +90,7 @@ fun ServersScreen() {
                     meta = if (session.running) lasting(session.startedAt) else stringResource(R.string.chat_stopped),
                     divider = index < open.size - 1,
                     leading = { StatusDot(if (session.running) c.success else c.text2) },
+                    trailing = { EndSessionButton(session) },
                 ) { Nav.open(session) }
             }
             Spacer(Modifier.height(m.sectionGap))
