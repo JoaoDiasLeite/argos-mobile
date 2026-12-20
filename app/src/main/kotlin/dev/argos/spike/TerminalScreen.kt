@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
@@ -171,15 +173,35 @@ fun SessionScreen(session: Session) {
         if (next != null) Nav.swap(next)
     }
 
-    // The keyboard changes height between its own layouts (its "123" is shorter),
-    // and every change of the terminal's size makes the program in it draw its
-    // whole screen again. So the room left for the keyboard only grows while it
-    // is up, and is given back when it goes away.
+    // Every change of the terminal's size makes the program in it draw its whole
+    // screen again, which shows as a flicker. So while the keyboard is in use the
+    // terminal keeps one size: the room under it is that of the keyboard at its
+    // tallest, whether the keyboard, a shorter layout of it ("123") or the panel
+    // is there. What a shorter keyboard leaves over is a band in the terminal's
+    // colour above the bars. Only putting the keyboard away gives the room back.
     val density = LocalDensity.current
-    val keyboardRoom = remember { IntArray(1) }
     val keyboardNow = WindowInsets.ime.getBottom(density)
-    keyboardRoom[0] = if (keyboardNow == 0) 0 else maxOf(keyboardRoom[0], keyboardNow)
-    val below = maxOf(keyboardRoom[0], WindowInsets.navigationBars.getBottom(density))
+    val bars = WindowInsets.navigationBars.getBottom(density)
+    var room by remember {
+        mutableStateOf(Settings.terminalKeyboardRoom.value.takeIf { it > 0 } ?: with(density) { 300.dp.roundToPx() })
+    }
+    var measured by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardNow) {
+        if (keyboardNow <= bars) return@LaunchedEffect
+        // Still for a moment: the keyboard is up, not on its way.
+        delay(350)
+        if (!measured || keyboardNow > room) {
+            measured = true
+            room = keyboardNow
+            Settings.terminalKeyboardRoom.value = keyboardNow
+        }
+    }
+    val reserve = maxOf(room, keyboardNow, bars)
+    val keyboardMode = pty.exitStatus == null && direct && !lowered
+    // What is under the bars now: the keyboard, or the system's own bar.
+    val under = if (pty.exitStatus == null && direct && (panel || lowered)) bars else maxOf(keyboardNow, bars)
+    val band = if (keyboardMode && !panel) reserve - under else 0
+    val panelHeight = with(density) { maxOf(reserve - bars, 160.dp.roundToPx()).toDp() } + 40.dp
 
     // The size of one cell, measured as the terminal measures it.
     val textSize = with(density) { Settings.terminalTextSize.value.sp.toPx() }
@@ -196,7 +218,7 @@ fun SessionScreen(session: Session) {
             .fillMaxSize()
             .background(c.bg0)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(bottom = with(density) { below.toDp() }),
+            .padding(bottom = with(density) { under.toDp() }),
     ) {
         // A restart swaps the program, and size and colours are read once: each needs a new terminal.
         key(pty, Settings.terminalTextSize.value, Settings.terminalTheme.value) {
@@ -245,6 +267,7 @@ fun SessionScreen(session: Session) {
                 if (typing) {
                     TerminalKeys(
                         show = !panel && !lowered,
+                        suggestions = Settings.terminalSuggestions.value,
                         paused = sheet,
                         kick = kick,
                         onCodePoint = { point, modifier -> typePoint(point, modifier) },
@@ -252,6 +275,9 @@ fun SessionScreen(session: Session) {
                     )
                 }
             }
+        }
+        if (band > 0) {
+            Box(Modifier.fillMaxWidth().height(with(density) { band.toDp() }).background(TerminalColors.background))
         }
         Hairline()
 
@@ -410,6 +436,7 @@ fun SessionScreen(session: Session) {
                         control = { control(it) },
                         paste = { paste(it) },
                     ),
+                    height = panelHeight,
                     tab = panelTab,
                     onTab = { panelTab = it },
                     onKeyboard = { panel = false },

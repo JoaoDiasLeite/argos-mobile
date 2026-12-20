@@ -287,4 +287,7 @@
     <string name="snip_edit">Comando guardado</string>
     <string name="snip_placeholder">Comando</string>
     <string name="term_theme">Cores do terminal</string>
+    <string name="term_keyboard">Teclado</string>
+    <string name="term_keyboard_numbers">Fila de números</string>
+    <string name="term_keyboard_words">Sugestões</string>
 </resources>
