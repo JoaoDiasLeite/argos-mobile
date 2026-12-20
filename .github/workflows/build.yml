@@ -24,6 +24,17 @@ jobs:
       - name: Build proot and its loader from pinned source
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" scripts/build-proot.sh
 
+      # Without this every run fetched Gradle, its plugins and every library anew,
+      # and a run failed whenever one of those downloads did. The release workflow
+      # is left without it on purpose: a signed build fetches everything itself.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Build the debug APK
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon assembleDebug compileReleaseKotlin
 
