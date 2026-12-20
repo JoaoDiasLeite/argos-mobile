@@ -133,6 +133,9 @@ fun TerminalTouch(
     onPaste: () -> Unit,
     /** A plain tap, at its place in the terminal. */
     onTap: (Offset) -> Unit,
+    /** Whether the program scrolls itself; a drag is then handed to [onScroll] in lines, up when positive. */
+    scrollsItself: () -> Boolean,
+    onScroll: (lines: Int, at: Offset) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -157,6 +160,8 @@ fun TerminalTouch(
     val currentEnabled by rememberUpdatedState(enabled)
     val currentArrow by rememberUpdatedState(onArrow)
     val currentTap by rememberUpdatedState(onTap)
+    val currentScrollsItself by rememberUpdatedState(scrollsItself)
+    val currentScroll by rememberUpdatedState(onScroll)
     val currentBackground by rememberUpdatedState(background)
 
     LaunchedEffect(state, view) {
@@ -197,25 +202,45 @@ fun TerminalTouch(
                     if (!currentEnabled || state.selection?.isSelectionActive == true) return@awaitEachGesture
 
                     val slop = viewConfiguration.touchSlop
-                    // True for a finger lifted where it came down, false for anything else that is not a long press.
-                    val tapped = withTimeoutOrNull(base.longPressTimeoutMillis) {
-                        var lifted = false
+                    // What the finger did before a long press could be told: 1 lifted where
+                    // it came down, 2 set off up or down, 0 anything else.
+                    val early = withTimeoutOrNull(base.longPressTimeoutMillis) {
+                        var did = 0
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (event.changes.size > 1 || change == null) break
-                            if ((change.position - down.position).getDistance() > slop) break
+                            val moved = change.position - down.position
+                            if (moved.getDistance() > slop) {
+                                if (abs(moved.y) > abs(moved.x)) did = 2
+                                break
+                            }
                             if (!change.pressed) {
-                                lifted = true
+                                did = 1
                                 break
                             }
                         }
-                        lifted
+                        did
                     }
-                    if (tapped != null) {
-                        if (tapped) currentTap(down.position)
-                        return@awaitEachGesture
+                    if (early == 1) currentTap(down.position)
+                    if (early == 2 && currentScrollsItself()) {
+                        // The program draws its own screen and the terminal has no history of it:
+                        // the drag goes to the program, a line for each stretch of travel.
+                        val line = 18.dp.toPx()
+                        var from = down.position.y
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.forEach { it.consume() }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val lines = ((change.position.y - from) / line).toInt()
+                            if (lines != 0) {
+                                from += lines * line
+                                currentScroll(lines, change.position)
+                            }
+                        }
                     }
+                    if (early != null) return@awaitEachGesture
 
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     var anchor = down.position

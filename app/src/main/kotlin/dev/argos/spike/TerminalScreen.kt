@@ -236,6 +236,13 @@ fun SessionScreen(session: Session) {
                     val row = (at.y / cell.second).toInt().coerceIn(0, size.rows - 1) + 1
                     pty.click(column, row)
                 },
+                scrollsItself = { pty.scrollsItself },
+                onScroll = { lines, at ->
+                    val size = pty.emulator.dimensions
+                    val column = (at.x / cell.first).toInt().coerceIn(0, size.columns - 1) + 1
+                    val row = (at.y / cell.second).toInt().coerceIn(0, size.rows - 1) + 1
+                    pty.scroll(lines, column, row)
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 // The keyboard types into an editor of ours, not the terminal's: see [TerminalKeys].

@@ -36,7 +36,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   menu that follows the terminal it is on: the accounts to start a new chat with, or, on a
   server, the way to the list of servers. A tap on the terminal is a click of the mouse
   for a program that asked for one, which is how the options of a CLI's question are
-  picked. Tapping
+  picked, and a drag scrolls a program that draws its own screen, as Claude Code does.
+  Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
   notification and the processor kept awake while any session is open, screen off included, and an earlier chat is resumed by its CLI. The lists of chats end a running one or
   take an earlier one off the list from the row itself.
