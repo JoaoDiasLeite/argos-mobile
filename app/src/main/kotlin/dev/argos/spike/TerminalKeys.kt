@@ -52,6 +52,10 @@ class TerminalKeysView(context: Context) : View(context) {
      */
     var suggestions = false
 
+    /** What the keyboard was last told; null before the first input. */
+    var told: Boolean? = null
+        private set
+
     // The word the keyboard is still composing, as already written to the terminal.
     private var composing = ""
 
@@ -66,8 +70,9 @@ class TerminalKeysView(context: Context) : View(context) {
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
+        told = suggestions
         outAttrs.inputType = if (suggestions) {
-            InputType.TYPE_CLASS_TEXT
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
         } else {
             InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
@@ -181,6 +186,7 @@ fun TerminalKeys(
                 view = this
             }
         },
+        update = { it.suggestions = suggestions },
         modifier = Modifier.size(1.dp),
     )
     LaunchedEffect(view, show, paused, kick) {
@@ -194,6 +200,8 @@ fun TerminalKeys(
         // The window may not have focus yet when the screen opens.
         repeat(5) {
             editor.requestFocus()
+            // A layout chosen while the keyboard was away has not reached it yet.
+            if (editor.hasFocus() && editor.told != editor.suggestions) keyboard.restartInput(editor)
             if (editor.hasFocus() && editor.hasWindowFocus() && keyboard.showSoftInput(editor, 0)) return@LaunchedEffect
             delay(120)
         }
@@ -201,8 +209,8 @@ fun TerminalKeys(
     // The keyboard only reads what layout is asked for when the input starts.
     LaunchedEffect(view, suggestions) {
         val editor = view ?: return@LaunchedEffect
-        if (editor.suggestions == suggestions) return@LaunchedEffect
         editor.suggestions = suggestions
+        if (editor.told == null || editor.told == suggestions) return@LaunchedEffect
         editor.context.getSystemService(InputMethodManager::class.java)?.restartInput(editor)
     }
     DisposableEffect(view) {

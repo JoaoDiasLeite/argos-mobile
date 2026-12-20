@@ -69,6 +69,12 @@ enum class Cli(
         this == CLAUDE && sessionId != null ->
             "s=\$(date +%s); claude --resume $sessionId; c=\$?; " +
                 "if [ \$c -ne 0 ] && [ \$(( \$(date +%s) - s )) -lt 8 ]; then claude --session-id $sessionId; else exit \$c; fi"
+        // Antigravity names its conversations itself, so the one of a chat is not
+        // known here: "-c" continues the latest in the chat's folder. As above, a
+        // resume that fails at once starts a plain chat.
+        this == GEMINI ->
+            "s=\$(date +%s); agy -c; c=\$?; " +
+                "if [ \$c -ne 0 ] && [ \$(( \$(date +%s) - s )) -lt 8 ]; then agy; else exit \$c; fi"
         else -> resumeCommand
     }
 

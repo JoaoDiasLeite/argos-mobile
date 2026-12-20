@@ -83,6 +83,7 @@ fun ChatScreen() {
                     meta = lasting(session.startedAt),
                     divider = index < running.size - 1,
                     leading = { StatusDot(c.success) },
+                    trailing = { EndSessionButton(session) },
                 ) { Nav.open(session) }
             }
             Spacer(Modifier.height(m.sectionGap))
@@ -95,6 +96,7 @@ fun ChatScreen() {
                     subtitle = session.detail,
                     divider = index < stopped.size - 1,
                     leading = { StatusDot(c.text2) },
+                    trailing = { EndSessionButton(session) },
                 ) { Nav.open(session) }
             }
             Spacer(Modifier.height(m.sectionGap))
@@ -107,6 +109,7 @@ fun ChatScreen() {
                     subtitle = recordDetail(record),
                     meta = ago(record.lastUsed),
                     divider = index < earlier.size - 1,
+                    trailing = { ForgetRecordButton(record) },
                 ) { openRecord(context, record) }
             }
         }
