@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.connectbot.terminal.VTermKey
@@ -66,14 +67,16 @@ class TerminalInput(
 @Composable
 fun TerminalPanel(
     input: TerminalInput,
+    /** The keyboard's own height, so that trading one for the other moves nothing. */
+    height: Dp,
     tab: Int,
     onTab: (Int) -> Unit,
     onKeyboard: () -> Unit,
     onLower: () -> Unit,
 ) {
     val c = LocalArgos.current
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(252.dp)) {
+    Column(Modifier.fillMaxWidth().height(height)) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
             when (tab) {
                 0 -> KeysTab(input)
                 1 -> SnippetsTab(input)
