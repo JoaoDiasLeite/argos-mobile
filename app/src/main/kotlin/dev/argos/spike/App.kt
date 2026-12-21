@@ -60,6 +60,9 @@ sealed interface Route {
     data class ServerEdit(val serverId: String?) : Route
     data object SshKeys : Route
 
+    /** A folder of a project; [sub] is the way down from the project's own folder, "" or "/a/b". */
+    data class Files(val projectId: String, val sub: String = "") : Route
+
     /** The servers to open in a new terminal, in place of the one on screen. */
     data object Connect : Route
     data object AccountList : Route
@@ -145,6 +148,7 @@ fun ArgosApp() {
         }
         is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
         Route.SshKeys -> Overlay { SshKeysScreen() }
+        is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }
         Route.Connect -> Overlay { ConnectScreen() }
         Route.AccountList -> Overlay { AccountsScreen() }
         null -> Column(

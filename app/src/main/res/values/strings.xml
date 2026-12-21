@@ -64,6 +64,10 @@
     <string name="session_end">Close terminal</string>
     <string name="session_end_title">Close this terminal?</string>
     <string name="session_end_body">The program in it stops. A chat can be resumed later from Chat.</string>
+    <string name="chat_archive">Archive</string>
+    <string name="chat_delete">Delete</string>
+    <string name="chat_delete_title">Delete this chat?</string>
+    <string name="chat_delete_body">Its terminal closes and the chat leaves the list. The conversation itself stays with its CLI.</string>
     <string name="hist_forget">Remove from the list</string>
     <string name="hist_forget_title">Remove this chat from the list?</string>
     <string name="hist_forget_body">Argos forgets its name and where it ran. The conversation itself stays with its CLI.</string>
@@ -82,6 +86,11 @@
     <string name="set_chat_form_chat">Conversation</string>
     <string name="set_chat_form_terminal">Terminal</string>
     <string name="key_paste">paste</string>
+    <string name="key_attach">attach a file</string>
+    <string name="files_title">Files</string>
+    <string name="files_none">This folder is empty.</string>
+    <string name="files_no_app">No app on this phone opens %1$s.</string>
+    <string name="files_share">Share</string>
     <string name="key_more">More keys</string>
     <string name="key_keyboard">Keyboard</string>
     <string name="key_lower">Put the keyboard away</string>

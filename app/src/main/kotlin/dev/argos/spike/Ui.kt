@@ -723,30 +723,39 @@ fun Stepper(value: Int, range: IntRange, label: String, onChange: (Int) -> Unit)
     }
 }
 
+/** What a slid row offers on one side. */
+class RowAction(val icon: ImageVector, val label: String, val onAct: () -> Unit)
+
 /**
- * A row that slides to the left and shows a red action under its right end;
- * a tap on the action does it, and the row slides back.
+ * A row that slides to the left and shows a red action under its right end
+ * and, when it has one, to the right to show a second action, in the accent,
+ * under its left end. A tap on the action does it, and the row slides back.
  */
 @Composable
-fun SwipeAction(icon: ImageVector, label: String, onAct: () -> Unit, content: @Composable () -> Unit) {
+fun SwipeAction(end: RowAction, start: RowAction? = null, content: @Composable () -> Unit) {
     val c = LocalArgos.current
     val reveal = with(LocalDensity.current) { 76.dp.toPx() }
+    val most = if (start != null) reveal else 0f
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxWidth().clipToBounds()) {
-        Box(Modifier.matchParentSize().background(c.error), contentAlignment = Alignment.CenterEnd) {
+        val shown = if (offset.value > 0f && start != null) start else end
+        Box(
+            Modifier.matchParentSize().background(if (shown === end) c.error else c.accent),
+            contentAlignment = if (shown === end) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
             Box(
                 Modifier
                     .width(76.dp)
                     .fillMaxHeight()
                     .clickable(role = Role.Button) {
                         scope.launch { offset.animateTo(0f) }
-                        onAct()
+                        shown.onAct()
                     }
-                    .semantics { contentDescription = label },
+                    .semantics { contentDescription = shown.label },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(shown.icon, null, tint = if (shown === end) Color.White else c.onAccent, modifier = Modifier.size(22.dp))
             }
         }
         Box(
@@ -755,35 +764,62 @@ fun SwipeAction(icon: ImageVector, label: String, onAct: () -> Unit, content: @C
                 .background(c.bg0)
                 .draggable(
                     rememberDraggableState { moved ->
-                        scope.launch { offset.snapTo((offset.value + moved).coerceIn(-reveal, 0f)) }
+                        scope.launch { offset.snapTo((offset.value + moved).coerceIn(-reveal, most)) }
                     },
                     Orientation.Horizontal,
-                    onDragStopped = { offset.animateTo(if (offset.value < -reveal / 2) -reveal else 0f) },
+                    onDragStopped = {
+                        offset.animateTo(
+                            when {
+                                offset.value < -reveal / 2 -> -reveal
+                                offset.value > reveal / 2 -> most
+                                else -> 0f
+                            },
+                        )
+                    },
                 ),
         ) { content() }
     }
 }
 
-/** A session's row: slid to the left it can be ended, after asking when its program still runs. */
+/**
+ * A session's row. A chat slid to the right is archived: its terminal closes
+ * and it waits among the earlier chats, to be resumed. Slid to the left it is
+ * deleted: closed and taken off the list. A server's terminal has no earlier
+ * list to go to, so it only slides to the left, to be closed. What stops a
+ * running program for good asks first.
+ */
 @Composable
 fun EndableRow(session: Session, content: @Composable () -> Unit) {
     val context = LocalContext.current
     var asking by remember(session.id) { mutableStateOf(false) }
+    val record = session.recordId
+
+    fun end() {
+        Sessions.close(context, session)
+        if (record != null) History.remove(context, record)
+    }
+
     SwipeAction(
-        if (session.running) Icons.Stop else Icons.Trash,
-        stringResource(R.string.session_end),
-        onAct = { if (session.running) asking = true else Sessions.close(context, session) },
+        end = RowAction(
+            if (record == null && session.running) Icons.Stop else Icons.Trash,
+            stringResource(if (record != null) R.string.chat_delete else R.string.session_end),
+        ) { if (session.running) asking = true else end() },
+        start = if (record != null) {
+            RowAction(Icons.Archive, stringResource(R.string.chat_archive)) { Sessions.close(context, session) }
+        } else {
+            null
+        },
         content = content,
     )
     if (asking) {
         ConfirmSheet(
-            stringResource(R.string.session_end_title),
-            stringResource(R.string.session_end_body),
-            stringResource(R.string.session_end),
+            stringResource(if (record != null) R.string.chat_delete_title else R.string.session_end_title),
+            stringResource(if (record != null) R.string.chat_delete_body else R.string.session_end_body),
+            stringResource(if (record != null) R.string.chat_delete else R.string.session_end),
             onDismiss = { asking = false },
         ) {
             asking = false
-            Sessions.close(context, session)
+            end()
         }
     }
 }
@@ -793,9 +829,7 @@ fun EndableRow(session: Session, content: @Composable () -> Unit) {
 fun ForgettableRow(record: ChatRecord, content: @Composable () -> Unit) {
     val context = LocalContext.current
     SwipeAction(
-        Icons.Trash,
-        stringResource(R.string.hist_forget),
-        onAct = { History.remove(context, record.id) },
+        end = RowAction(Icons.Trash, stringResource(R.string.hist_forget)) { History.remove(context, record.id) },
         content = content,
     )
 }
