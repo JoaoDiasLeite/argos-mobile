@@ -53,6 +53,7 @@ object Icons {
     val ArrowRight = stroke("M5 12h14M13 6l6 6-6 6")
     val ArrowUp = stroke("M12 19V5M6 11l6-6 6 6")
     val ArrowDown = stroke("M12 5v14M6 13l6 6 6-6")
+    val Archive = stroke("M3 5h18v4H3zM5 9v10h14V9M10 13h4")
     val Trash = stroke("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6")
     val Stop = stroke("M7 7h10v10H7z")
     val Download = stroke("M12 4v11M7 11l5 5 5-5M5 20h14")
