@@ -86,6 +86,11 @@
     <string name="set_chat_form_chat">Conversa</string>
     <string name="set_chat_form_terminal">Terminal</string>
     <string name="key_paste">colar</string>
+    <string name="key_attach">anexar um ficheiro</string>
+    <string name="files_title">Ficheiros</string>
+    <string name="files_none">Esta pasta está vazia.</string>
+    <string name="files_no_app">Nenhuma app deste telemóvel abre %1$s.</string>
+    <string name="files_share">Partilhar</string>
     <string name="key_more">Mais teclas</string>
     <string name="key_keyboard">Teclado</string>
     <string name="key_lower">Baixar o teclado</string>

@@ -1,6 +1,9 @@
 package dev.argos.spike
 
+import android.net.Uri
 import android.text.TextPaint
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,9 +103,11 @@ fun SessionScreen(session: Session) {
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmEnd by remember { mutableStateOf(false) }
+    // The phone's file picker is over the screen: the keyboard it sends away is not put away.
+    var picking by remember { mutableStateOf(false) }
     val exit = pty.exitStatus
     // A sheet may hold a text field of its own, which then has the keyboard.
-    val sheet = menu || adding || renaming || confirmEnd
+    val sheet = menu || adding || renaming || confirmEnd || picking
     val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
@@ -169,6 +174,32 @@ fun SessionScreen(session: Session) {
             line.append(text)
             pty.emulator.pasteText(text)
         }
+    }
+
+    // A file brought in lands in a hidden folder of the session's project, and its
+    // path is written to the terminal: a CLI reads an image from its path.
+    fun attach(source: Uri) {
+        val folder = (session.project?.path ?: "/root") + "/.argos/attachments"
+        Background.io.execute {
+            val path = GuestFiles.bringIn(context.applicationContext, source, folder)
+            Background.main { if (path != null) paste("$path ") }
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
+        picking = false
+        if (picked != null) attach(picked)
+    }
+
+    /** An image or a file copied in another app, when the clipboard holds no text. */
+    fun clipboardFile(): Uri? {
+        if (session.isConnection && session.kind != SessionKind.Shell) return null
+        val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip ?: return null
+        return if (clip.itemCount > 0) clip.getItemAt(0).uri else null
+    }
+
+    fun pasteClipboard() {
+        val text = clipboard.getText()?.text.orEmpty()
+        if (text.isNotEmpty()) paste(text) else clipboardFile()?.let { attach(it) }
     }
 
     fun close() {
@@ -240,9 +271,9 @@ fun SessionScreen(session: Session) {
                 state = touch,
                 enabled = pty.usable,
                 background = TerminalColors.background,
-                canPaste = { clipboard.hasText() },
+                canPaste = { clipboard.hasText() || clipboardFile() != null },
                 onArrow = { press(it) },
-                onPaste = { paste(clipboard.getText()?.text ?: "") },
+                onPaste = { pasteClipboard() },
                 // A tap is a click of the mouse for a program that asked for one: the options of a CLI's question.
                 onTap = { at ->
                     val size = pty.emulator.dimensions
@@ -481,7 +512,14 @@ fun SessionScreen(session: Session) {
                         panel = true
                         lowered = false
                     }
-                    FlatIcon(Icons.Paste, pasteLabel) { paste(clipboard.getText()?.text ?: "") }
+                    FlatIcon(Icons.Paste, pasteLabel) { pasteClipboard() }
+                    // A file of the phone, an image above all, for a program that runs on the phone.
+                    if (!session.isConnection || session.kind == SessionKind.Shell) {
+                        FlatIcon(Icons.Clip, stringResource(R.string.key_attach)) {
+                            picking = true
+                            picker.launch("*/*")
+                        }
+                    }
                     FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
                     FlatKey("esc") { press(VTermKey.ESCAPE) }
                     FlatKey("-") { type('-') }
@@ -535,6 +573,12 @@ fun SessionScreen(session: Session) {
 
     if (menu) {
         Sheet(session.title, onDismiss = { menu = false }) {
+            session.project?.let { project ->
+                MenuRow(stringResource(R.string.files_title)) {
+                    menu = false
+                    Nav.push(Route.Files(project.id))
+                }
+            }
             if (exit == null) {
                 MenuRow(stringResource(if (direct) R.string.session_box else R.string.session_direct)) {
                     menu = false

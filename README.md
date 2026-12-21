@@ -43,7 +43,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   notification and the processor kept awake while any session is open, screen off included, and an earlier chat is resumed by its CLI. In the lists, a chat slid to the right is
   archived (closed, and kept among the earlier ones) and a row slid to the left is deleted.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
-  a Git repository. A chat starts in its project's folder.
+  a Git repository. A chat starts in its project's folder. A project's files are listed
+  on a page of their own, reached from the project and from a chat's options; a file opens
+  in the phone's own apps or is shared. In a terminal, the clip of the key row brings a
+  file of the phone in, an image above all, and writes its path for the CLI to read.
 - **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
   side. The terminals open on servers are listed here and have a bar of their own,
   apart from the chats. The phone has one ed25519 key; passwords are asked for by SSH and never kept.

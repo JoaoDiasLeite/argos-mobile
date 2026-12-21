@@ -176,6 +176,10 @@ fun ProjectScreen(project: Project) {
     }
     if (menu) {
         Sheet(project.name, onDismiss = { menu = false }) {
+            MenuRow(stringResource(R.string.files_title)) {
+                menu = false
+                Nav.push(Route.Files(project.id))
+            }
             MenuRow(stringResource(R.string.action_rename)) {
                 menu = false
                 renaming = true
