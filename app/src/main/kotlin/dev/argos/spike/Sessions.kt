@@ -1,6 +1,8 @@
 package dev.argos.spike
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +33,21 @@ class Session(
     private val cwd: String,
     private val command: String,
     /** What starts it again once it has ended; null when starting over makes no sense. */
-    private val againCommand: String?,
+    private var againCommand: String?,
     pty: PtySession,
 ) {
+    /** The CLI's own name for this chat's conversation, once known. */
+    var conversation: String? = null
+        private set
+
+    /** The conversations its account already had when it started: none of them is this chat's. */
+    internal var conversationsBefore: Set<String> = emptySet()
+
+    internal fun learn(conversation: String, again: String?) {
+        this.conversation = conversation
+        againCommand = again
+    }
+
     var title by mutableStateOf(title)
     var pty by mutableStateOf(pty)
         internal set
@@ -82,9 +96,42 @@ object Sessions {
             cli.chatCommand(prompt, recordId), cli.resumeCommandFor(recordId),
             draft = if (cli.takesPrompt) "" else prompt.trim(),
         ) ?: return null
+        session.conversationsBefore = conversations(ctx, account)
         remember(ctx, session)
         Projects.touch(ctx, project)
         return session
+    }
+
+    /**
+     * Antigravity keeps each conversation in a file named after it, in the home
+     * folder of the account. The names, without the ending.
+     */
+    private fun conversations(ctx: Context, account: Account): Set<String> {
+        if (account.cli != Cli.GEMINI) return emptySet()
+        val folder = GuestFiles.file(ctx, account.dir + "/.gemini/antigravity-cli/conversations") ?: return emptySet()
+        return folder.list()?.filter { it.endsWith(".db") }?.map { it.removeSuffix(".db") }?.toSet() ?: emptySet()
+    }
+
+    /**
+     * Finds out which conversation an Antigravity chat is: the one that appeared
+     * in its account since the chat started and that no other chat claims. With
+     * that, the chat is resumed as itself, not as the latest of its folder.
+     * Nothing is opened: only the names of the files are read.
+     */
+    fun learnConversation(ctx: Context, session: Session) {
+        val account = session.account ?: return
+        if (session.cli != Cli.GEMINI || session.conversation != null || session.recordId == null) return
+        val folder = GuestFiles.file(ctx, account.dir + "/.gemini/antigravity-cli/conversations") ?: return
+        val claimed = History.list.mapNotNull { it.conversation } + list.mapNotNull { it.conversation }
+        val mine = folder.listFiles()
+            ?.filter { it.name.endsWith(".db") }
+            ?.filter { it.name.removeSuffix(".db") !in session.conversationsBefore }
+            ?.filter { it.name.removeSuffix(".db") !in claimed }
+            ?.maxByOrNull { it.lastModified() }
+            ?: return
+        val name = mine.name.removeSuffix(".db")
+        session.learn(name, Cli.GEMINI.resumeCommandFor(session.recordId, name))
+        remember(ctx, session)
     }
 
     /** Picks a chat from the history up again, in a new terminal. */
@@ -93,11 +140,13 @@ object Sessions {
         val account = Accounts.list.firstOrNull { it.id == record.accountId } ?: Settings.defaultAccount(cli) ?: return null
         val project = Projects.byId(record.projectId)
         list.firstOrNull { it.recordId == record.id }?.let { return it }
-        val again = cli.resumeCommandFor(record.id)
+        val again = cli.resumeCommandFor(record.id, record.conversation)
         val session = start(
             ctx, record.title, SessionKind.Chat, record.id, cli, account, project, null, project.shortPath,
             account.env, account.dir, project.path, again ?: cli.command, again,
         ) ?: return null
+        record.conversation?.let { session.learn(it, again) }
+        session.conversationsBefore = conversations(ctx, account)
         remember(ctx, session)
         Projects.touch(ctx, project)
         return session
@@ -141,11 +190,16 @@ object Sessions {
         onExit: () -> Unit = {},
         draft: String = "",
     ): Session? {
-        val pty = spawn(ctx, env, folder, cwd, command, onExit) ?: return null
+        var made: Session? = null
+        val pty = spawn(ctx, env, folder, cwd, command) {
+            made?.let { learnConversation(ctx.applicationContext, it) }
+            onExit()
+        } ?: return null
         val session = Session(
             nextId++, title, kind, recordId, cli, account, project, server, place,
             System.currentTimeMillis(), draft, env, folder, cwd, command, againCommand, pty,
         )
+        made = session
         list.add(0, session)
         KeepAlive.update(ctx.applicationContext)
         return session
@@ -193,9 +247,16 @@ object Sessions {
         if (title.isBlank()) return
         session.title = title.trim()
         remember(ctx, session)
+        // A chat gets its name with its first message, and the CLI writes the
+        // conversation a moment after that.
+        val app = ctx.applicationContext
+        listOf(15_000L, 90_000L).forEach { wait ->
+            Handler(Looper.getMainLooper()).postDelayed({ if (session in list) learnConversation(app, session) }, wait)
+        }
     }
 
     fun close(ctx: Context, session: Session) {
+        learnConversation(ctx.applicationContext, session)
         list.remove(session)
         session.pty.close()
         KeepAlive.update(ctx.applicationContext)
@@ -207,6 +268,9 @@ object Sessions {
         val cli = session.cli ?: return
         val account = session.account ?: return
         val project = session.project ?: return
-        History.record(ctx, ChatRecord(id, session.title, cli.id, account.id, project.id, System.currentTimeMillis()))
+        History.record(
+            ctx,
+            ChatRecord(id, session.title, cli.id, account.id, project.id, System.currentTimeMillis(), conversation = session.conversation),
+        )
     }
 }

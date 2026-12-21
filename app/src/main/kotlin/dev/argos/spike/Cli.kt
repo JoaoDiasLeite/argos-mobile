@@ -63,17 +63,18 @@ enum class Cli(
     }
 
     /** The command that picks a chat up again: the exact one where the CLI can, else its own list. */
-    fun resumeCommandFor(sessionId: String?): String? = when {
+    fun resumeCommandFor(sessionId: String?, conversation: String? = null): String? = when {
         // A chat that never got a message has nothing to resume: when resuming fails
         // at once, the same chat simply starts.
         this == CLAUDE && sessionId != null ->
             "s=\$(date +%s); claude --resume $sessionId; c=\$?; " +
                 "if [ \$c -ne 0 ] && [ \$(( \$(date +%s) - s )) -lt 8 ]; then claude --session-id $sessionId; else exit \$c; fi"
-        // Antigravity names its conversations itself, so the one of a chat is not
-        // known here: "-c" continues the latest in the chat's folder. As above, a
-        // resume that fails at once starts a plain chat.
+        // Antigravity names its conversations itself. Where Argos learned the name of
+        // a chat's own (see Sessions.learnConversation) it asks for that one; else
+        // "-c" continues the latest in the chat's folder. As above, a resume that
+        // fails at once starts a plain chat.
         this == GEMINI ->
-            "s=\$(date +%s); agy -c; c=\$?; " +
+            "s=\$(date +%s); agy ${if (conversation != null) "--conversation " + Guest.quote(conversation) else "-c"}; c=\$?; " +
                 "if [ \$c -ne 0 ] && [ \$(( \$(date +%s) - s )) -lt 8 ]; then agy; else exit \$c; fi"
         else -> resumeCommand
     }

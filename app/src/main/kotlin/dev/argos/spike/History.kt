@@ -18,6 +18,8 @@ data class ChatRecord(
     val lastUsed: Long,
     /** True for a conversation in chat form, false for one in its CLI's terminal. */
     val chat: Boolean = false,
+    /** The CLI's own name for the conversation, where Argos could learn it; Antigravity's, so far. */
+    val conversation: String? = null,
 )
 
 object History {
@@ -34,6 +36,7 @@ object History {
                 list += ChatRecord(
                     o.getString("id"), o.getString("title"), o.getString("cli"),
                     o.getString("account"), o.getString("project"), o.optLong("lastUsed"), o.optBoolean("chat"),
+                    o.optString("conversation").ifEmpty { null },
                 )
             }
         } catch (_: Exception) {
@@ -63,7 +66,7 @@ object History {
             array.put(
                 JSONObject().put("id", it.id).put("title", it.title).put("cli", it.cliId)
                     .put("account", it.accountId).put("project", it.projectId).put("lastUsed", it.lastUsed)
-                    .put("chat", it.chat),
+                    .put("chat", it.chat).put("conversation", it.conversation.orEmpty()),
             )
         }
         prefs(ctx).edit().putString("chats", array.toString()).apply()
