@@ -51,4 +51,16 @@ class TerminalSignalsTest {
     fun leavesOtherTextAlone() {
         assertEquals(emptyList<Signal>(), read("◐ working ✳ \u001B[0m]0;◐ a\r\n" + title("") + title("vim ◐")))
     }
+
+    @Test
+    fun knowsWhoIsStill() {
+        fun still(text: String, bell: Boolean = false) =
+            TerminalSignals(bell) {}.also { s -> text.toByteArray().let { s.output(it, it.size) } }.still
+        assertEquals(false, still("a"))
+        assertEquals(true, still(title("✳ Claude Code") + "⠂"))
+        assertEquals(false, still(title("✳ a") + title("◐ a")))
+        assertEquals(true, still(title("◐ a") + title("✳ a")))
+        assertEquals(false, still(title("a") + title("")))
+        assertEquals(false, still(title("a"), bell = true))
+    }
 }

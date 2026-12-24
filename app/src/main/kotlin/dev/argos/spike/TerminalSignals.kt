@@ -18,6 +18,15 @@ class TerminalSignals(private val bell: Boolean, private val on: (Signal) -> Uni
     private val command = java.io.ByteArrayOutputStream()
     private var working = false
 
+    /**
+     * Whether the last title says that the program waits, from its start on. Claude Code
+     * keeps moving something on its screen while it waits, so its output alone would never
+     * tell. Of a program known by its bell only, this is not known, and stays false.
+     */
+    @Volatile
+    var still = false
+        private set
+
     fun output(bytes: ByteArray, count: Int) {
         for (i in 0 until count) read(bytes[i].toInt() and 0xFF)
     }
@@ -78,6 +87,7 @@ class TerminalSignals(private val bell: Boolean, private val on: (Signal) -> Uni
         if (!text.startsWith("0;") && !text.startsWith("2;")) return
         val first = text.drop(2).trimStart().firstOrNull()
         val now = first != null && (first in TURNING || first in BRAILLE)
+        still = !bell && first != null && !now
         if (now == working) return
         working = now
         on(if (now) Signal.Working else Signal.Waiting)

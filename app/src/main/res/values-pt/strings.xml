@@ -275,6 +275,10 @@
     <string name="set_sessions">Sessões</string>
     <string name="set_background">Manter as sessões em segundo plano</string>
     <string name="set_background_hint">Ativo enquanto um chat corre. O Android mostra uma notificação para isso, e outra quando um chat precisa de ti.</string>
+    <string name="set_idle">Deixar o telemóvel dormir com os chats parados</string>
+    <string name="set_idle_hint">Poupa bateria com o ecrã desligado. Os chats ficam abertos; um comando que corra muito tempo sem escrever nada pode ficar parado até voltares.</string>
+    <string name="set_idle_never">Nunca</string>
+    <string name="set_idle_minutes">Após %1$d min</string>
     <string name="set_notifications">Notificações</string>
     <string name="set_notifications_on">Permitidas</string>
     <string name="set_notifications_off">Não permitidas</string>

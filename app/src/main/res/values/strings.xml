@@ -275,6 +275,10 @@
     <string name="set_sessions">Sessions</string>
     <string name="set_background">Keep sessions running in the background</string>
     <string name="set_background_hint">On while a chat runs. Android shows a notification for that, and another when a chat needs you.</string>
+    <string name="set_idle">Let the phone sleep when chats are quiet</string>
+    <string name="set_idle_hint">Saves battery with the screen off. The chats stay open; a command that runs for long without writing anything may stand still until you come back.</string>
+    <string name="set_idle_never">Never</string>
+    <string name="set_idle_minutes">After %1$d min</string>
     <string name="set_notifications">Notifications</string>
     <string name="set_notifications_on">Allowed</string>
     <string name="set_notifications_off">Not allowed</string>

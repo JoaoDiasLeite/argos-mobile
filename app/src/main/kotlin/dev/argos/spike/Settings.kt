@@ -70,6 +70,9 @@ object Settings {
     /** True: Claude Code chats open as a conversation. False: in its terminal, like the others. */
     val chatForm = Pref("chatForm", true)
 
+    /** Minutes of quiet after which open sessions no longer keep the processor awake; 0 is never. */
+    val idleSleep = Pref("idleSleep", 0)
+
     val onboarded = Pref("onboarded", false)
     val devMode = Pref("devMode", false)
     val alphaPlanner = Pref("alphaPlanner", false)
@@ -77,7 +80,7 @@ object Settings {
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
-        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm,
+        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, idleSleep,
         onboarded, devMode, alphaPlanner, alphaShell, alphaDiagnostics,
     )
 

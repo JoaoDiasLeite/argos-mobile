@@ -89,7 +89,8 @@ commented where it lives, and each is a place to look first when something break
   the program's output (`TerminalTouch.kt`, `PtySession.kt`).
 - Whether a CLI works or waits is read off the title it gives the terminal: a turning sign
   in front of it while it works (`TerminalSignals.kt`). Checked with Claude Code 2.1.358; a
-  CLI that changes the sign no longer notifies.
+  CLI that changes the sign no longer notifies. The same title says whether a quiet chat
+  may let the phone sleep: Claude Code keeps drawing while it waits (`KeepAlive.kt`).
 - A change of the terminal's size makes the program draw its whole screen again. The
   room under the terminal is therefore held steady while the keyboard is in use
   (`TerminalScreen.kt`).
