@@ -105,9 +105,12 @@ fun SessionScreen(session: Session) {
     var confirmEnd by remember { mutableStateOf(false) }
     // The phone's file picker is over the screen: the keyboard it sends away is not put away.
     var picking by remember { mutableStateOf(false) }
+    // The sheets of the Password button: write one, or confirm typing the saved one with no prompt in sight.
+    var writing by remember { mutableStateOf(false) }
+    var forcing by remember { mutableStateOf(false) }
     val exit = pty.exitStatus
     // A sheet may hold a text field of its own, which then has the keyboard.
-    val sheet = menu || adding || renaming || confirmEnd || picking
+    val sheet = menu || adding || renaming || confirmEnd || picking || writing || forcing
     val typing = direct && exit == null
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
@@ -135,6 +138,7 @@ fun SessionScreen(session: Session) {
     fun press(code: Int, modifier: Int = 0, fromKeyboard: Boolean = false) {
         if (!pty.usable) return
         if (!fromKeyboard) touched++
+        pty.secrets?.userTyped()
         val mods = modifier or held()
         when {
             code == VTermKey.ENTER && mods == 0 -> {
@@ -149,6 +153,7 @@ fun SessionScreen(session: Session) {
 
     fun typePoint(point: Int, modifier: Int = 0) {
         if (!pty.usable) return
+        pty.secrets?.userTyped()
         val mods = modifier or held()
         // Ctrl and a letter is an order to the program, and ends the line being written.
         if (mods == 0) line.appendCodePoint(point) else line.setLength(0)
@@ -164,6 +169,7 @@ fun SessionScreen(session: Session) {
     fun control(letter: Char) {
         touched++
         line.setLength(0)
+        pty.secrets?.userTyped()
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
         release()
     }
@@ -171,9 +177,27 @@ fun SessionScreen(session: Session) {
     fun paste(text: String) {
         if (pty.usable && text.isNotEmpty()) {
             touched++
+            pty.secrets?.userTyped()
             line.append(text)
             pty.emulator.pasteText(text)
         }
+    }
+
+    /** The Password button: the saved one at once, or a sheet to write it in. */
+    fun password(force: Boolean = false) {
+        if (!pty.usable) return
+        touched++
+        when (pty.secrets?.send(force)) {
+            SecretResponder.Outcome.NoSecret -> writing = true
+            SecretResponder.Outcome.NoPrompt -> forcing = true
+            else -> Unit
+        }
+    }
+
+    fun elevate() {
+        if (!pty.usable) return
+        touched++
+        pty.secrets?.elevate()
     }
 
     // A file brought in lands in a hidden folder of the session's project, and its
@@ -507,6 +531,14 @@ fun SessionScreen(session: Session) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // On a server, first: its password, lit while it asks for one, and the way to root.
+                    if (session.server != null) {
+                        val asked = pty.asking != null
+                        if (!session.serverCli || asked) {
+                            FlatKey(stringResource(R.string.key_password), active = asked) { password() }
+                        }
+                        if (!session.serverCli) FlatKey(stringResource(R.string.key_elevate)) { elevate() }
+                    }
                     FlatIcon(Icons.Braces, snippetsLabel) {
                         panelTab = 1
                         panel = true
@@ -555,6 +587,7 @@ fun SessionScreen(session: Session) {
                             .background(c.accent)
                             .clickable(role = Role.Button) {
                                 if (pty.usable) {
+                                    pty.secrets?.userTyped()
                                     if (draft.isNotEmpty()) pty.emulator.pasteText(draft)
                                     nameFrom(draft)
                                     pty.emulator.dispatchKey(0, VTermKey.ENTER)
@@ -599,6 +632,26 @@ fun SessionScreen(session: Session) {
                 menu = false
                 if (exit == null) confirmEnd = true else close()
             }
+        }
+    }
+    if (writing) {
+        val kind = pty.secrets?.asking()
+        PasswordSheet(session.server?.name.orEmpty(), canSave = kind != null, onDismiss = { writing = false }) { text, save ->
+            writing = false
+            pty.secrets?.sendTyped(text)
+            val server = Servers.byId(session.server?.id)
+            if (save && kind != null && server != null) Servers.saveSecret(context, server, kind, text)
+        }
+    }
+    if (forcing) {
+        ConfirmSheet(
+            stringResource(R.string.password_no_prompt_title),
+            stringResource(R.string.password_no_prompt_body),
+            stringResource(R.string.password_no_prompt_do),
+            onDismiss = { forcing = false },
+        ) {
+            forcing = false
+            password(force = true)
         }
     }
     if (renaming) {
@@ -647,6 +700,28 @@ fun RenameSheet(title: String, current: String, onDismiss: () -> Unit, onSave: (
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
             enabled = text.isNotBlank(),
         ) { onSave(text) }
+    }
+}
+
+/** Asks for a server's password, to type it into its terminal and, if wanted, to save it. */
+@Composable
+private fun PasswordSheet(server: String, canSave: Boolean, onDismiss: () -> Unit, onSend: (String, Boolean) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var save by remember { mutableStateOf(false) }
+    Sheet(stringResource(R.string.password_title, server), onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            TextInput(text, { text = it }, stringResource(R.string.srv_auth_password), Modifier.fillMaxWidth(), secret = true)
+            if (canSave) {
+                SettingRow(stringResource(R.string.password_save)) {
+                    Toggle(save, stringResource(R.string.password_save)) { save = it }
+                }
+            } else {
+                Helper(stringResource(R.string.password_no_enter), Modifier.padding(top = 8.dp))
+            }
+            PrimaryButton(
+                stringResource(R.string.password_send), Modifier.fillMaxWidth().padding(top = 16.dp), enabled = text.isNotEmpty(),
+            ) { onSend(text, save) }
+        }
     }
 }
 

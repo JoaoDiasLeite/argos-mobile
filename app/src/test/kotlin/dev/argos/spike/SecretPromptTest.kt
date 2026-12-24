@@ -1,0 +1,178 @@
+package dev.argos.spike
+
+import dev.argos.spike.SecretPrompt.Kind
+import dev.argos.spike.SecretResponder.Outcome
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val LOGIN = "joao@10.0.0.5's password: "
+private const val SUDO = "[sudo] password for joao: "
+
+class SecretPromptTest {
+    private fun kind(tail: String) = SecretPrompt.match(tail, "joao", "10.0.0.5")?.kind
+
+    @Test
+    fun knowsThePrompts() {
+        listOf(LOGIN, "(joao@10.0.0.5) Password: ", "JOAO@10.0.0.5's password:").forEach { assertEquals(it, Kind.Login, kind("x\r\n$it")) }
+        listOf(SUDO, "[sudo] palavra-passe para joao: ", "Password: ", "Senha:  ").forEach { assertEquals(it, Kind.Sudo, kind("x\r\n$it")) }
+        assertTrue(SecretPrompt.match("Password: ", "joao", "10.0.0.5")!!.ambiguous)
+    }
+
+    @Test
+    fun leavesTheRestAlone() {
+        listOf(
+            "joao@web:~$ ", "New password: ", "Retype new password: ", "(current) UNIX password: ",
+            "echo [sudo] password for joao: done", "Password", "", "$SUDO\r\n",
+            // An ssh to another machine, or as another user, made inside the session.
+            "joao@10.0.0.6's password: ", "root@10.0.0.5's password: ", "(joao@db) Password: ",
+        ).forEach { assertNull(it, kind("x\r\n$it")) }
+    }
+
+    @Test
+    fun readsThroughEscapes() {
+        val split = SecretPrompt.append(SecretPrompt.append("", "\u001B[?2004l$SUDO\u001B[3"), "1m")
+        assertEquals(Kind.Sudo, kind(split))
+        assertEquals(Kind.Sudo, kind(SecretPrompt.append("", "\u001B]0;title\u0007spinner\r$SUDO")))
+        assertEquals(SecretPrompt.TAIL_MAX, SecretPrompt.append("old", "y".repeat(50_000)).length)
+        assertEquals(Kind.Login, SecretPrompt.match("joao@[::1]:2222's password: ", "joao", "::1")?.kind)
+    }
+}
+
+class SecretResponderTest {
+    private val written = mutableListOf<String>()
+    private var clock = 1_000_000L
+    private var hint: Kind? = null
+    private var login: String? = "login-pw"
+    private var elevation: String? = "sudo-pw"
+    private val source = object : SecretSource {
+        override fun login() = login
+        override fun elevation() = elevation
+        override fun elevateCommand() = "sudo -i"
+    }
+
+    private fun terminal(loginOnly: Boolean = false) =
+        SecretResponder("joao", "10.0.0.5", loginOnly, source, { written += it }, { hint = it }, { clock })
+
+    @Test
+    fun signsInByItselfOnce() {
+        val t = terminal()
+        t.output(LOGIN)
+        assertEquals(listOf("login-pw\r"), written)
+        // Refused: the saved one is wrong, so it is not sent again, not even by the button.
+        t.output("\r\nPermission denied, please try again.\r\n$LOGIN")
+        assertEquals(1, written.size)
+        assertEquals(Kind.Login, hint)
+        clock += 2_000
+        assertEquals(Outcome.NoSecret, t.send())
+        t.sendTyped("right")
+        assertEquals("right\r", written.last())
+        assertNull(hint)
+    }
+
+    @Test
+    fun waitsForATapOnAFirstConnection() {
+        val t = terminal()
+        t.output("Warning: Permanently added '10.0.0.5' (ED25519) to the list of known hosts.\r\n")
+        t.output("banner ".repeat(200) + "\r\n")
+        t.output(LOGIN)
+        assertTrue(written.isEmpty())
+        assertEquals(Kind.Login, hint)
+        assertEquals(Outcome.Sent, t.send())
+        assertEquals(listOf("login-pw\r"), written)
+    }
+
+    @Test
+    fun doesNotSignInLateOrOnceTheUserTyped() {
+        terminal().also { it.userTyped() }.output(LOGIN)
+        val late = terminal()
+        clock += SecretResponder.LOGIN_WINDOW_MS + 1
+        late.output(LOGIN)
+        terminal().output("root@10.0.0.9's password: ")
+        assertTrue(written.isEmpty())
+    }
+
+    @Test
+    fun neverAnswersSudoWithoutATap() {
+        val t = terminal()
+        t.output("$ cat notes\r\n$SUDO")
+        assertTrue(written.isEmpty())
+        assertEquals(Kind.Sudo, hint)
+        assertEquals(Outcome.Sent, t.send())
+        assertEquals(Outcome.Ignored, t.send())
+        assertEquals(listOf("sudo-pw\r"), written)
+    }
+
+    @Test
+    fun elevatesAndAnswersOnce() {
+        val t = terminal()
+        t.output("joao@web:~$ ")
+        assertEquals(Outcome.Sent, t.elevate())
+        t.output("sudo -i\r\n$SUDO")
+        assertEquals(listOf("sudo -i\r", "sudo-pw\r"), written)
+        t.output("\r\nSorry, try again.\r\n$SUDO")
+        assertEquals(2, written.size)
+        clock += 2_000
+        assertEquals(Outcome.NoSecret, t.send())
+    }
+
+    @Test
+    fun elevateStopsWhenLateTypedOverOrAlreadyAsked() {
+        val late = terminal()
+        late.elevate()
+        clock += SecretResponder.ELEVATE_WINDOW_MS + 1
+        late.output(SUDO)
+        val typed = terminal()
+        typed.elevate()
+        typed.userTyped()
+        typed.output(SUDO)
+        assertEquals(listOf("sudo -i\r", "sudo -i\r"), written)
+        // The command must not be typed as the password.
+        clock += 2_000
+        assertEquals(Outcome.Ignored, typed.elevate())
+    }
+
+    @Test
+    fun typesWithoutAPromptOnlyWhenConfirmedAndWithoutEnter() {
+        val t = terminal()
+        t.output("joao@web:~$ ")
+        assertEquals(Outcome.NoPrompt, t.send(force = true))
+        assertEquals(Outcome.NoPrompt, t.send(force = true))
+        assertEquals(Outcome.NoPrompt, t.send())
+        assertEquals(Outcome.Sent, t.send(force = true))
+        assertEquals(listOf("sudo-pw"), written)
+    }
+
+    @Test
+    fun aBarePasswordPromptNeedsAYesToo() {
+        val t = terminal()
+        t.output("$ su -\r\nPassword: ")
+        assertNull(hint)
+        assertEquals(Outcome.NoPrompt, t.send())
+        t.sendTyped("root-pw")
+        assertEquals(listOf("root-pw"), written)
+    }
+
+    @Test
+    fun aCliOnTheServerGetsOnlyTheLogin() {
+        val t = terminal(loginOnly = true)
+        t.output(LOGIN)
+        clock += 2_000
+        t.output("\r\n$SUDO")
+        assertEquals(Outcome.Ignored, t.send())
+        assertEquals(Outcome.Ignored, t.elevate())
+        assertNull(hint)
+        assertEquals(listOf("login-pw\r"), written)
+    }
+
+    @Test
+    fun withNothingSavedTheButtonAsks() {
+        login = null
+        elevation = null
+        val t = terminal()
+        t.output(LOGIN)
+        assertEquals(Kind.Login, hint)
+        assertEquals(Outcome.NoSecret, t.send())
+    }
+}

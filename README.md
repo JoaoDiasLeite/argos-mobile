@@ -49,7 +49,13 @@ colours and palettes, type scale and components, with the rail along the bottom 
   file of the phone in, an image above all, and writes its path for the CLI to read.
 - **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
   side. The terminals open on servers are listed here and have a bar of their own,
-  apart from the chats. The phone has one ed25519 key; passwords are asked for by SSH and never kept.
+  apart from the chats. The phone has one ed25519 key. For a server that takes a password,
+  SSH asks for it, or it signs in with the one you chose to save: encrypted with a key of
+  the phone's Keystore, and typed only at that server's own prompt. On the first connection
+  to a server you send it yourself.
+  In a server's terminal the key row starts with **password**, lit while the server asks for
+  one, and **elevate**, which types the server's `sudo -i` (or `sudo su -`, `su -`) and
+  answers it.
 - **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
   Argos and brings its servers (address, port, user name) and, on request, the
   appearance. It never opens the file's secrets: no password or key travels.

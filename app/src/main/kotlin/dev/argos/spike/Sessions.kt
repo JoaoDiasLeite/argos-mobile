@@ -34,6 +34,8 @@ class Session(
     private val command: String,
     /** What starts it again once it has ended; null when starting over makes no sense. */
     private var againCommand: String?,
+    /** On a server: a CLI runs there, instead of its shell. */
+    val serverCli: Boolean,
     pty: PtySession,
 ) {
     /** The CLI's own name for this chat's conversation, once known. */
@@ -64,7 +66,7 @@ class Session(
 
     /** Ends the program if it still runs and starts it again in the same terminal slot. */
     internal fun restart(ctx: Context, resume: Boolean): Boolean {
-        val next = Sessions.spawn(ctx, env, folder, cwd, if (resume) againCommand ?: command else command) ?: return false
+        val next = Sessions.spawn(ctx, env, folder, cwd, if (resume) againCommand ?: command else command, server, serverCli) ?: return false
         pty.close()
         pty = next
         return true
@@ -162,7 +164,7 @@ object Sessions {
         val command = Servers.sshCommand(server, remote)
         return start(
             ctx, title, SessionKind.Ssh, null, null, null, null, server, server.host,
-            mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command,
+            mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command, serverCli = remote != null,
         )
     }
 
@@ -189,15 +191,16 @@ object Sessions {
         againCommand: String?,
         onExit: () -> Unit = {},
         draft: String = "",
+        serverCli: Boolean = false,
     ): Session? {
         var made: Session? = null
-        val pty = spawn(ctx, env, folder, cwd, command) {
+        val pty = spawn(ctx, env, folder, cwd, command, server, serverCli) {
             made?.let { learnConversation(ctx.applicationContext, it) }
             onExit()
         } ?: return null
         val session = Session(
             nextId++, title, kind, recordId, cli, account, project, server, place,
-            System.currentTimeMillis(), draft, env, folder, cwd, command, againCommand, pty,
+            System.currentTimeMillis(), draft, env, folder, cwd, command, againCommand, serverCli, pty,
         )
         made = session
         list.add(0, session)
@@ -211,6 +214,8 @@ object Sessions {
         folder: String,
         cwd: String,
         command: String,
+        server: Server? = null,
+        serverCli: Boolean = false,
         onExit: () -> Unit = {},
     ): PtySession? {
         val app = ctx.applicationContext
@@ -218,6 +223,7 @@ object Sessions {
             PtySession(
                 app, command, env, folder, cwd,
                 TerminalColors.foreground, TerminalColors.background,
+                server, serverCli,
                 onExit = {
                     KeepAlive.update(app)
                     onExit()

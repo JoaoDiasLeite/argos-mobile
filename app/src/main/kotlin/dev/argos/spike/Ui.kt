@@ -61,6 +61,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -171,6 +173,8 @@ fun TextInput(
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalize: Boolean = true,
     leading: ImageVector? = null,
+    /** A password: drawn as dots, and kept out of the keyboard's suggestions. */
+    secret: Boolean = false,
 ) {
     val c = LocalArgos.current
     val style = TextStyle(
@@ -188,10 +192,12 @@ fun TextInput(
             .border(1.dp, c.border, SurfaceShape),
         textStyle = style,
         singleLine = singleLine,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         cursorBrush = SolidColor(c.accent),
         keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType,
-            capitalization = if (capitalize && !mono && keyboardType == KeyboardType.Text) {
+            keyboardType = if (secret) KeyboardType.Password else keyboardType,
+            autoCorrectEnabled = if (secret) false else null,
+            capitalization = if (!secret && capitalize && !mono && keyboardType == KeyboardType.Text) {
                 KeyboardCapitalization.Sentences
             } else {
                 KeyboardCapitalization.None
