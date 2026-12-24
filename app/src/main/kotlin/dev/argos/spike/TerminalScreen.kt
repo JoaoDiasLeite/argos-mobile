@@ -126,8 +126,10 @@ fun SessionScreen(session: Session) {
         }
     }
     val asked = pty.asking != null
+    // Over the bar of the terminals, and the key row goes while it is there.
+    val passwordBar = asked && !unasked && exit == null
     LaunchedEffect(asked) {
-        // The panel covers the row where the password bar shows.
+        // The panel leaves no key row for the password bar to stand in for.
         if (asked) panel = false else unasked = false
     }
     val name = session.cli?.label ?: session.server?.name ?: session.title
@@ -374,6 +376,7 @@ fun SessionScreen(session: Session) {
         Hairline()
 
         Column(Modifier.fillMaxWidth().background(c.bg1)) {
+            if (passwordBar) PasswordBar(onClose = { unasked = true }) { password() }
             // Back, the open terminals, a new one, and the keyboard or the panel.
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
@@ -540,9 +543,7 @@ fun SessionScreen(session: Session) {
                         lowered = true
                     },
                 )
-            } else if (asked && !unasked) {
-                PasswordBar(onClose = { unasked = true }) { password() }
-            } else {
+            } else if (!passwordBar) {
                 // What a phone keyboard lacks, in one row that scrolls sideways.
                 val pasteLabel = stringResource(R.string.key_paste)
                 val snippetsLabel = stringResource(R.string.panel_snippets)
@@ -812,8 +813,9 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 /**
- * Takes the place of the key row while the server asks for a password. It is exactly as
- * tall as that row: a change of the terminal's size makes the program draw it all again.
+ * Shows over the bar of the terminals while the server asks for a password, with the key
+ * row gone. It is exactly as tall as that row: a change of the terminal's size makes the
+ * program in it draw its whole screen again.
  */
 @Composable
 private fun PasswordBar(onClose: () -> Unit, onSend: () -> Unit) {
