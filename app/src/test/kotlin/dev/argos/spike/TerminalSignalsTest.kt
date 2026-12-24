@@ -1,0 +1,54 @@
+package dev.argos.spike
+
+import dev.argos.spike.TerminalSignals.Signal
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TerminalSignalsTest {
+    private val heard = mutableListOf<Signal>()
+
+    private fun read(text: String, bell: Boolean = false, piece: Int = Int.MAX_VALUE): List<Signal> {
+        heard.clear()
+        val signals = TerminalSignals(bell) { heard += it }
+        text.toByteArray().toList().chunked(piece).forEach { signals.output(it.toByteArray(), it.size) }
+        return heard.toList()
+    }
+
+    private fun title(text: String) = "\u001B]0;$text\u0007"
+
+    @Test
+    fun followsATurnOfClaudeCode() {
+        // As recorded: named, still, at work, at work under a new name, and still again.
+        val turn = title("Claude Code") + title("✳ Claude Code") + "\u001B]8;;\u0007" + title("◐ Claude Code") +
+            "text \u001B[1m" + title("◐ Novo") + title("◑ Novo") + title("✳ Novo") + title("✳ Outro")
+        assertEquals(listOf(Signal.Working, Signal.Waiting), read(turn))
+        // The same however the output is cut, in the middle of a letter too.
+        for (piece in 1..7) assertEquals(listOf(Signal.Working, Signal.Waiting), read(turn, piece = piece))
+    }
+
+    @Test
+    fun followsATurnOfCodex() {
+        val turn = title("argos") + title("⠋ argos") + title("⠙ argos") + title("[ ! ] Action Required") +
+            title("[ . ] Action Required") + title("⠹ argos") + title("argos")
+        assertEquals(listOf(Signal.Working, Signal.Waiting, Signal.Working, Signal.Waiting), read(turn))
+    }
+
+    @Test
+    fun takesTheOtherEndOfACommand() {
+        assertEquals(listOf(Signal.Working, Signal.Waiting), read("\u001B]2;◐ a\u001B\\x\u001B]2;a\u001B\\"))
+        // Cut short by the start of another.
+        assertEquals(listOf(Signal.Working), read("\u001B]0;◐ a" + "\u001B]8;;\u0007"))
+    }
+
+    @Test
+    fun aBellCountsOnlyWhereAskedForAndOnlyAlone() {
+        assertEquals(listOf(Signal.Waiting), read("a\u0007b", bell = true))
+        assertEquals(emptyList<Signal>(), read("a\u0007b"))
+        assertEquals(emptyList<Signal>(), read(title("a") + "\u001BPx\u0007y\u001B\\" + "\u001B]9;4;1\u0007", bell = true))
+    }
+
+    @Test
+    fun leavesOtherTextAlone() {
+        assertEquals(emptyList<Signal>(), read("◐ working ✳ \u001B[0m]0;◐ a\r\n" + title("") + title("vim ◐")))
+    }
+}

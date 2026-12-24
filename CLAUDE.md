@@ -87,6 +87,9 @@ commented where it lives, and each is a place to look first when something break
 - It does not say what a cell holds, which mouse modes the program asked for, or whether
   the program is on its other screen. Those are read from a patch of the window and off
   the program's output (`TerminalTouch.kt`, `PtySession.kt`).
+- Whether a CLI works or waits is read off the title it gives the terminal: a turning sign
+  in front of it while it works (`TerminalSignals.kt`). Checked with Claude Code 2.1.358; a
+  CLI that changes the sign no longer notifies.
 - A change of the terminal's size makes the program draw its whole screen again. The
   room under the terminal is therefore held steady while the keyboard is in use
   (`TerminalScreen.kt`).

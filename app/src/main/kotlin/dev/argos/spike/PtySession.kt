@@ -33,6 +33,8 @@ class PtySession(
     /** The server whose passwords may be typed here, and whether a CLI runs on it. Null for anything local. */
     server: Server? = null,
     serverCli: Boolean = false,
+    /** Hears from the reader's thread when the program sets to work and when it waits; see [TerminalSignals]. */
+    signals: TerminalSignals? = null,
     private val onExit: () -> Unit = {},
 ) {
     /** What the server clearly asks for now: it lights the Password button. */
@@ -97,6 +99,7 @@ class PtySession(
                     val n = fromProgram.read(buffer)
                     if (n < 0) break
                     watchModes(buffer, n)
+                    signals?.output(buffer, n)
                     emulator.writeInput(buffer, 0, n)
                     secrets?.output(String(buffer, 0, n, Charsets.UTF_8))
                     // A program that resets the terminal, or its colours, leaves the

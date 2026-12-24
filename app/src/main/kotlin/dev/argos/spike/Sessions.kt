@@ -38,6 +38,9 @@ class Session(
     val serverCli: Boolean,
     pty: PtySession,
 ) {
+    /** Counts what [Sessions.heard] is told, so that a wait that ended at once is not announced. */
+    internal var signals = 0
+
     /** The CLI's own name for this chat's conversation, once known. */
     var conversation: String? = null
         private set
@@ -66,7 +69,10 @@ class Session(
 
     /** Ends the program if it still runs and starts it again in the same terminal slot. */
     internal fun restart(ctx: Context, resume: Boolean): Boolean {
-        val next = Sessions.spawn(ctx, env, folder, cwd, if (resume) againCommand ?: command else command, server, serverCli) ?: return false
+        val next = Sessions.spawn(
+            ctx, env, folder, cwd, if (resume) againCommand ?: command else command, server, serverCli, cli,
+            onSignal = { Sessions.heard(ctx.applicationContext, this, it) },
+        ) ?: return false
         pty.close()
         pty = next
         return true
@@ -194,8 +200,12 @@ object Sessions {
         serverCli: Boolean = false,
     ): Session? {
         var made: Session? = null
-        val pty = spawn(ctx, env, folder, cwd, command, server, serverCli) {
-            made?.let { learnConversation(ctx.applicationContext, it) }
+        val app = ctx.applicationContext
+        val pty = spawn(
+            ctx, env, folder, cwd, command, server, serverCli, cli,
+            onSignal = { signal -> made?.let { heard(app, it, signal) } },
+        ) {
+            made?.let { learnConversation(app, it) }
             onExit()
         } ?: return null
         val session = Session(
@@ -216,6 +226,8 @@ object Sessions {
         command: String,
         server: Server? = null,
         serverCli: Boolean = false,
+        cli: Cli? = null,
+        onSignal: (TerminalSignals.Signal) -> Unit = {},
         onExit: () -> Unit = {},
     ): PtySession? {
         val app = ctx.applicationContext
@@ -224,6 +236,13 @@ object Sessions {
                 app, command, env, folder, cwd,
                 TerminalColors.foreground, TerminalColors.background,
                 server, serverCli,
+                // A plain shell rings its bell at every turn, and so does what runs in it: only the
+                // CLIs are listened to. Of those, Antigravity is the one whose title is not known to tell.
+                signals = if (cli == null && !serverCli) {
+                    null
+                } else {
+                    TerminalSignals(bell = cli == Cli.GEMINI) { signal -> Background.main { onSignal(signal) } }
+                },
                 onExit = {
                     KeepAlive.update(app)
                     onExit()
@@ -240,6 +259,23 @@ object Sessions {
         session.restart(ctx, resume)
         KeepAlive.update(ctx.applicationContext)
         remember(ctx, session)
+    }
+
+    /** How long a CLI must stay still to count as waiting: between two steps it stops for an instant. */
+    private const val STILL_MS = 1_500L
+
+    /** The CLI in [session] set to work, or stopped and waits. */
+    internal fun heard(app: Context, session: Session, signal: TerminalSignals.Signal) {
+        val now = ++session.signals
+        if (signal == TerminalSignals.Signal.Working) {
+            Attention.clear(app, Attention.keyOf(session))
+            return
+        }
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (session.signals == now && session in list && session.running) {
+                Attention.raise(app, Attention.keyOf(session), session.title, session.detail, Attention.Why.Waiting)
+            }
+        }, STILL_MS)
     }
 
     /** Gives the open terminals the colours of the theme picked now. */
@@ -265,6 +301,7 @@ object Sessions {
         learnConversation(ctx.applicationContext, session)
         list.remove(session)
         session.pty.close()
+        Attention.clear(ctx, Attention.keyOf(session))
         KeepAlive.update(ctx.applicationContext)
     }
 
