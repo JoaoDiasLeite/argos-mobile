@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -602,10 +604,16 @@ fun Sheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalArgos.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // The window reaches the screen's edges, so that the sheet itself stands on the keyboard:
+    // left to the system, the keyboard covers the buttons under a sheet's text field.
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
+                .imePadding()
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.BottomCenter,
         ) {
@@ -616,6 +624,7 @@ fun Sheet(
                     .background(c.bg1)
                     .border(1.dp, c.border, SheetShape)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .navigationBarsPadding()
                     .padding(bottom = 16.dp),
             ) {
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
