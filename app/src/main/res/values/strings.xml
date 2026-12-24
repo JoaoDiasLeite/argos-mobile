@@ -155,7 +155,7 @@
     <string name="srv_connect">Connect</string>
     <string name="connect_title">New connection</string>
     <string name="srv_connect_key_helper">Signs in with this phone\'s SSH key.</string>
-    <string name="srv_connect_password_helper">SSH asks for the password in the terminal. The Password button there writes it, and can save it.</string>
+    <string name="srv_connect_password_helper">SSH asks for the password in the terminal. The key button there writes it, and can save it.</string>
     <string name="srv_claude">Claude Code on the server</string>
     <string name="srv_claude_title">Claude Code · %1$s</string>
     <string name="srv_claude_helper">Needs Claude Code installed and signed in on the server.</string>
@@ -171,7 +171,7 @@
     <string name="srv_auth_password">Password</string>
     <string name="srv_auth_key_helper">Argos uses this phone\'s SSH key. Add the public key to the server before connecting.</string>
     <string name="srv_auth_password_helper">SSH asks for the password when connecting, unless you save it below.</string>
-    <string name="srv_connect_saved_helper">Signs in with the saved password. On the first connection to a server you are the one to send it, with the Password button.</string>
+    <string name="srv_connect_saved_helper">Signs in with the saved password. On the first connection to a server you are the one to send it, with the key button.</string>
     <string name="srv_password">Password</string>
     <string name="srv_password_hint">Empty: asked for when connecting</string>
     <string name="srv_password_saved">Saved. Write to replace it</string>
@@ -185,8 +185,8 @@
     <string name="srv_elevation_password">sudo password</string>
     <string name="srv_elevate_command">Elevate with</string>
     <string name="srv_error_keystore">This phone could not save the password.</string>
-    <string name="key_password">password</string>
-    <string name="key_elevate">elevate</string>
+    <string name="key_password">Send the password</string>
+    <string name="key_elevate">Elevate to root</string>
     <string name="password_title">Password · %1$s</string>
     <string name="password_save">Save on this phone</string>
     <string name="password_send">Send</string>

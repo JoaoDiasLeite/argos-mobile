@@ -53,8 +53,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   SSH asks for it, or it signs in with the one you chose to save: encrypted with a key of
   the phone's Keystore, and typed only at that server's own prompt. On the first connection
   to a server you send it yourself.
-  In a server's terminal the key row starts with **password**, lit while the server asks for
-  one, and **elevate**, which types the server's `sudo -i` (or `sudo su -`, `su -`) and
+  In a server's terminal the key row starts with a key, which sends the password and is lit while the server asks for
+  one, and a shield, which types the server's `sudo -i` (or `sudo su -`, `su -`) and
   answers it.
 - **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
   Argos and brings its servers (address, port, user name) and, on request, the

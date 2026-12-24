@@ -535,9 +535,9 @@ fun SessionScreen(session: Session) {
                     if (session.server != null) {
                         val asked = pty.asking != null
                         if (!session.serverCli || asked) {
-                            FlatKey(stringResource(R.string.key_password), active = asked) { password() }
+                            FlatIcon(Icons.Key, stringResource(R.string.key_password), active = asked) { password() }
                         }
-                        if (!session.serverCli) FlatKey(stringResource(R.string.key_elevate)) { elevate() }
+                        if (!session.serverCli) FlatIcon(Icons.Elevate, stringResource(R.string.key_elevate)) { elevate() }
                     }
                     FlatIcon(Icons.Braces, snippetsLabel) {
                         panelTab = 1
@@ -791,12 +791,13 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** An action of the row above the keyboard, drawn as an icon. */
 @Composable
-private fun FlatIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun FlatIcon(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     val c = LocalArgos.current
     Box(
         Modifier
             .size(40.dp)
             .clip(ControlShape)
+            .background(if (active) c.accentDim else c.bg1)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
