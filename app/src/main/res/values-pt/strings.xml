@@ -80,6 +80,7 @@
     <string name="talk_close">Fechar conversa</string>
     <string name="talk_denied">Alguns passos não foram permitidos aqui. Liga “Pode alterar ficheiros” no menu, ou continua no terminal, onde pergunta antes de cada passo.</string>
     <string name="talk_fresh">O Claude Code já não tem esta conversa. Recomeça aqui, sem o que foi dito acima.</string>
+    <string name="talk_copy_code">Copiar o código</string>
     <string name="chat_open">Conversas</string>
     <string name="set_chats">Chats</string>
     <string name="set_chat_form">O Claude Code abre como</string>

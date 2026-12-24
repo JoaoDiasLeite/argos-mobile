@@ -20,7 +20,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Chat**: the open chats and the earlier ones, in one of two forms. With Claude Code
   a chat is by default a **conversation**: messages and answers as in a chat app, with
   Claude Code run behind it once per message (`claude -p`, resumed by session id), on
-  the account's own sign-in. It reads and answers; a switch lets it edit the project's
+  the account's own sign-in. Its Markdown is drawn, with code to copy and links to open.
+  It reads and answers; a switch lets it edit the project's
   files, and anything further continues in the terminal. The other form, and the only
   one for the other CLIs, is the CLI's own screen in a real terminal
   ([termlib](https://github.com/connectbot/termlib)) with the phone keyboard typing
