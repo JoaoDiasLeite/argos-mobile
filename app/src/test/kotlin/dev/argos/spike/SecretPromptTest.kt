@@ -223,4 +223,66 @@ class SecretResponderTest {
         again.output("Password: ")
         assertEquals(listOf("login-pw\r", "right\r", "su -\r", "sudo-pw\r"), written)
     }
+
+    // What tmux 3.4 sent around a sudo prompt, recorded; only the lines above it are cut short.
+    private val e = "\u001B"
+    private val prompt = "[sudo] password for joao: "
+    private val asks = listOf(
+        "$e[1;23r$e[23;1H\n$e[22;9Hsudo -k; sudo -i\r\n$e[K$e[1;24r$e[23;1H",
+        prompt,
+        "$e[?7727h$e(B$e[m$e[?12l$e[?25h$e[?1006l$e[?1000l$e[?1002l$e[?1003l$e[1;1H$e[1;24r$e[23;27H",
+    )
+    private val repaint = "$e[?25l$e[21;1H40$e[K\r\nweb:~$ sudo -k; sudo -i$e[K\r\n$prompt$e[K$e[30m$e[42m\r\n" +
+        "[0] 0:sudo*          \"web\" 18:37 24-Dec-26$e(B$e[m$e[?12l$e[?25h$e[23;27H"
+    private val status = "$e[?25l$e[30m$e[42m$e[24;1H[0] 0:sudo*          \"web\" 18:38 24-Dec-26$e(B$e[m$e[?12l$e[?25h$e[23;27H"
+
+    @Test
+    fun aPromptOutlivesWhatTmuxPaintsAroundIt() {
+        val t = terminal()
+        (asks + repaint + status + status).forEach {
+            t.output(it)
+            clock += 15_000
+        }
+        assertEquals(Kind.Sudo, hint)
+        // The same in pieces, and all at once.
+        repaint.chunked(40).forEach(t::output)
+        assertEquals(Kind.Sudo, hint)
+        assertEquals(Outcome.Sent, t.send())
+        assertEquals(listOf("sudo-pw\r"), written)
+        // Painted again before sudo answered: it is the prompt just answered.
+        t.output(repaint)
+        assertNull(hint)
+        val once = terminal()
+        clock += 5_000
+        once.output(asks.joinToString("") + repaint)
+        assertEquals(Kind.Sudo, once.asking())
+    }
+
+    @Test
+    fun aPromptEndsWhenTmuxShowsSomethingElse() {
+        val window = "$e[?25l$e[H$e[K\r\n$e[K\r\n$e[K$e[30m$e[42m\r\n[0] 0:sudo- 1:bash*$e(B$e[m$e[?12l$e[?25h$e[1;1H"
+        val root = "$e[?25l$e[22;1Hweb:~$ sudo -k; sudo -i$e[6X\r\n$prompt$e[3X$e[23;30H$e[1K$e[?12l$e[?25h\r"
+        val pane = "$e[?25l$e[24;1H[0] 0:bash*$e[?25h$e[23;40H"
+        listOf(window, root, pane, "\r\nweb:~$ ").forEach { next ->
+            val t = terminal()
+            (asks + repaint).forEach(t::output)
+            assertEquals(Kind.Sudo, t.asking())
+            t.output(next)
+            assertNull(next, t.asking())
+        }
+        // A redraw that never ends is not trusted for long.
+        val t = terminal()
+        (asks + "$e[?25l$e[H").forEach(t::output)
+        clock += 2_000
+        assertNull(t.asking())
+    }
+
+    @Test
+    fun elevatesInsideTmux() {
+        val t = terminal()
+        assertEquals(Outcome.Sent, t.elevate())
+        clock += 1_500
+        (asks + repaint).forEach(t::output)
+        assertEquals(listOf("sudo -i\r", "sudo-pw\r"), written)
+    }
 }

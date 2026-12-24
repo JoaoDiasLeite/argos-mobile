@@ -114,6 +114,17 @@ fun SessionScreen(session: Session) {
     // A sheet may hold a text field of its own, which then has the keyboard.
     val sheet = menu || adding || renaming || confirmEnd || picking || writing || forcing
     val typing = direct && exit == null
+    // A sheet's own keyboard closes a moment after the sheet: that is not the user putting it away.
+    var sheetLeaving by remember { mutableStateOf(false) }
+    LaunchedEffect(sheet) {
+        if (sheet) {
+            sheetLeaving = true
+        } else if (sheetLeaving) {
+            delay(500)
+            if (!keyboardUp && !panel && !lowered) kick++
+            sheetLeaving = false
+        }
+    }
     val asked = pty.asking != null
     LaunchedEffect(asked) {
         // The panel covers the row where the password bar shows.
@@ -340,7 +351,7 @@ fun SessionScreen(session: Session) {
                     },
                     // The keyboard closed by its own key or by Back leaves the bars at the bottom.
                     onImeVisibilityChanged = { visible ->
-                        if (!visible && keyboardUp && typing && !panel && !sheet) lowered = true
+                        if (!visible && keyboardUp && typing && !panel && !sheet && !sheetLeaving) lowered = true
                         keyboardUp = visible
                     },
                     onSelectionControllerAvailable = { touch.selection = it },

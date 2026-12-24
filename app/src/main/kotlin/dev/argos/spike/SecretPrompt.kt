@@ -17,6 +17,8 @@ object SecretPrompt {
     /** How much of the output is kept. A prompt is one short line. */
     const val TAIL_MAX = 300
 
+    private const val MAX_COLUMN = 1000
+
     // OSC, CSI, the string escapes, then any other escape. An unfinished one at the
     // end of a read is left alone, and goes once the next read completes it.
     private val ESCAPES = Regex(
@@ -47,6 +49,80 @@ object SecretPrompt {
     /** The line the cursor is on, as the screen shows it. */
     fun lastLine(tail: String): String =
         tail.substringAfterLast('\n').substringBefore('\u001B').split('\r').lastOrNull { it.isNotBlank() }.orEmpty()
+
+    /** Where a [redraw] left the cursor: what it wrote before it on that row, and the [rows] it wrote on. */
+    class Redraw(val text: String, val column: Int, val row: Int, val rows: Set<Int>)
+
+    /**
+     * Reads [chunk] as a program that paints the screen by position, as tmux does, or
+     * null when it is not one. tmux paints its status line, and at times every line,
+     * under a prompt that is still waiting, and then puts the cursor back: what was
+     * written last is not what the cursor is on. Anything not known here gives null.
+     */
+    fun redraw(chunk: String): Redraw? {
+        val rows = HashMap<Int, StringBuilder>()
+        var row = 0
+        var column = 1
+        fun line() = rows.getOrPut(row) { StringBuilder() }
+        fun put(at: Int, char: Char) {
+            val line = line()
+            while (line.length < at) line.append(' ')
+            line.setCharAt(at - 1, char)
+        }
+        var i = 0
+        while (i < chunk.length) {
+            val char = chunk[i]
+            if (char != '\u001B') {
+                i++
+                when {
+                    char == '\r' -> column = 1
+                    char == '\n' -> if (row == 0) return null else row++
+                    char == '\b' -> column = maxOf(1, column - 1)
+                    char == '\t' -> return null
+                    char < ' ' || char == '\u007F' -> Unit
+                    row == 0 || column > MAX_COLUMN -> return null
+                    else -> put(column++, char)
+                }
+                continue
+            }
+            val escape = ESCAPES.find(chunk, i)?.takeIf { it.range.first == i }?.value ?: return null
+            i += escape.length
+            if (!escape.startsWith("\u001B[")) {
+                if (escape[1] in "()]P=>") continue else return null
+            }
+            val body = escape.substring(2, escape.length - 1)
+            val numbers = body.split(';').map { it.toIntOrNull() ?: 0 }
+            val first = numbers[0]
+            when (escape.last()) {
+                'H', 'f' -> {
+                    row = maxOf(1, first)
+                    column = maxOf(1, numbers.getOrElse(1) { 1 })
+                }
+                'd' -> row = maxOf(1, first)
+                'G' -> column = maxOf(1, first)
+                'C' -> column += maxOf(1, first)
+                'D' -> column = maxOf(1, column - maxOf(1, first))
+                // Setting the scrolling region sends the cursor home.
+                'r' -> {
+                    row = 1
+                    column = 1
+                }
+                'K' -> {
+                    if (row == 0 || column > MAX_COLUMN) return null
+                    if (first != 1) line().setLength(minOf(line().length, column - 1))
+                    if (first != 0) for (at in 1..column) put(at, ' ')
+                }
+                'X' -> {
+                    if (row == 0 || column + first > MAX_COLUMN) return null
+                    for (at in column until column + maxOf(1, first)) put(at, ' ')
+                }
+                'm', 'h', 'l', 'q' -> Unit
+                else -> return null
+            }
+        }
+        if (row == 0) return null
+        return Redraw(rows[row]?.toString().orEmpty().take(column - 1), column, row, rows.keys)
+    }
 
     /**
      * The prompt [tail] ends on, or null. A login prompt counts only when it names
@@ -112,12 +188,47 @@ class SecretResponder(
     /** Something saved was typed here: a prompt that follows a refusal means it is wrong. */
     private var savedTyped = false
 
+    /** The start of a redraw that has not all arrived, with the cursor still hidden. */
+    private var held = ""
+    private var heldAt = 0L
+
     private fun current(): SecretPrompt.Match? =
-        SecretPrompt.match(tail, user, host)?.takeIf { !loginOnly || it.kind == SecretPrompt.Kind.Login }
+        SecretPrompt.match(tail, user, host)?.takeIf { held.isEmpty() || now() - heldAt < HOLD_MS }?.takeIf { !loginOnly || it.kind == SecretPrompt.Kind.Login }
 
     @Synchronized
     fun output(text: String) {
-        tail = SecretPrompt.append(tail, text)
+        val all = held + text
+        held = ""
+        // A redraw hides the cursor first. What came before it is read on its own.
+        val hidden = all.lastIndexOf(HIDE_CURSOR)
+        if (hidden > 0) read(all.substring(0, hidden))
+        val rest = if (hidden > 0) all.substring(hidden) else all
+        if (hidden >= 0 && !ended(rest) && rest.length < HOLD_MAX && current() != null) {
+            if (all.length == text.length) heldAt = now()
+            held = rest
+            return
+        }
+        read(rest)
+    }
+
+    /** Whether a redraw is whole: the cursor shown again, and put in its place. */
+    private fun ended(redraw: String): Boolean {
+        val shown = redraw.lastIndexOf(SHOW_CURSOR)
+        return shown >= 0 && !UNFINISHED.matches(redraw.substring(shown + SHOW_CURSOR.length))
+    }
+
+    private fun read(text: String) {
+        val redraw = SecretPrompt.redraw(text)
+        if (redraw == null) {
+            tail = SecretPrompt.append(tail, text)
+        } else {
+            // Written elsewhere, on one line at most, and the cursor put back after the prompt.
+            val aside = redraw.row !in redraw.rows && redraw.rows.size <= 1 &&
+                redraw.column == SecretPrompt.lastLine(tail).length + 1
+            if (aside && current() != null) return
+            // Right after an answer the prompt still on the screen is the old one.
+            tail = SecretPrompt.append(tail, text + "\n" + if (tooSoon()) "" else redraw.text)
+        }
         if (!loginSpent && tail.contains("Permanently added")) newHost = true
         val match = current()
         if (match?.kind == SecretPrompt.Kind.Login && !loginSpent && !newHost && now() - startedAt <= LOGIN_WINDOW_MS) {
@@ -214,5 +325,11 @@ class SecretResponder(
         const val ELEVATE_WINDOW_MS = 8_000L
         const val FORCE_WINDOW_MS = 15_000L
         const val MIN_INTERVAL_MS = 1_000L
+
+        private const val HIDE_CURSOR = "\u001B[?25l"
+        private const val SHOW_CURSOR = "\u001B[?25h"
+        private val UNFINISHED = Regex("(?:\\x1b(?:\\[[0-9;]*)?)?")
+        private const val HOLD_MS = 1_000L
+        private const val HOLD_MAX = 32_768
     }
 }
