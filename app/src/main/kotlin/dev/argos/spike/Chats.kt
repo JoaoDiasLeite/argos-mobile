@@ -1,17 +1,20 @@
 package dev.argos.spike
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
-enum class Role { User, Assistant, Tool, Note, Error }
+/** Fresh marks the place where the CLI had lost the conversation and began it again. */
+enum class Role { User, Assistant, Tool, Note, Error, Fresh }
 
 /** One entry of a conversation as the screen shows it. */
 class Msg(val role: Role, text: String) {
@@ -42,6 +45,13 @@ class Talk(val id: String, title: String, val account: Account, val project: Pro
     @Volatile
     internal var process: Process? = null
 
+    /** The user ended the turn in progress. */
+    @Volatile
+    internal var stopped = false
+
+    /** When its copy was last sent to its file, on the clock that only runs forward. */
+    internal var savedAt = 0L
+
     val detail: String get() = listOf(account.cli.label, account.name, project.name).joinToString(" · ")
 }
 
@@ -71,7 +81,6 @@ object Chats {
         val account = Accounts.list.firstOrNull { it.id == record.accountId } ?: Settings.defaultAccount(cli) ?: return null
         val talk = Talk(record.id, record.title, account, Projects.byId(record.projectId), System.currentTimeMillis())
         load(ctx, talk)
-        talk.started = talk.messages.any { it.role == Role.Assistant }
         list.add(0, talk)
         return talk
     }
@@ -89,6 +98,7 @@ object Chats {
     }
 
     fun stop(talk: Talk) {
+        talk.stopped = true
         talk.process?.destroy()
     }
 
@@ -99,61 +109,27 @@ object Chats {
         val app = ctx.applicationContext
         talk.messages += Msg(Role.User, prompt)
         talk.busy = true
+        talk.stopped = false
         KeepAlive.update(app)
         remember(app, talk)
 
-        val command = buildString {
-            append("claude -p --output-format stream-json --verbose --include-partial-messages")
-            append(" --permission-mode ").append(if (talk.canEdit) "acceptEdits" else "default")
-            append(if (talk.started) " --resume " else " --session-id ").append(talk.id)
-            append(' ').append(Guest.quote(prompt))
-        }
-        val guest = Guest(app)
-        val cwd = Guest.quote(talk.project.path)
-        val argv = guest.argv("mkdir -p ${Guest.quote(talk.account.dir)} $cwd && cd $cwd && $command")
-        val env = guest.env(talk.account.env)
+        // Kept from the first moment: Android may end the app in the middle of the turn.
+        save(app, talk)
+        val resume = talk.started
+        val canEdit = talk.canEdit
 
         thread(name = "chat-${talk.id.take(8)}") {
-            val stray = ArrayDeque<String>()
-            var code = -1
-            try {
-                val builder = ProcessBuilder(argv).redirectErrorStream(true)
-                builder.environment().apply {
-                    clear()
-                    putAll(env)
-                }
-                val process = builder.start()
-                talk.process = process
-                process.outputStream.close()
-                process.inputStream.bufferedReader().forEachLine { line ->
-                    val event = if (line.startsWith("{")) {
-                        try {
-                            JSONObject(line)
-                        } catch (_: Exception) {
-                            null
-                        }
-                    } else {
-                        null
-                    }
-                    if (event == null) {
-                        if (line.isNotBlank()) {
-                            stray.addLast(line)
-                            if (stray.size > 8) stray.removeFirst()
-                        }
-                    } else {
-                        Background.main { apply(talk, event) }
-                    }
-                }
-                code = process.waitFor()
-            } catch (e: Exception) {
-                stray.addLast(e.toString())
+            var end = run(app, talk, prompt, canEdit, resume)
+            if (end.refused && !talk.stopped) {
+                // The CLI has the conversation after all, or has it no more: the other way, once.
+                if (resume) Background.main { forgotten(talk) }
+                end = run(app, talk, prompt, canEdit, !resume)
             }
-            talk.process = null
             Background.main {
                 talk.messages.forEach { it.live = false }
                 val answered = talk.messages.lastOrNull()?.role.let { it == Role.Assistant || it == Role.Error || it == Role.Note }
-                if (code != 0 && !answered) {
-                    talk.messages += Msg(Role.Error, stray.joinToString("\n").ifBlank { "exit $code" })
+                if (end.code != 0 && !answered) {
+                    talk.messages += Msg(Role.Error, end.stray.ifBlank { "exit ${end.code}" })
                 }
                 talk.busy = false
                 save(app, talk)
@@ -163,9 +139,62 @@ object Chats {
         }
     }
 
+    /** How a run of the CLI ended: its exit code, and the last it printed outside of its JSON. */
+    private class End(val code: Int, val stray: String, val refused: Boolean)
+
+    /** Runs the CLI once for [prompt], to its end. Off the main thread. */
+    private fun run(app: Context, talk: Talk, prompt: String, canEdit: Boolean, resume: Boolean): End {
+        val stray = ArrayDeque<String>()
+        var code = -1
+        var refused = false
+        try {
+            val guest = Guest(app)
+            val cwd = Guest.quote(talk.project.path)
+            val command = TalkTurn.command(talk.id, prompt, canEdit, resume)
+            val builder = ProcessBuilder(
+                guest.argv("mkdir -p ${Guest.quote(talk.account.dir)} $cwd && cd $cwd && $command"),
+            ).redirectErrorStream(true)
+            builder.environment().apply {
+                clear()
+                putAll(guest.env(talk.account.env))
+            }
+            val process = builder.start()
+            talk.process = process
+            process.outputStream.close()
+            process.inputStream.bufferedReader().forEachLine { line ->
+                val event = TalkTurn.event(line)
+                when {
+                    TalkTurn.refused(line, event, resume) -> {
+                        refused = true
+                        if (event == null) stray.addLast(line)
+                    }
+                    event != null -> Background.main {
+                        apply(talk, event)
+                        saveNowAndThen(app, talk)
+                    }
+                    line.isNotBlank() -> stray.addLast(line)
+                }
+                if (stray.size > 8) stray.removeFirst()
+            }
+            code = process.waitFor()
+        } catch (e: Exception) {
+            stray.addLast(e.toString())
+        }
+        talk.process = null
+        return End(code, stray.joinToString("\n"), refused)
+    }
+
+    /** The CLI no longer has a conversation the screen still shows: said, before it answers without it. */
+    internal fun forgotten(talk: Talk) {
+        talk.started = false
+        if (talk.messages.any { it.role == Role.Assistant }) talk.messages += Msg(Role.Fresh, "")
+    }
+
     /** One line of the CLI's stream-json output, turned into what the screen shows. */
-    private fun apply(talk: Talk, event: JSONObject) {
+    internal fun apply(talk: Talk, event: JSONObject) {
         when (event.optString("type")) {
+            // The CLI has begun, and from here on the conversation is one it knows.
+            "system" -> if (event.optString("subtype") == "init") talk.started = true
             "stream_event" -> {
                 val inner = event.optJSONObject("event") ?: return
                 if (inner.optString("type") != "content_block_delta") return
@@ -231,32 +260,47 @@ object Chats {
     }
 
     // What the screen showed, so that it can be shown again. The conversation itself is the CLI's.
-    private fun file(ctx: Context, talk: Talk) = File(File(ctx.filesDir, "chats").apply { mkdirs() }, "${talk.id}.json")
+    private fun file(ctx: Context, id: String) = File(File(ctx.filesDir, "chats").apply { mkdirs() }, "$id.json")
+
+    /** The files of the conversations, one thing at a time and in order, off the main thread. */
+    private val disk = Executors.newSingleThreadExecutor()
+
+    private const val SAVE_EVERY_MS = 2_000L
+
+    /** While an answer arrives. The end of the turn saves whatever this leaves out. */
+    private fun saveNowAndThen(ctx: Context, talk: Talk) {
+        if (SystemClock.elapsedRealtime() - talk.savedAt >= SAVE_EVERY_MS) save(ctx, talk)
+    }
 
     private fun save(ctx: Context, talk: Talk) {
-        val array = JSONArray()
-        talk.messages.takeLast(300).forEach { array.put(JSONObject().put("r", it.role.name).put("t", it.text)) }
-        try {
-            file(ctx, talk).writeText(array.toString())
-        } catch (_: Exception) {
-            // The conversation goes on; only the copy for the screen is missing.
+        talk.savedAt = SystemClock.elapsedRealtime()
+        val copy = TalkCopy(talk.started, talk.messages.map { it.role to it.text })
+        val target = file(ctx, talk.id)
+        disk.execute {
+            try {
+                // Written aside and then put in place: an app ended here leaves the last whole copy.
+                val aside = File(target.path + ".new")
+                aside.writeText(copy.write())
+                if (!aside.renameTo(target)) aside.delete()
+            } catch (_: Exception) {
+                // The conversation goes on; only the copy for the screen is missing.
+            }
         }
     }
 
     private fun load(ctx: Context, talk: Talk) {
+        val source = file(ctx, talk.id)
         try {
-            val array = JSONArray(file(ctx, talk).readText())
-            for (i in 0 until array.length()) {
-                val o = array.getJSONObject(i)
-                val role = Role.entries.firstOrNull { it.name == o.optString("r") } ?: continue
-                talk.messages += Msg(role, o.optString("t"))
-            }
+            val copy = disk.submit(Callable { TalkCopy.read(source.readText()) }).get()
+            copy.messages.forEach { (role, text) -> talk.messages += Msg(role, text) }
+            talk.started = copy.started
         } catch (_: Exception) {
             // Nothing saved for this one.
         }
     }
 
     fun forget(ctx: Context, id: String) {
-        File(File(ctx.filesDir, "chats"), "$id.json").delete()
+        val target = file(ctx, id)
+        disk.execute { target.delete() }
     }
 }

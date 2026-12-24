@@ -68,8 +68,6 @@ colours and palettes, type scale and components, with the rail along the bottom 
   **Alpha** menu with the planner placeholder, a
   plain system console and the diagnostics (the spikes below).
 
-Not there yet: projects and folders.
-
 ## The spikes
 
 Run on a phone to prove the approach before the app was written; kept as diagnostics.

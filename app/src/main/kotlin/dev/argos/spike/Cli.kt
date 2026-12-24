@@ -53,12 +53,13 @@ enum class Cli(
 
     /**
      * The command for a chat. A first message rides along as the CLI's own
-     * argument, so the user never has to type a command.
+     * argument, so the user never has to type a command. The "--" keeps
+     * one that starts with a dash from being read as an option.
      */
     fun chatCommand(prompt: String, sessionId: String?): String {
         val parts = mutableListOf(command)
         if (this == CLAUDE && sessionId != null) parts += "--session-id $sessionId"
-        if (prompt.isNotBlank() && takesPrompt) parts += Guest.quote(prompt.trim())
+        if (prompt.isNotBlank() && takesPrompt) parts += "-- " + Guest.quote(prompt.trim())
         return parts.joinToString(" ")
     }
 

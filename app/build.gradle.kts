@@ -88,4 +88,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's own is an empty shell outside of a phone.
+    testImplementation("org.json:json:20250517")
 }
