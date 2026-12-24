@@ -85,6 +85,14 @@ class TalkTest {
     }
 
     @Test
+    fun saysWhatATurnLeft() {
+        val talk = talk().hears(assistant("""{"type":"text","text":"a"}"""))
+        assertEquals(Attention.Why.Done, Chats.outcome(talk))
+        assertEquals(Attention.Why.Denied, Chats.outcome(talk.hears("""{"type":"result","permission_denials":[{}]}""")))
+        assertEquals(Attention.Why.Failed, Chats.outcome(talk.hears("""{"type":"result","is_error":true,"result":"x"}""")))
+    }
+
+    @Test
     fun aTurnCutShortIsResumed() {
         val talk = talk()
         assertFalse(talk.started)

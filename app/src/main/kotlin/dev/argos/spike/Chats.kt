@@ -94,6 +94,7 @@ object Chats {
     fun close(ctx: Context, talk: Talk) {
         stop(talk)
         list.remove(talk)
+        Attention.clear(ctx, talk.id)
         KeepAlive.update(ctx.applicationContext)
     }
 
@@ -107,6 +108,7 @@ object Chats {
         val prompt = text.trim()
         if (prompt.isEmpty() || talk.busy) return
         val app = ctx.applicationContext
+        Attention.clear(app, talk.id)
         talk.messages += Msg(Role.User, prompt)
         talk.busy = true
         talk.stopped = false
@@ -135,8 +137,16 @@ object Chats {
                 save(app, talk)
                 remember(app, talk)
                 KeepAlive.update(app)
+                if (!talk.stopped && talk in list) Attention.raise(app, talk.id, talk.title, talk.detail, outcome(talk))
             }
         }
+    }
+
+    /** What the turn that just ended left the user to do. */
+    internal fun outcome(talk: Talk): Attention.Why = when (talk.messages.lastOrNull()?.role) {
+        Role.Error -> Attention.Why.Failed
+        Role.Note -> Attention.Why.Denied
+        else -> Attention.Why.Done
     }
 
     /** How a run of the CLI ended: its exit code, and the last it printed outside of its JSON. */

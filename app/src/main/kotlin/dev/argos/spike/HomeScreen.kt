@@ -188,6 +188,7 @@ fun HomeScreen() {
         Settings.enabled(it.cli) && Setup.versions[it.cli] != null &&
             Accounts.auth[it.id] == AuthState.SignedOut && Settings.defaultAccount(it.cli) == it
     }
+    val waiting = Attention.items
     val running = Sessions.running
     val open = Sessions.list.mapNotNull { it.recordId }.toSet() + Chats.list.map { it.id }
     val earlier = History.list.filter { it.id !in open }.take(4)
@@ -229,10 +230,19 @@ fun HomeScreen() {
         Helper(stringResource(R.string.home_helper), Modifier.padding(start = m.gutter, end = m.gutter, top = 8.dp))
 
         Spacer(Modifier.height(m.sectionGap))
-        Eyebrow(stringResource(R.string.home_needs), count = needs.size)
-        if (needs.isEmpty()) {
+        Eyebrow(stringResource(R.string.home_needs), count = needs.size + waiting.size)
+        waiting.forEachIndexed { index, (key, item) ->
+            ListRow(
+                item.title,
+                subtitle = stringResource(item.why.text) + " · " + item.detail,
+                divider = index < waiting.size - 1 || needs.isNotEmpty(),
+                leading = { StatusDot(if (item.why == Attention.Why.Failed) c.error else c.warn) },
+                trailing = { Icon(Icons.ChevronRight, null, tint = c.text2, modifier = Modifier.size(16.dp)) },
+            ) { Attention.open(context, key) }
+        }
+        if (needs.isEmpty() && waiting.isEmpty()) {
             EmptyState(stringResource(R.string.home_needs_none))
-        } else {
+        } else if (needs.isNotEmpty()) {
             needs.forEachIndexed { index, account ->
                 val title = stringResource(R.string.acc_sign_in_title, account.cli.label)
                 ListRow(

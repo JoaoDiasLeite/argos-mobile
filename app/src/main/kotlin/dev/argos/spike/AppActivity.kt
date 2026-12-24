@@ -40,6 +40,7 @@ class AppActivity : ComponentActivity() {
             setLanguage = ::setLanguage,
             importProfile = ::importProfile,
         )
+        if (savedInstanceState == null) follow(intent)
         setContent {
             ArgosTheme {
                 // The bars follow the app's own mode, which may differ from the phone's.
@@ -59,8 +60,25 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    /** Goes where a tapped notification points. Started again from the recent apps, the same intent means nothing. */
+    private fun follow(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        Attention.keyIn(intent)?.let { Attention.open(this, it) }
+    }
+
+    override fun onPause() {
+        Attention.front = false
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        Attention.front = true
         SpikeApp.takeFailure(this)?.let { Setup.failure = it }
         Setup.refresh(this)
         if (Setup.ready) Accounts.refreshAll(this)
