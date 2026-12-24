@@ -231,6 +231,9 @@ private fun Bubble(message: Msg) {
         Role.Note -> Block(kind = BlockKind.Warn) {
             Text(stringResource(R.string.talk_denied), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
         }
+        Role.Fresh -> Block(kind = BlockKind.Warn) {
+            Text(stringResource(R.string.talk_fresh), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
+        }
         Role.Error -> Block(kind = BlockKind.Error) {
             SelectionContainer {
                 Text(message.text, color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
