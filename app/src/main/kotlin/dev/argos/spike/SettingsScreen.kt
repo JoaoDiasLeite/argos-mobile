@@ -367,6 +367,8 @@ private fun SystemSection() {
         }
     }
 
+    BackupGroup()
+
     GroupTitle(stringResource(R.string.set_sessions))
     SettingRow(stringResource(R.string.set_background), hint = stringResource(R.string.set_background_hint)) {}
     SettingRow(
@@ -395,6 +397,73 @@ private fun SystemSection() {
         }
     }
 }
+
+/** Projects, conversations and servers, out to one file and back. */
+@Composable
+private fun BackupGroup() {
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val free = Setup.ready && !Setup.running && !Backup.busy
+    var asking by remember { mutableStateOf(false) }
+
+    GroupTitle(stringResource(R.string.backup_title))
+    SettingRow(stringResource(R.string.backup_make), hint = stringResource(R.string.backup_make_hint), onClick = { if (free) asking = true }) {
+        if (Backup.busy) Chip(stringResource(R.string.backup_working))
+    }
+    SettingRow(stringResource(R.string.backup_restore), hint = stringResource(R.string.backup_restore_hint), onClick = { if (free) host.pickBackup() }) {}
+
+    if (asking) {
+        var files by remember { mutableStateOf(true) }
+        Sheet(stringResource(R.string.backup_make), onDismiss = { asking = false }) {
+            Helper(stringResource(R.string.backup_left_out), Modifier.padding(horizontal = 16.dp))
+            SettingRow(stringResource(R.string.backup_files), hint = stringResource(R.string.backup_files_hint)) {
+                Toggle(files, stringResource(R.string.backup_files)) { files = it }
+            }
+            PrimaryButton(
+                stringResource(R.string.backup_where),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            ) {
+                asking = false
+                Backup.withFiles = files
+                host.makeBackup()
+            }
+        }
+    }
+    Backup.found?.let { found ->
+        Sheet(stringResource(R.string.backup_restore), onDismiss = { Backup.found = null }) {
+            SheetText(stringResource(R.string.backup_found, found.lists.projects.size, found.lists.chats.size, found.lists.servers.size))
+            Helper(stringResource(R.string.backup_merge), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            PrimaryButton(
+                stringResource(R.string.backup_restore_do),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            ) { Backup.putBack(context, found) }
+        }
+    }
+    Backup.end?.let { end ->
+        Sheet(stringResource(R.string.backup_title), onDismiss = { Backup.end = null }) {
+            SheetText(
+                when (end) {
+                    is Backup.End.Made -> stringResource(R.string.backup_made, end.files) +
+                        if (end.unread > 0) " " + stringResource(R.string.backup_unread, end.unread) else ""
+                    is Backup.End.PutBack -> stringResource(R.string.backup_back, end.chats, end.files) +
+                        if (end.left > 0) " " + stringResource(R.string.backup_kept, end.left) else ""
+                    Backup.End.NotMade -> stringResource(R.string.backup_not_made)
+                    Backup.End.NotPutBack -> stringResource(R.string.backup_not_back)
+                    Backup.End.NoBackup -> stringResource(R.string.backup_none)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetText(text: String) = Text(
+    text,
+    color = LocalArgos.current.text0,
+    fontSize = 15.sp,
+    lineHeight = 21.sp,
+    modifier = Modifier.padding(horizontal = 16.dp),
+)
 
 /**
  * The version, as at the foot of the desktop app's settings. Seven taps on it

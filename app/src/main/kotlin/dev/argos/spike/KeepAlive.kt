@@ -99,6 +99,8 @@ class KeepAliveService : Service() {
         )
         val text = if (Setup.running) {
             getString(R.string.notif_setup)
+        } else if (Backup.busy && Sessions.runningCount + Chats.busyCount == 0) {
+            getString(R.string.notif_backup)
         } else {
             getString(R.string.notif_sessions, Sessions.runningCount + Chats.busyCount)
         }
@@ -122,7 +124,7 @@ class KeepAliveService : Service() {
 }
 
 object KeepAlive {
-    val needed: Boolean get() = Setup.running || Sessions.runningCount > 0 || Chats.busyCount > 0
+    val needed: Boolean get() = Setup.running || Backup.busy || Sessions.runningCount > 0 || Chats.busyCount > 0
 
     /** Call on the main thread whenever a session starts or ends, or the installation does. */
     fun update(ctx: Context) {

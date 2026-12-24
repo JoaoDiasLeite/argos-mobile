@@ -39,6 +39,8 @@ class AppActivity : ComponentActivity() {
             language = ::language,
             setLanguage = ::setLanguage,
             importProfile = ::importProfile,
+            makeBackup = ::makeBackup,
+            pickBackup = ::pickBackup,
         )
         if (savedInstanceState == null) follow(intent)
         setContent {
@@ -119,6 +121,27 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    private fun makeBackup() {
+        val where = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/gzip").putExtra(Intent.EXTRA_TITLE, Backup.fileName())
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(where, SAVE_BACKUP)
+        } catch (_: Exception) {
+            Backup.end = Backup.End.NotMade
+        }
+    }
+
+    private fun pickBackup() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(pick, PICK_BACKUP)
+        } catch (_: Exception) {
+            Backup.end = Backup.End.NoBackup
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
@@ -127,6 +150,8 @@ class AppActivity : ComponentActivity() {
         if (requestCode == PICK_PROFILE && resultCode == RESULT_OK && uri != null) {
             ProfileImport.read { contentResolver.openInputStream(uri) }
         }
+        if (requestCode == SAVE_BACKUP && resultCode == RESULT_OK && uri != null) Backup.make(this, uri)
+        if (requestCode == PICK_BACKUP && resultCode == RESULT_OK && uri != null) Backup.look(this, uri)
     }
 
     private fun copy(text: String) {
@@ -147,5 +172,7 @@ class AppActivity : ComponentActivity() {
 
     private companion object {
         const val PICK_PROFILE = 41
+        const val SAVE_BACKUP = 42
+        const val PICK_BACKUP = 43
     }
 }

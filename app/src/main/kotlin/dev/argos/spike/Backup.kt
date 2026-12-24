@@ -1,0 +1,206 @@
+package dev.argos.spike
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+
+/**
+ * What a backup lists: the projects, the conversations and the servers. Accounts,
+ * passwords and the phone's SSH key are never in it, so it can be kept anywhere
+ * the user would keep the texts themselves.
+ */
+class BackupLists(val projects: List<Project>, val chats: List<ChatRecord>, val servers: List<Server>) {
+    fun write(): String = JSONObject()
+        .put("format", FORMAT)
+        .put("version", VERSION)
+        .put(
+            "projects",
+            array(projects) { put("id", it.id).put("name", it.name).put("path", it.path).put("lastUsed", it.lastUsed) },
+        )
+        .put(
+            "chats",
+            array(chats) {
+                put("id", it.id).put("title", it.title).put("cli", it.cliId).put("account", it.accountId)
+                    .put("project", it.projectId).put("lastUsed", it.lastUsed)
+            },
+        )
+        .put(
+            "servers",
+            array(servers) {
+                put("id", it.id).put("name", it.name).put("host", it.host).put("port", it.port).put("user", it.user)
+                    .put("useKey", it.useKey).put("favourite", it.favourite).put("production", it.production)
+                    .put("notes", it.notes).put("elevation", it.elevation?.id.orEmpty()).put("elevateCommand", it.elevateCommand)
+            },
+        )
+        .toString()
+
+    companion object {
+        private const val FORMAT = "argos-android-backup"
+        private const val VERSION = 1
+        private val PATH = Regex("/root/projects/[a-z0-9-]{1,200}")
+        private const val GENERAL_PATH = "/root/work"
+
+        private fun <T> array(items: List<T>, fill: JSONObject.(T) -> JSONObject) =
+            JSONArray().also { array -> items.forEach { array.put(JSONObject().fill(it)) } }
+
+        private fun JSONObject.each(key: String): List<JSONObject> =
+            optJSONArray(key)?.let { array -> (0 until array.length()).mapNotNull(array::optJSONObject) }.orEmpty()
+
+        /** One line, as a name is drawn. */
+        private fun JSONObject.name(key: String) = optString(key).filter { !it.isISOControl() }.trim().take(80)
+
+        /**
+         * The lists of a backup, or null when [text] is none. The file may have been written
+         * by anyone: ids and paths end up in file names and on command lines, so an entry with
+         * one that Argos would not have made is left out.
+         */
+        fun read(text: String): BackupLists? = try {
+            val json = JSONObject(text)
+            if (json.optString("format") != FORMAT || json.optInt("version") != VERSION) null else from(json)
+        } catch (_: Exception) {
+            null
+        }
+
+        private fun from(json: JSONObject): BackupLists {
+            val projects = json.each("projects").mapNotNull { o ->
+                val id = o.optString("id")
+                val path = o.optString("path")
+                val good = if (id == Projects.GENERAL_ID) path == GENERAL_PATH else BackupFile.CHAT_ID.matches(id) && PATH.matches(path)
+                if (!good) null else Project(id, o.name("name").ifEmpty { path.substringAfterLast('/') }, path, o.optLong("lastUsed"))
+            }.distinctBy { it.id }.distinctBy { it.path }
+            val chats = json.each("chats").mapNotNull { o ->
+                val id = o.optString("id")
+                val cli = Cli.byId(o.optString("cli"))
+                val project = o.optString("project")
+                if (!BackupFile.CHAT_ID.matches(id) || cli == null || projects.none { it.id == project }) {
+                    null
+                } else {
+                    ChatRecord(id, o.name("title"), cli.id, o.optString("account"), project, o.optLong("lastUsed"), chat = true)
+                }
+            }.distinctBy { it.id }
+            val servers = json.each("servers").mapNotNull { o ->
+                val id = o.optString("id")
+                val host = o.optString("host")
+                val user = o.optString("user")
+                val port = o.optInt("port")
+                if (id.isBlank() || id.length > 128 || !Servers.validHost(host) || !Servers.validUser(user) || port !in 1..65535) {
+                    null
+                } else {
+                    Server(
+                        id, o.name("name").ifEmpty { host }, host, port, user, o.optBoolean("useKey", true),
+                        o.optBoolean("favourite"), o.optBoolean("production"), o.optString("notes").take(2000),
+                        Elevation.byId(o.optString("elevation")), Servers.elevateCommand(o.optString("elevateCommand")),
+                    )
+                }
+            }.distinctBy { it.id }
+            return BackupLists(projects, chats, servers)
+        }
+    }
+}
+
+/** Makes a backup file and puts one back. See [BackupFile] for the file itself. */
+object Backup {
+    class Found(val uri: Uri, val lists: BackupLists)
+
+    /** How the last one ended, for one message. */
+    sealed interface End {
+        data class Made(val files: Int, val unread: Int) : End
+        data class PutBack(val chats: Int, val files: Int, val left: Int) : End
+        data object NotMade : End
+        data object NotPutBack : End
+        data object NoBackup : End
+    }
+
+    var busy by mutableStateOf(false)
+        private set
+
+    /** A file read and waiting for a yes. */
+    var found by mutableStateOf<Found?>(null)
+    var end by mutableStateOf<End?>(null)
+
+    /** Asked for in the sheet, before the phone asks where to save. */
+    var withFiles = true
+
+    fun fileName(): String = "argos-" + java.time.LocalDate.now() + ".tar.gz"
+
+    /** One thing at a time, off the main thread, with the app kept alive until it ends. */
+    private fun work(app: Context, failed: End, block: () -> End?) {
+        if (busy) return
+        busy = true
+        end = null
+        KeepAlive.update(app)
+        Background.net.execute {
+            val result = try {
+                block()
+            } catch (e: Exception) {
+                SpikeApp.recordFailure(app, "Backup", e)
+                failed
+            }
+            Background.main {
+                busy = false
+                end = result
+                KeepAlive.update(app)
+            }
+        }
+    }
+
+    fun make(ctx: Context, target: Uri) {
+        val app = ctx.applicationContext
+        // A chat in a terminal is all in its CLI's own memory, which stays behind with its account.
+        val chats = History.list.filter { it.chat }
+        val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList())
+        val folders = if (withFiles) lists.projects.map { it.path } else emptyList()
+        work(app, End.NotMade) {
+            val copies = chats.map { File(Chats.folder(app), "${it.id}.json") }.filter { it.isFile }
+            try {
+                val out = app.contentResolver.openOutputStream(target) ?: throw java.io.IOException("no output")
+                val written = BackupFile.write(out, lists.write(), copies, Guest(app).rootfs, folders)
+                End.Made(written.files, written.unread)
+            } catch (e: Exception) {
+                // Half a backup must not be taken for one.
+                try {
+                    DocumentsContract.deleteDocument(app.contentResolver, target)
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+        }
+    }
+
+    private fun open(app: Context, source: Uri): InputStream =
+        app.contentResolver.openInputStream(source) ?: throw java.io.IOException("no input")
+
+    fun look(ctx: Context, source: Uri) {
+        val app = ctx.applicationContext
+        work(app, End.NoBackup) {
+            val lists = open(app, source).use { BackupFile.lists(it) }?.let(BackupLists::read)
+            if (lists != null) Background.main { found = Found(source, lists) }
+            if (lists == null) End.NoBackup else null
+        }
+    }
+
+    /** Adds what the backup has and the phone has not. What is on the phone stays as it is. */
+    fun putBack(ctx: Context, what: Found) {
+        val app = ctx.applicationContext
+        found = null
+        if (busy) return
+        val lists = what.lists
+        // The same folder is the same project, whatever its id was on the other phone.
+        val projects = lists.projects.associate { it.id to Projects.restore(app, it) }
+        lists.servers.filter { Servers.byId(it.id) == null }.forEach { Servers.save(app, it) }
+        val chats = History.restore(app, lists.chats.map { it.copy(projectId = projects.getValue(it.projectId).id) })
+        work(app, End.NotPutBack) {
+            val done = open(app, what.uri).use {
+                BackupFile.restore(it, Chats.folder(app), chats, Guest(app).rootfs, lists.projects.map { project -> project.path })
+            }
+            End.PutBack(done.chats, done.files, done.left)
+        }
+    }
+}
