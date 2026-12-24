@@ -9,8 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 
 /**
  * Keeps the process alive, with a notification, while a session runs or the
@@ -18,7 +21,8 @@ import android.os.PowerManager
  * children; a foreground service is the supported way to say work is going on.
  * It also keeps the processor awake: with the screen off the phone would let
  * it sleep, and a long turn would stand still until the screen came back. That
- * costs battery for as long as a session is open, a quiet one too.
+ * costs battery for as long as a session is open, a quiet one too, unless
+ * [Settings.idleSleep] says after how long of quiet to let it sleep.
  */
 class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -44,8 +48,25 @@ class KeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        hold()
+        watch()
         return START_NOT_STICKY
+    }
+
+    private val clock = Handler(Looper.getMainLooper())
+    private val again = Runnable { watch() }
+
+    /** Keeps the processor awake, or lets it sleep once the sessions have been quiet for long enough. Main thread. */
+    fun watch() {
+        clock.removeCallbacks(again)
+        if (instance !== this) return
+        // How long there is still to wait; the next look is then.
+        val left = KeepAlive.quietIn()
+        val sleep = left == 0L
+        KeepAlive.asleep = sleep
+        if (sleep) rest() else hold()
+        // Something may have moved between the two lines above, unseen by either.
+        if (sleep && KeepAlive.quietIn() != 0L) return watch()
+        if (left != null && left > 0) clock.postDelayed(again, left)
     }
 
     private var awake: PowerManager.WakeLock? = null
@@ -76,12 +97,15 @@ class KeepAliveService : Service() {
         if (!KeepAlive.needed) {
             stopSelf()
         } else {
+            watch()
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         }
     }
 
     override fun onDestroy() {
+        clock.removeCallbacks(again)
         rest()
+        KeepAlive.asleep = false
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -126,8 +150,33 @@ class KeepAliveService : Service() {
 object KeepAlive {
     val needed: Boolean get() = Setup.running || Backup.busy || Sessions.runningCount > 0 || Chats.busyCount > 0
 
+    @Volatile
+    private var stirredAt = SystemClock.elapsedRealtime()
+
+    /** The service let the processor sleep, and the next thing to happen takes that back. */
+    @Volatile
+    internal var asleep = false
+
+    /** Something moved in a session: its program wrote, or the user did. Any thread, and often. */
+    fun stir() {
+        stirredAt = SystemClock.elapsedRealtime()
+        if (asleep) {
+            asleep = false
+            Background.main { KeepAliveService.instance?.watch() }
+        }
+    }
+
+    /** Milliseconds until the sessions count as quiet, 0 when they do, null while they never will. */
+    internal fun quietIn(): Long? {
+        val minutes = Settings.idleSleep.value
+        if (minutes <= 0 || Setup.running || Backup.busy || Chats.busyCount > 0) return null
+        return (stirredAt + minutes * 60_000L - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+    }
+
     /** Call on the main thread whenever a session starts or ends, or the installation does. */
     fun update(ctx: Context) {
+        // What started or ended counts as something happening.
+        stirredAt = SystemClock.elapsedRealtime()
         val service = KeepAliveService.instance
         if (service != null) {
             service.refresh()

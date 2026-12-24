@@ -371,6 +371,24 @@ private fun SystemSection() {
 
     GroupTitle(stringResource(R.string.set_sessions))
     SettingRow(stringResource(R.string.set_background), hint = stringResource(R.string.set_background_hint)) {}
+    var resting by remember { mutableStateOf(false) }
+    val idle = Settings.idleSleep.value
+    val never = stringResource(R.string.set_idle_never)
+    SettingRow(stringResource(R.string.set_idle), hint = stringResource(R.string.set_idle_hint), onClick = { resting = true }) {
+        Chip(if (idle == 0) never else stringResource(R.string.set_idle_minutes, idle))
+    }
+    if (resting) {
+        OptionSheet(
+            stringResource(R.string.set_idle),
+            listOf(Option("0", never)) + listOf(5, 15, 30).map { Option("$it", stringResource(R.string.set_idle_minutes, it)) },
+            "$idle",
+            onDismiss = { resting = false },
+        ) {
+            Settings.idleSleep.value = it.toInt()
+            KeepAlive.update(context)
+            resting = false
+        }
+    }
     SettingRow(
         stringResource(R.string.set_notifications),
         hint = stringResource(if (allowed) R.string.set_notifications_on else R.string.set_notifications_off),

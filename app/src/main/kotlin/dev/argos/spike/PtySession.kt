@@ -100,6 +100,7 @@ class PtySession(
                     if (n < 0) break
                     watchModes(buffer, n)
                     signals?.output(buffer, n)
+                    if (signals?.still != true) KeepAlive.stir()
                     emulator.writeInput(buffer, 0, n)
                     secrets?.output(String(buffer, 0, n, Charsets.UTF_8))
                     // A program that resets the terminal, or its colours, leaves the
@@ -247,6 +248,7 @@ class PtySession(
     /** Raw bytes to the program, in order, off the calling thread. */
     fun send(bytes: ByteArray) {
         if (closed) return
+        KeepAlive.stir()
         writer.execute {
             try {
                 toProgram.write(bytes)
