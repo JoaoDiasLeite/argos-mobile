@@ -41,6 +41,13 @@ class TalkTest {
     }
 
     @Test
+    fun aMessageNamesItsFiles() {
+        assertEquals("ver", Attachments.message(" ver ", emptyList()))
+        assertEquals("ver\n\n/a/b.png\n/a/c.txt", Attachments.message("ver", listOf("/a/b.png", "/a/c.txt")))
+        assertEquals("/a/b.png", Attachments.message(" ", listOf("/a/b.png")))
+    }
+
+    @Test
     fun knowsARefusalForWhatItIs() {
         assertTrue(refused(IN_USE, resume = false))
         assertTrue(refused(NOT_FOUND, resume = true))

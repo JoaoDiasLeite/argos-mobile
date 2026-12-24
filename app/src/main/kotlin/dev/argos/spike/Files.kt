@@ -2,6 +2,7 @@ package dev.argos.spike
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -111,7 +112,7 @@ object GuestFiles {
                 .apply { clipData = ClipData.newRawUri(null, uri(ctx, file)) }
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
             null,
-        ),
+        ).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(ctx, AppActivity::class.java))),
     )
 
     private fun start(ctx: Context, intent: Intent): Boolean = try {

@@ -226,7 +226,7 @@ fun SessionScreen(session: Session) {
     // A file brought in lands in a hidden folder of the session's project, and its
     // path is written to the terminal: a CLI reads an image from its path.
     fun attach(source: Uri) {
-        val folder = (session.project?.path ?: "/root") + "/.argos/attachments"
+        val folder = Attachments.folder(session.project?.path ?: "/root")
         Background.io.execute {
             val path = GuestFiles.bringIn(context.applicationContext, source, folder)
             Background.main { if (path != null) paste("$path ") }
