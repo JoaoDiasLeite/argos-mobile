@@ -175,4 +175,52 @@ class SecretResponderTest {
         assertEquals(Kind.Login, hint)
         assertEquals(Outcome.NoSecret, t.send())
     }
+
+    /** What a pty received from OpenSSH 8.9 to an Alpine 3.24 server with sudo 1.9.17, as it came. */
+    @Test
+    fun holdsAgainstARecordedServer() {
+        fun recorded(command: String) = object : SecretSource {
+            override fun login() = "login-pw"
+            override fun elevation() = "sudo-pw"
+            override fun elevateCommand() = command
+        }
+        val shell = "\u001B[?2004hweb:~$ "
+        fun on(command: String) = SecretResponder("joao", "127.0.0.1", false, recorded(command), { written += it }, { hint = it }, { clock })
+
+        val first = on("sudo -i")
+        first.output("Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.\r\r\n")
+        first.output("\rjoao@127.0.0.1's password: ")
+        assertTrue(written.isEmpty())
+        assertEquals(Outcome.Sent, first.send())
+        first.output("\r\n")
+        first.output(shell)
+        clock += 2_000
+        assertEquals(Outcome.Sent, first.elevate())
+        first.output("sudo -i\r\n\u001B[?2004l\r")
+        first.output(
+            "\r\nWe trust you have received the usual lecture from the local System\r\nAdministrator.\r\n\r\n" +
+                "For security reasons, the password you type will not be visible.\r\n\r\n[sudo] password for joao: ",
+        )
+        first.output("\r\n")
+        first.output("web:~# \u001B[6n")
+        assertEquals(listOf("login-pw\r", "sudo -i\r", "sudo-pw\r"), written)
+        assertNull(hint)
+
+        written.clear()
+        val again = on("su -")
+        again.output("\rjoao@127.0.0.1's password: ")
+        again.output("\r\n")
+        again.output("Permission denied, please try again.\r\r\n\rjoao@127.0.0.1's password: ")
+        assertEquals(listOf("login-pw\r"), written)
+        assertEquals(Kind.Login, hint)
+        clock += 2_000
+        assertEquals(Outcome.NoSecret, again.send())
+        again.sendTyped("right")
+        again.output("\r\n$shell")
+        clock += 2_000
+        assertEquals(Outcome.Sent, again.elevate())
+        again.output("su -\r\n\u001B[?2004l\r")
+        again.output("Password: ")
+        assertEquals(listOf("login-pw\r", "right\r", "su -\r", "sudo-pw\r"), written)
+    }
 }
