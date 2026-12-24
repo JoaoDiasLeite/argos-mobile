@@ -270,7 +270,9 @@ object Chats {
     }
 
     // What the screen showed, so that it can be shown again. The conversation itself is the CLI's.
-    private fun file(ctx: Context, id: String) = File(File(ctx.filesDir, "chats").apply { mkdirs() }, "$id.json")
+    internal fun folder(ctx: Context) = File(ctx.filesDir, "chats").apply { mkdirs() }
+
+    private fun file(ctx: Context, id: String) = File(folder(ctx), "$id.json")
 
     /** The files of the conversations, one thing at a time and in order, off the main thread. */
     private val disk = Executors.newSingleThreadExecutor()

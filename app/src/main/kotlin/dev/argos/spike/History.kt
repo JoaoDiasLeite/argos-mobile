@@ -52,6 +52,18 @@ object History {
         save(ctx)
     }
 
+    /** Adds the chats of a backup that are not here, by age, and answers with the ids of those that fit. */
+    fun restore(ctx: Context, records: List<ChatRecord>): Set<String> {
+        val have = list.map { it.id }.toSet()
+        // What is here is not pushed out by what comes back.
+        val added = records.filter { it.id !in have }.sortedByDescending { it.lastUsed }.take((LIMIT - list.size).coerceAtLeast(0))
+        val all = (list + added).sortedByDescending { it.lastUsed }
+        list.clear()
+        list += all
+        save(ctx)
+        return added.map { it.id }.toSet()
+    }
+
     fun remove(ctx: Context, id: String) {
         list.removeAll { it.id == id }
         Chats.forget(ctx, id)

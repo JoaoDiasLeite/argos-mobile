@@ -49,6 +49,9 @@ class Host(
     val setLanguage: (String) -> Unit,
     /** Lets the user pick a file exported by the desktop Argos; ProfileImport holds what comes of it. */
     val importProfile: () -> Unit,
+    /** Asks where to save a backup, or which one to put back; Backup holds what comes of it. */
+    val makeBackup: () -> Unit,
+    val pickBackup: () -> Unit,
 )
 
 val LocalHost = staticCompositionLocalOf<Host> { error("no host") }

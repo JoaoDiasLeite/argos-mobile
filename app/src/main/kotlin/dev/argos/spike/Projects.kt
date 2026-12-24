@@ -54,6 +54,15 @@ object Projects {
         return project
     }
 
+    /** The project a backup calls [project]: the one with the same folder, or [project] itself, added. */
+    fun restore(ctx: Context, project: Project): Project {
+        list.firstOrNull { it.path == project.path }?.let { return it }
+        val added = if (list.none { it.id == project.id }) project else project.copy(id = UUID.randomUUID().toString())
+        list += added
+        save(ctx)
+        return added
+    }
+
     fun rename(ctx: Context, project: Project, name: String) {
         val index = list.indexOfFirst { it.id == project.id }
         if (index < 0 || name.isBlank()) return

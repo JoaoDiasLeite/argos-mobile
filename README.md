@@ -67,6 +67,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
   Argos and brings its servers (address, port, user name) and, on request, the
   appearance. It never opens the file's secrets: no password or key travels.
+- **Backup**: Settings writes the projects, the conversations and the servers to one
+  `.tar.gz`, with the projects' files if you want them (all but `node_modules`), and puts
+  one back: it adds what the phone does not have and replaces nothing. Accounts, passwords,
+  the SSH key, terminal chats and the CLIs' own memory of a conversation are not in it.
 - **Settings**: appearance (mode, density, the desktop app's thirty palettes), language,
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
