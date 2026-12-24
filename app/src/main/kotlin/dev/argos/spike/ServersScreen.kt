@@ -1,5 +1,7 @@
 package dev.argos.spike
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -154,7 +156,13 @@ fun ServerScreen(server: Server) {
             Nav.open(Sessions.openServer(context, server, null, server.name))
         }
         Helper(
-            stringResource(if (server.useKey) R.string.srv_connect_key_helper else R.string.srv_connect_password_helper),
+            stringResource(
+                when {
+                    server.useKey -> R.string.srv_connect_key_helper
+                    Secrets.has(context, server.id, Secrets.Slot.Login) -> R.string.srv_connect_saved_helper
+                    else -> R.string.srv_connect_password_helper
+                },
+            ),
             Modifier.padding(top = 8.dp),
         )
         GhostButton(
@@ -206,6 +214,14 @@ fun ServerEditScreen(existing: Server?) {
     var favourite by rememberSaveable { mutableStateOf(existing?.favourite ?: false) }
     var production by rememberSaveable { mutableStateOf(existing?.production ?: false) }
     var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
+    var elevation by rememberSaveable { mutableStateOf(existing?.sudo ?: Elevation.Ask) }
+    var elevateCommand by rememberSaveable { mutableStateOf(Servers.elevateCommand(existing?.elevateCommand)) }
+    // Passwords stay out of the saved state, which Android may write to disk.
+    var password by remember { mutableStateOf("") }
+    var sudoPassword by remember { mutableStateOf("") }
+    var passwordSaved by remember { mutableStateOf(existing != null && Secrets.has(context, existing.id, Secrets.Slot.Login)) }
+    var sudoSaved by remember { mutableStateOf(existing != null && Secrets.has(context, existing.id, Secrets.Slot.Elevation)) }
+    val notKept = stringResource(R.string.srv_error_keystore)
     var error by remember { mutableStateOf<String?>(null) }
     val badAddress = stringResource(R.string.srv_error_address)
     val badUser = stringResource(R.string.srv_error_user)
@@ -243,7 +259,44 @@ fun ServerEditScreen(existing: Server?) {
             Segmented(
                 listOf(stringResource(R.string.srv_auth_key), stringResource(R.string.srv_auth_password)),
                 if (useKey) 0 else 1,
-            ) { useKey = it == 0 }
+            ) {
+                useKey = it == 0
+                // As on the desktop: with a password, sudo most often takes the same one.
+                if (useKey && elevation == Elevation.Login) elevation = Elevation.Ask
+                if (!useKey && elevation == Elevation.Ask) elevation = Elevation.Login
+            }
+        }
+        if (!useKey) {
+            SecretField(
+                stringResource(R.string.srv_password), stringResource(R.string.srv_password_helper),
+                password, passwordSaved, onChange = { password = it }, onForget = { passwordSaved = false },
+            )
+        }
+        val sudoChoices = if (useKey) listOf(Elevation.Other, Elevation.Ask) else Elevation.entries.toList()
+        Field(stringResource(R.string.srv_elevation), helper = stringResource(R.string.srv_elevation_helper)) {
+            Segmented(
+                sudoChoices.map {
+                    stringResource(
+                        when (it) {
+                            Elevation.Login -> R.string.srv_elevation_login
+                            Elevation.Other -> R.string.srv_elevation_other
+                            Elevation.Ask -> R.string.srv_elevation_ask
+                        },
+                    )
+                },
+                sudoChoices.indexOf(elevation).coerceAtLeast(0),
+            ) { elevation = sudoChoices[it] }
+        }
+        if (elevation == Elevation.Other) {
+            SecretField(
+                stringResource(R.string.srv_elevation_password), stringResource(R.string.srv_password_helper),
+                sudoPassword, sudoSaved, onChange = { sudoPassword = it }, onForget = { sudoSaved = false },
+            )
+        }
+        Field(stringResource(R.string.srv_elevate_command)) {
+            Segmented(Servers.ELEVATE_COMMANDS, Servers.ELEVATE_COMMANDS.indexOf(elevateCommand)) {
+                elevateCommand = Servers.ELEVATE_COMMANDS[it]
+            }
         }
         Column {
             Hairline()
@@ -275,14 +328,47 @@ fun ServerEditScreen(existing: Server?) {
             if (error == null && number != null) {
                 val server = Server(
                     existing?.id ?: UUID.randomUUID().toString(), name.trim().ifBlank { address }, address, number,
-                    user, useKey, favourite, production, notes.trim(),
+                    user, useKey, favourite, production, notes.trim(), elevation, elevateCommand,
                 )
                 Servers.save(context, server)
+                val kept = keep(context, server, Secrets.Slot.Login, !useKey, password, passwordSaved) and
+                    keep(context, server, Secrets.Slot.Elevation, elevation == Elevation.Other, sudoPassword, sudoSaved)
+                if (!kept) Toast.makeText(context, notKept, Toast.LENGTH_LONG).show()
                 Nav.pop()
                 if (existing == null) Nav.push(Route.ServerDetail(server.id))
             }
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** Writes one password of the form, or forgets it. False when it could not be saved. */
+private fun keep(context: Context, server: Server, slot: Secrets.Slot, used: Boolean, typed: String, keepOld: Boolean): Boolean {
+    if (used && typed.isNotEmpty()) return Secrets.put(context, server.id, slot, typed)
+    if (!used || !keepOld) Secrets.forget(context, server.id, slot)
+    return true
+}
+
+/** A password of a server. One already saved is never shown: only replaced or forgotten. */
+@Composable
+private fun SecretField(
+    label: String,
+    helper: String,
+    value: String,
+    saved: Boolean,
+    onChange: (String) -> Unit,
+    onForget: () -> Unit,
+) {
+    Field(label, helper = helper) {
+        Column {
+            TextInput(
+                value, onChange, stringResource(if (saved) R.string.srv_password_saved else R.string.srv_password_hint),
+                Modifier.fillMaxWidth(), secret = true,
+            )
+            if (saved) {
+                GhostButton(stringResource(R.string.srv_password_forget), Modifier.fillMaxWidth().padding(top = 8.dp), danger = true, onClick = onForget)
+            }
+        }
     }
 }
 

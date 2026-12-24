@@ -12,26 +12,51 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
 
-/** An SSH server. Argos keeps where it is and who to sign in as, never a password. */
+/** Which password answers sudo on a server: the login's, one of its own, or whichever the user types. */
+enum class Elevation(val id: String) {
+    Login("login"), Other("other"), Ask("none");
+
+    companion object {
+        fun byId(id: String?): Elevation? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** An SSH server: where it is and who to sign in as. Its passwords, when saved, are in [Secrets]. */
 data class Server(
     val id: String,
     val name: String,
     val host: String,
     val port: Int,
     val user: String,
-    /** True: sign in with the phone's key. False: SSH asks for the password when connecting. */
+    /** True: sign in with the phone's key. False: with a password, saved or asked for by SSH. */
     val useKey: Boolean,
     val favourite: Boolean,
     val production: Boolean,
     val notes: String,
+    /** As chosen; null takes the default of the sign-in. See [sudo]. */
+    val elevation: Elevation? = null,
+    val elevateCommand: String = Servers.ELEVATE_COMMANDS.first(),
 ) {
     val address: String get() = "$user@$host:$port"
+
+    /** The choice in force: a server signed in to with a key has no login password to reuse. */
+    val sudo: Elevation
+        get() = when {
+            elevation == null -> if (useKey) Elevation.Ask else Elevation.Login
+            elevation == Elevation.Login && useKey -> Elevation.Ask
+            else -> elevation
+        }
 }
 
 enum class ServerState { Untested, Checking, Reachable, Failed }
 
 object Servers {
     const val KEY_PATH = "/root/.ssh/id_ed25519"
+
+    /** What Elevate may type. A fixed list, as on the desktop: it goes into a remote shell. */
+    val ELEVATE_COMMANDS = listOf("sudo -i", "sudo su -", "su -")
+
+    fun elevateCommand(text: String?): String = text?.takeIf { it in ELEVATE_COMMANDS } ?: ELEVATE_COMMANDS.first()
 
     /** What makes sure the SSH client exists before it is used. Installed once, on first use. */
     private const val NEED_SSH = "command -v ssh >/dev/null 2>&1 || apk add --no-cache openssh"
@@ -57,6 +82,7 @@ object Servers {
                     o.getString("id"), o.getString("name"), o.getString("host"), o.optInt("port", 22),
                     o.getString("user"), o.optBoolean("useKey", true), o.optBoolean("favourite"),
                     o.optBoolean("production"), o.optString("notes"),
+                    Elevation.byId(o.optString("elevation")), elevateCommand(o.optString("elevateCommand")),
                 )
             }
         } catch (_: Exception) {
@@ -72,6 +98,11 @@ object Servers {
 
     fun save(ctx: Context, server: Server) {
         val index = list.indexOfFirst { it.id == server.id }
+        // A saved password belongs to one login on one machine. It does not follow the name
+        // to another address, which an imported file could otherwise make it do.
+        if (index >= 0 && list[index].address != server.address) Secrets.forget(ctx, server.id)
+        if (server.useKey) Secrets.forget(ctx, server.id, Secrets.Slot.Login)
+        if (server.sudo != Elevation.Other) Secrets.forget(ctx, server.id, Secrets.Slot.Elevation)
         if (index < 0) list += server else list[index] = server
         states.remove(server.id)
         store(ctx)
@@ -79,8 +110,32 @@ object Servers {
 
     fun remove(ctx: Context, server: Server) {
         list.removeAll { it.id == server.id }
+        Secrets.forget(ctx, server.id)
         states.remove(server.id)
         store(ctx)
+    }
+
+    /** The saved passwords of a server, looked up each time: it may be edited while its terminal is open. */
+    fun secrets(ctx: Context, id: String): SecretSource = object : SecretSource {
+        private val app = ctx.applicationContext
+        override fun login() = Secrets.get(app, id, Secrets.Slot.Login)
+        override fun elevation() = when (byId(id)?.sudo) {
+            Elevation.Login -> login()
+            Elevation.Other -> Secrets.get(app, id, Secrets.Slot.Elevation)
+            else -> null
+        }
+        override fun elevateCommand() = Servers.elevateCommand(byId(id)?.elevateCommand)
+    }
+
+    /** Keeps what was typed for [kind] in the place it is read from next time. */
+    fun saveSecret(ctx: Context, server: Server, kind: SecretPrompt.Kind, secret: String) {
+        val slot = when {
+            kind == SecretPrompt.Kind.Login -> Secrets.Slot.Login
+            server.sudo == Elevation.Login -> Secrets.Slot.Login
+            else -> Secrets.Slot.Elevation
+        }
+        if (slot == Secrets.Slot.Elevation && server.sudo != Elevation.Other) save(ctx, server.copy(elevation = Elevation.Other))
+        Secrets.put(ctx, server.id, slot, secret)
     }
 
     /** Only what an address or a user name is made of: these go on a command line. */
@@ -157,7 +212,8 @@ object Servers {
             array.put(
                 JSONObject().put("id", it.id).put("name", it.name).put("host", it.host).put("port", it.port)
                     .put("user", it.user).put("useKey", it.useKey).put("favourite", it.favourite)
-                    .put("production", it.production).put("notes", it.notes),
+                    .put("production", it.production).put("notes", it.notes)
+                    .put("elevation", it.elevation?.id).put("elevateCommand", it.elevateCommand),
             )
         }
         prefs(ctx).edit().putString("servers", array.toString()).apply()

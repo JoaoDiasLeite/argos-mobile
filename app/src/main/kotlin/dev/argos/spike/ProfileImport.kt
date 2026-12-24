@@ -114,6 +114,8 @@ object ProfileImport {
                 favourite = o.optBoolean("favorite"),
                 production = o.optBoolean("production"),
                 notes = o.optString("notes").take(2000),
+                elevation = Elevation.byId(o.optString("elevation")),
+                elevateCommand = Servers.elevateCommand(o.optString("elevateCommand")),
             )
         }
         val ui = profile.optJSONObject("json")?.optJSONObject("config.json")?.optJSONObject("ui")
@@ -130,7 +132,11 @@ object ProfileImport {
         what.servers.forEach { server ->
             // What was set on the phone stays: only the address and the name follow the desktop.
             val mine = Servers.byId(server.id)
-            Servers.save(ctx, if (mine == null) server else server.copy(useKey = mine.useKey, favourite = mine.favourite))
+            Servers.save(ctx, if (mine == null) server else server.copy(
+                useKey = mine.useKey, favourite = mine.favourite,
+                elevation = mine.elevation ?: server.elevation,
+                elevateCommand = if (mine.elevation != null) mine.elevateCommand else server.elevateCommand,
+            ))
         }
         if (appearance) {
             what.mode?.let { Settings.themeMode.value = it }

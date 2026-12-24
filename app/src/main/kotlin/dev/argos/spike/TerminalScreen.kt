@@ -105,10 +105,36 @@ fun SessionScreen(session: Session) {
     var confirmEnd by remember { mutableStateOf(false) }
     // The phone's file picker is over the screen: the keyboard it sends away is not put away.
     var picking by remember { mutableStateOf(false) }
+    // The password bar was closed: the keys stay until the server asks anew.
+    var unasked by remember { mutableStateOf(false) }
+    // The sheets for sending the password: write one, or confirm typing the saved one with no prompt in sight.
+    var writing by remember { mutableStateOf(false) }
+    var forcing by remember { mutableStateOf(false) }
     val exit = pty.exitStatus
     // A sheet may hold a text field of its own, which then has the keyboard.
-    val sheet = menu || adding || renaming || confirmEnd || picking
+    val sheet = menu || adding || renaming || confirmEnd || picking || writing || forcing
     val typing = direct && exit == null
+    // The keyboard may come and go as the screen opens, and a sheet's own closes a moment
+    // after the sheet: neither is the user putting it away.
+    var settling by remember { mutableStateOf(true) }
+    var opening by remember { mutableStateOf(true) }
+    LaunchedEffect(sheet) {
+        if (sheet) {
+            settling = true
+        } else if (settling) {
+            delay(if (opening) 1500 else 500)
+            opening = false
+            if (!keyboardUp && !panel && !lowered) kick++
+            settling = false
+        }
+    }
+    val asked = pty.asking != null
+    // Over the bar of the terminals, and the key row goes while it is there.
+    val passwordBar = asked && !unasked && exit == null
+    LaunchedEffect(asked) {
+        // The panel leaves no key row for the password bar to stand in for.
+        if (asked) panel = false else unasked = false
+    }
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
     val untitledChat = stringResource(R.string.chat_untitled)
@@ -135,6 +161,7 @@ fun SessionScreen(session: Session) {
     fun press(code: Int, modifier: Int = 0, fromKeyboard: Boolean = false) {
         if (!pty.usable) return
         if (!fromKeyboard) touched++
+        pty.secrets?.userTyped()
         val mods = modifier or held()
         when {
             code == VTermKey.ENTER && mods == 0 -> {
@@ -149,6 +176,7 @@ fun SessionScreen(session: Session) {
 
     fun typePoint(point: Int, modifier: Int = 0) {
         if (!pty.usable) return
+        pty.secrets?.userTyped()
         val mods = modifier or held()
         // Ctrl and a letter is an order to the program, and ends the line being written.
         if (mods == 0) line.appendCodePoint(point) else line.setLength(0)
@@ -164,6 +192,7 @@ fun SessionScreen(session: Session) {
     fun control(letter: Char) {
         touched++
         line.setLength(0)
+        pty.secrets?.userTyped()
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
         release()
     }
@@ -171,9 +200,27 @@ fun SessionScreen(session: Session) {
     fun paste(text: String) {
         if (pty.usable && text.isNotEmpty()) {
             touched++
+            pty.secrets?.userTyped()
             line.append(text)
             pty.emulator.pasteText(text)
         }
+    }
+
+    /** Sends the password: the saved one at once, or a sheet to write it in. */
+    fun password(force: Boolean = false) {
+        if (!pty.usable) return
+        touched++
+        when (pty.secrets?.send(force)) {
+            SecretResponder.Outcome.NoSecret -> writing = true
+            SecretResponder.Outcome.NoPrompt -> forcing = true
+            else -> Unit
+        }
+    }
+
+    fun elevate() {
+        if (!pty.usable) return
+        touched++
+        pty.secrets?.elevate()
     }
 
     // A file brought in lands in a hidden folder of the session's project, and its
@@ -309,7 +356,7 @@ fun SessionScreen(session: Session) {
                     },
                     // The keyboard closed by its own key or by Back leaves the bars at the bottom.
                     onImeVisibilityChanged = { visible ->
-                        if (!visible && keyboardUp && typing && !panel && !sheet) lowered = true
+                        if (!visible && keyboardUp && typing && !panel && !sheet && !settling) lowered = true
                         keyboardUp = visible
                     },
                     onSelectionControllerAvailable = { touch.selection = it },
@@ -332,6 +379,7 @@ fun SessionScreen(session: Session) {
         Hairline()
 
         Column(Modifier.fillMaxWidth().background(c.bg1)) {
+            if (passwordBar) PasswordBar(onClose = { unasked = true }) { password() }
             // Back, the open terminals, a new one, and the keyboard or the panel.
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
@@ -399,6 +447,9 @@ fun SessionScreen(session: Session) {
                             }
                         }
                     }
+                }
+                if (session.server != null && !session.serverCli && exit == null) {
+                    BarButton(Icons.Elevate, stringResource(R.string.key_elevate)) { elevate() }
                 }
                 Box {
                     BarButton(Icons.Plus, stringResource(R.string.session_new)) { adding = !adding }
@@ -495,7 +546,7 @@ fun SessionScreen(session: Session) {
                         lowered = true
                     },
                 )
-            } else {
+            } else if (!passwordBar) {
                 // What a phone keyboard lacks, in one row that scrolls sideways.
                 val pasteLabel = stringResource(R.string.key_paste)
                 val snippetsLabel = stringResource(R.string.panel_snippets)
@@ -555,6 +606,7 @@ fun SessionScreen(session: Session) {
                             .background(c.accent)
                             .clickable(role = Role.Button) {
                                 if (pty.usable) {
+                                    pty.secrets?.userTyped()
                                     if (draft.isNotEmpty()) pty.emulator.pasteText(draft)
                                     nameFrom(draft)
                                     pty.emulator.dispatchKey(0, VTermKey.ENTER)
@@ -585,6 +637,13 @@ fun SessionScreen(session: Session) {
                     direct = !direct
                 }
             }
+            // For a prompt the app does not recognise, where the password bar does not show.
+            if (exit == null && session.server != null && !session.serverCli) {
+                MenuRow(stringResource(R.string.key_password)) {
+                    menu = false
+                    password()
+                }
+            }
             if (session.canRestart) {
                 MenuRow(stringResource(R.string.session_restart)) {
                     menu = false
@@ -599,6 +658,26 @@ fun SessionScreen(session: Session) {
                 menu = false
                 if (exit == null) confirmEnd = true else close()
             }
+        }
+    }
+    if (writing) {
+        val kind = pty.secrets?.asking()
+        PasswordSheet(session.server?.name.orEmpty(), canSave = kind != null, onDismiss = { writing = false }) { text, save ->
+            writing = false
+            pty.secrets?.sendTyped(text)
+            val server = Servers.byId(session.server?.id)
+            if (save && kind != null && server != null) Servers.saveSecret(context, server, kind, text)
+        }
+    }
+    if (forcing) {
+        ConfirmSheet(
+            stringResource(R.string.password_no_prompt_title),
+            stringResource(R.string.password_no_prompt_body),
+            stringResource(R.string.password_no_prompt_do),
+            onDismiss = { forcing = false },
+        ) {
+            forcing = false
+            password(force = true)
         }
     }
     if (renaming) {
@@ -647,6 +726,28 @@ fun RenameSheet(title: String, current: String, onDismiss: () -> Unit, onSave: (
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
             enabled = text.isNotBlank(),
         ) { onSave(text) }
+    }
+}
+
+/** Asks for a server's password, to type it into its terminal and, if wanted, to save it. */
+@Composable
+private fun PasswordSheet(server: String, canSave: Boolean, onDismiss: () -> Unit, onSend: (String, Boolean) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var save by remember { mutableStateOf(false) }
+    Sheet(stringResource(R.string.password_title, server), onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            TextInput(text, { text = it }, stringResource(R.string.srv_auth_password), Modifier.fillMaxWidth(), secret = true)
+            if (canSave) {
+                SettingRow(stringResource(R.string.password_save)) {
+                    Toggle(save, stringResource(R.string.password_save)) { save = it }
+                }
+            } else {
+                Helper(stringResource(R.string.password_no_enter), Modifier.padding(top = 8.dp))
+            }
+            PrimaryButton(
+                stringResource(R.string.password_send), Modifier.fillMaxWidth().padding(top = 16.dp), enabled = text.isNotEmpty(),
+            ) { onSend(text, save) }
+        }
     }
 }
 
@@ -711,6 +812,43 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
+    }
+}
+
+/**
+ * Shows over the bar of the terminals while the server asks for a password, with the key
+ * row gone. It is exactly as tall as that row: a change of the terminal's size makes the
+ * program in it draw its whole screen again.
+ */
+@Composable
+private fun PasswordBar(onClose: () -> Unit, onSend: () -> Unit) {
+    val c = LocalArgos.current
+    val close = stringResource(R.string.action_close)
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).background(c.accentDim).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Key, null, tint = c.accent, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(R.string.password_asked),
+            color = c.text0,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        Box(
+            Modifier
+                .height(40.dp)
+                .clip(ControlShape)
+                .background(c.accent)
+                .clickable(role = Role.Button, onClick = onSend)
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.password_send), color = c.onAccent, fontSize = 14.sp, maxLines = 1)
+        }
+        FlatIcon(Icons.Close, close, onClose)
     }
 }
 

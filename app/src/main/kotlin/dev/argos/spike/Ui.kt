@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -171,6 +175,8 @@ fun TextInput(
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalize: Boolean = true,
     leading: ImageVector? = null,
+    /** A password: drawn as dots, and kept out of the keyboard's suggestions. */
+    secret: Boolean = false,
 ) {
     val c = LocalArgos.current
     val style = TextStyle(
@@ -188,10 +194,12 @@ fun TextInput(
             .border(1.dp, c.border, SurfaceShape),
         textStyle = style,
         singleLine = singleLine,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         cursorBrush = SolidColor(c.accent),
         keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType,
-            capitalization = if (capitalize && !mono && keyboardType == KeyboardType.Text) {
+            keyboardType = if (secret) KeyboardType.Password else keyboardType,
+            autoCorrectEnabled = if (secret) false else null,
+            capitalization = if (!secret && capitalize && !mono && keyboardType == KeyboardType.Text) {
                 KeyboardCapitalization.Sentences
             } else {
                 KeyboardCapitalization.None
@@ -596,10 +604,16 @@ fun Sheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalArgos.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // The window reaches the screen's edges, so that the sheet itself stands on the keyboard:
+    // left to the system, the keyboard covers the buttons under a sheet's text field.
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
+                .imePadding()
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.BottomCenter,
         ) {
@@ -610,6 +624,7 @@ fun Sheet(
                     .background(c.bg1)
                     .border(1.dp, c.border, SheetShape)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .navigationBarsPadding()
                     .padding(bottom = 16.dp),
             ) {
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {

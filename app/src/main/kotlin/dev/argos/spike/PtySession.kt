@@ -30,8 +30,24 @@ class PtySession(
     cwd: String,
     foreground: Color,
     background: Color,
+    /** The server whose passwords may be typed here, and whether a CLI runs on it. Null for anything local. */
+    server: Server? = null,
+    serverCli: Boolean = false,
     private val onExit: () -> Unit = {},
 ) {
+    /** What the server clearly asks for now: it lights the Password button. */
+    var asking by mutableStateOf<SecretPrompt.Kind?>(null)
+        private set
+
+    /** Null for anything but a server's terminal. */
+    val secrets: SecretResponder? = server?.let {
+        SecretResponder(
+            it.user, it.host, serverCli, Servers.secrets(context, it.id),
+            write = { text -> send(text.toByteArray()) },
+            onHint = { kind -> Background.main { asking = kind } },
+        )
+    }
+
     /** Null while the program runs; its exit status afterwards. */
     var exitStatus by mutableStateOf<Int?>(null)
         private set
@@ -82,6 +98,7 @@ class PtySession(
                     if (n < 0) break
                     watchModes(buffer, n)
                     emulator.writeInput(buffer, 0, n)
+                    secrets?.output(String(buffer, 0, n, Charsets.UTF_8))
                     // A program that resets the terminal, or its colours, leaves the
                     // emulator painting black again behind every cell.
                     if (coloursReset) {
@@ -97,6 +114,7 @@ class PtySession(
             val status = Pty.waitFor(pid)
             Background.main {
                 exitStatus = status
+                asking = null
                 onExit()
             }
         }
