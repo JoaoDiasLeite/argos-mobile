@@ -80,6 +80,7 @@
     <string name="talk_close">Close conversation</string>
     <string name="talk_denied">Some steps were not allowed here. Turn on “May change files” in the menu, or continue in the terminal, where it asks before each step.</string>
     <string name="talk_fresh">Claude Code no longer has this conversation. It starts again here, without what was said above.</string>
+    <string name="talk_copy_code">Copy the code</string>
     <string name="chat_open">Conversations</string>
     <string name="set_chats">Chats</string>
     <string name="set_chat_form">Claude Code opens as</string>

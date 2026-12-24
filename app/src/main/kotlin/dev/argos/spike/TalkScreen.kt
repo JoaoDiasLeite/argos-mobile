@@ -29,16 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role as A11yRole
@@ -196,26 +191,7 @@ private fun Bubble(message: Msg) {
             }
         }
         Role.Assistant -> SelectionContainer {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Odd pieces sit between ``` fences: code, drawn as the terminal would.
-                message.text.split("```").forEachIndexed { index, piece ->
-                    if (index % 2 == 1) {
-                        Text(
-                            piece.substringAfter('\n', piece).trimEnd(),
-                            color = TerminalColors.foreground,
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(TerminalColors.background, SurfaceShape)
-                                .padding(10.dp),
-                        )
-                    } else if (piece.isNotBlank()) {
-                        Text(inline(piece.trim('\n'), c.bg2), color = c.text0, fontSize = 15.sp, lineHeight = 22.sp)
-                    }
-                }
-            }
+            MarkdownText(message.text)
         }
         Role.Tool -> Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Tool, null, tint = c.text2, modifier = Modifier.size(13.dp))
@@ -239,31 +215,5 @@ private fun Bubble(message: Msg) {
                 Text(message.text, color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
             }
         }
-    }
-}
-
-/** The little Markdown an answer leans on: **bold** and `code`. The rest stays as written. */
-private fun inline(text: String, codeBackground: Color): AnnotatedString = buildAnnotatedString {
-    var i = 0
-    while (i < text.length) {
-        if (text.startsWith("**", i)) {
-            val end = text.indexOf("**", i + 2)
-            if (end > i + 2 && '\n' !in text.substring(i, end)) {
-                withStyle(SpanStyle(fontWeight = Bold)) { append(text.substring(i + 2, end)) }
-                i = end + 2
-                continue
-            }
-        } else if (text[i] == '`') {
-            val end = text.indexOf('`', i + 1)
-            if (end > i + 1 && '\n' !in text.substring(i, end)) {
-                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground, fontSize = 13.sp)) {
-                    append(text.substring(i + 1, end))
-                }
-                i = end + 1
-                continue
-            }
-        }
-        append(text[i])
-        i++
     }
 }
