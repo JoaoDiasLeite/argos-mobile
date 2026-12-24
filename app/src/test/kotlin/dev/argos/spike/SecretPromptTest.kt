@@ -236,10 +236,13 @@ class SecretResponderTest {
         "[0] 0:sudo*          \"web\" 18:37 24-Dec-26$e(B$e[m$e[?12l$e[?25h$e[23;27H"
     private val status = "$e[?25l$e[30m$e[42m$e[24;1H[0] 0:sudo*          \"web\" 18:38 24-Dec-26$e(B$e[m$e[?12l$e[?25h$e[23;27H"
 
+    // The same line painted from where the cursor is, one row down: what it does when only the clock changed.
+    private val clockTick = "$e[?25l$e[30m$e[42m\r\n[0] 0:sudo*          \"web\" 18:39 24-Dec-26$e(B$e[m$e[?12l$e[?25h$e[23;27H"
+
     @Test
     fun aPromptOutlivesWhatTmuxPaintsAroundIt() {
         val t = terminal()
-        (asks + repaint + status + status).forEach {
+        (asks + clockTick + repaint + status + clockTick).forEach {
             t.output(it)
             clock += 15_000
         }

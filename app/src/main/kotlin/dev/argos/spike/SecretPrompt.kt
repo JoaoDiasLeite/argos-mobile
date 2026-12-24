@@ -19,6 +19,9 @@ object SecretPrompt {
 
     private const val MAX_COLUMN = 1000
 
+    /** The row the cursor was on before a [redraw]. */
+    const val HERE = 1_000_000
+
     // OSC, CSI, the string escapes, then any other escape. An unfinished one at the
     // end of a read is left alone, and goes once the next read completes it.
     private val ESCAPES = Regex(
@@ -58,11 +61,14 @@ object SecretPrompt {
      * null when it is not one. tmux paints its status line, and at times every line,
      * under a prompt that is still waiting, and then puts the cursor back: what was
      * written last is not what the cursor is on. Anything not known here gives null.
+     *
+     * It may start by moving from where the cursor was, at column [from]: that row's
+     * number is not known, so it and those under it count from [HERE].
      */
-    fun redraw(chunk: String): Redraw? {
+    fun redraw(chunk: String, from: Int = 1): Redraw? {
         val rows = HashMap<Int, StringBuilder>()
-        var row = 0
-        var column = 1
+        var row = HERE
+        var column = from
         fun line() = rows.getOrPut(row) { StringBuilder() }
         fun put(at: Int, char: Char) {
             val line = line()
@@ -76,11 +82,11 @@ object SecretPrompt {
                 i++
                 when {
                     char == '\r' -> column = 1
-                    char == '\n' -> if (row == 0) return null else row++
+                    char == '\n' -> row++
                     char == '\b' -> column = maxOf(1, column - 1)
                     char == '\t' -> return null
                     char < ' ' || char == '\u007F' -> Unit
-                    row == 0 || column > MAX_COLUMN -> return null
+                    column > MAX_COLUMN -> return null
                     else -> put(column++, char)
                 }
                 continue
@@ -108,19 +114,19 @@ object SecretPrompt {
                     column = 1
                 }
                 'K' -> {
-                    if (row == 0 || column > MAX_COLUMN) return null
+                    if (column > MAX_COLUMN) return null
                     if (first != 1) line().setLength(minOf(line().length, column - 1))
                     if (first != 0) for (at in 1..column) put(at, ' ')
                 }
                 'X' -> {
-                    if (row == 0 || column + first > MAX_COLUMN) return null
+                    if (column + first > MAX_COLUMN) return null
                     for (at in column until column + maxOf(1, first)) put(at, ' ')
                 }
                 'm', 'h', 'l', 'q' -> Unit
                 else -> return null
             }
         }
-        if (row == 0) return null
+        if (row >= HERE) return null
         return Redraw(rows[row]?.toString().orEmpty().take(column - 1), column, row, rows.keys)
     }
 
@@ -218,13 +224,14 @@ class SecretResponder(
     }
 
     private fun read(text: String) {
-        val redraw = SecretPrompt.redraw(text)
+        val column = SecretPrompt.lastLine(tail).length + 1
+        val redraw = SecretPrompt.redraw(text, column)
         if (redraw == null) {
             tail = SecretPrompt.append(tail, text)
         } else {
             // Written elsewhere, on one line at most, and the cursor put back after the prompt.
-            val aside = redraw.row !in redraw.rows && redraw.rows.size <= 1 &&
-                redraw.column == SecretPrompt.lastLine(tail).length + 1
+            val aside = redraw.row !in redraw.rows && SecretPrompt.HERE !in redraw.rows &&
+                redraw.rows.size <= 1 && redraw.column == column
             if (aside && current() != null) return
             // Right after an answer the prompt still on the screen is the old one.
             tail = SecretPrompt.append(tail, text + "\n" + if (tooSoon()) "" else redraw.text)
