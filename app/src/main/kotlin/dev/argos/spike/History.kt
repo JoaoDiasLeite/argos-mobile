@@ -55,6 +55,7 @@ object History {
     fun remove(ctx: Context, id: String) {
         list.removeAll { it.id == id }
         Chats.forget(ctx, id)
+        Attention.clear(ctx, id)
         save(ctx)
     }
 

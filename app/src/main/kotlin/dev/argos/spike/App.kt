@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -126,6 +127,9 @@ fun ArgosApp() {
     val c = LocalArgos.current
     Nav.start()
     BackHandler(enabled = Nav.stack.isNotEmpty()) { Nav.pop() }
+    val context = LocalContext.current
+    val shown = Attention.shown()
+    LaunchedEffect(shown) { if (shown != null) Attention.clear(context, shown) }
 
     if (Setup.claudeVersion == null) {
         OnboardingScreen()

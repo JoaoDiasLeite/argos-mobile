@@ -250,7 +250,7 @@
     <string name="upd_test_build">Versão de teste: as atualizações chegam com cada nova versão.</string>
     <string name="set_sessions">Sessões</string>
     <string name="set_background">Manter as sessões em segundo plano</string>
-    <string name="set_background_hint">Ativo enquanto um chat corre. O Android mostra uma notificação.</string>
+    <string name="set_background_hint">Ativo enquanto um chat corre. O Android mostra uma notificação para isso, e outra quando um chat precisa de ti.</string>
     <string name="set_notifications">Notificações</string>
     <string name="set_notifications_on">Permitidas</string>
     <string name="set_notifications_off">Não permitidas</string>
@@ -304,6 +304,11 @@
     <string name="notif_channel">Trabalho em curso</string>
     <string name="notif_sessions">Chats em execução: %1$d</string>
     <string name="notif_setup">A instalar</string>
+    <string name="attn_channel">Chats que precisam de ti</string>
+    <string name="attn_done">A resposta está pronta</string>
+    <string name="attn_denied">Alguns passos não foram permitidos</string>
+    <string name="attn_failed">Parou com um erro</string>
+    <string name="attn_waiting">À tua espera</string>
     <string name="upd_idle">As atualizações vêm do GitHub Releases.</string>
     <string name="upd_checking">A procurar atualizações…</string>
     <string name="upd_none">Atualizado</string>
