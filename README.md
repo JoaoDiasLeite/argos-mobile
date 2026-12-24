@@ -15,7 +15,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Home**: write what to do, pick the project, the CLI and the account, and start.
   Below it: what needs you, what is running, where you left off. A chat that ends its turn
   while you are elsewhere is there, and in a notification with its name and why, until
-  you open it.
+  you open it. In a terminal this is read off the title the CLI gives it, which Claude Code
+  and Codex change when they stop, to ask something or because they are done.
 - **Chat**: the open chats and the earlier ones, in one of two forms. With Claude Code
   a chat is by default a **conversation**: messages and answers as in a chat app, with
   Claude Code run behind it once per message (`claude -p`, resumed by session id), on
