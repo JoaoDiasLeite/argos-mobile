@@ -65,10 +65,15 @@ class AppActivity : ComponentActivity() {
         follow(intent)
     }
 
-    /** Goes where a tapped notification points. Started again from the recent apps, the same intent means nothing. */
+    /** Goes where a tapped notification points, or takes what another app shared. Started again from the recent apps, the same intent means nothing. */
     private fun follow(intent: Intent?) {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         Attention.keyIn(intent)?.let { Attention.open(this, it) }
+        if (Shared.take(this, intent)) {
+            // The first tab is picked once, on the first start: before going to another.
+            Nav.start()
+            Nav.go(Nav.HOME)
+        }
     }
 
     override fun onPause() {

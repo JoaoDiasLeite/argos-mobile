@@ -1,5 +1,7 @@
 package dev.argos.spike
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,21 @@ fun TalkScreen(talk: Talk) {
     val c = LocalArgos.current
     val context = LocalContext.current
     var draft by rememberSaveable(talk.id) { mutableStateOf("") }
+    // The files of the next message, already in the project: their paths there.
+    var files by rememberSaveable(talk.id) { mutableStateOf(arrayListOf<String>()) }
+    var copying by remember { mutableStateOf(0) }
+    var unread by remember { mutableStateOf(0) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { picked ->
+        if (picked.isNotEmpty()) {
+            copying++
+            unread = 0
+            Attachments.bringIn(context, picked, talk.project.path) { paths, failed ->
+                copying--
+                unread = failed
+                files = ArrayList(files + paths)
+            }
+        }
+    }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     val state = rememberLazyListState()
@@ -101,11 +118,21 @@ fun TalkScreen(talk: Talk) {
         }
         Hairline()
 
+        if (files.isNotEmpty() || copying > 0 || unread > 0) {
+            Column(Modifier.fillMaxWidth().background(c.bg1).padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                FileChips(files.map { it.substringAfterLast('/') }) { index ->
+                    files = ArrayList(files.filterIndexed { at, _ -> at != index })
+                }
+                if (copying > 0) Helper(stringResource(R.string.attach_copying))
+                if (unread > 0) Helper(stringResource(R.string.attach_failed, unread))
+            }
+        }
         Row(
             Modifier.fillMaxWidth().background(c.bg1).padding(8.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            IconBtn(Icons.Clip, stringResource(R.string.key_attach)) { picker.launch("*/*") }
             TextInput(
                 draft, { draft = it }, stringResource(R.string.composer_hint),
                 Modifier.weight(1f), singleLine = false, minHeight = 46.dp, maxHeight = 132.dp,
@@ -120,9 +147,11 @@ fun TalkScreen(talk: Talk) {
                     .clickable(role = A11yRole.Button) {
                         if (talk.busy) {
                             Chats.stop(talk)
-                        } else if (draft.isNotBlank()) {
-                            Chats.send(context, talk, draft)
+                        } else if ((draft.isNotBlank() || files.isNotEmpty()) && copying == 0) {
+                            Chats.send(context, talk, Attachments.message(draft, files))
                             draft = ""
+                            files = arrayListOf()
+                            unread = 0
                         }
                     }
                     .semantics { contentDescription = if (talk.busy) stop else send },

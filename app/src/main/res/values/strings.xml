@@ -89,6 +89,9 @@
     <string name="set_chat_form_terminal">Terminal</string>
     <string name="key_paste">paste</string>
     <string name="key_attach">attach a file</string>
+    <string name="attach_remove">Leave out %1$s</string>
+    <string name="attach_copying">Copying the files…</string>
+    <string name="attach_failed">Files that could not be read: %1$d. Leave them out or pick them again.</string>
     <string name="files_title">Files</string>
     <string name="files_none">This folder is empty.</string>
     <string name="files_no_app">No app on this phone opens %1$s.</string>

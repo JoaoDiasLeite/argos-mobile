@@ -1,6 +1,8 @@
 package dev.argos.spike
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -55,10 +59,10 @@ class ChatTarget(project: Project? = null) {
     }
 }
 
-/** Starts the chat and opens it. The first message, if any, becomes its name. */
-fun startChat(ctx: Context, host: Host, target: ChatTarget, prompt: String, untitled: String) {
+/** Starts the chat and opens it. The first message, if any, becomes its name, or [named] does. */
+fun startChat(ctx: Context, host: Host, target: ChatTarget, prompt: String, untitled: String, named: String = prompt) {
     val account = target.account ?: return
-    val title = prompt.trim().lineSequence().firstOrNull().orEmpty().take(48).ifBlank { untitled }
+    val title = named.trim().lineSequence().firstOrNull().orEmpty().take(48).ifBlank { untitled }
     host.askForNotifications()
     if (Settings.chatForm.value && Chats.supports(account.cli)) {
         Nav.push(Route.Conversation(Chats.open(ctx, account, target.project, prompt, title).id))
@@ -177,6 +181,41 @@ fun HomeScreen() {
     val target = remember { ChatTarget() }
     var prompt by rememberSaveable { mutableStateOf("") }
     val untitled = stringResource(R.string.chat_untitled)
+    var copying by remember { mutableStateOf(false) }
+    var unread by remember { mutableStateOf(0) }
+    val shared = Shared.text
+    LaunchedEffect(shared) {
+        if (shared != null) {
+            prompt = if (prompt.isBlank()) shared else prompt.trimEnd() + "\n" + shared
+            Shared.text = null
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { picked ->
+        unread = 0
+        Shared.files += picked.map { Attached(it, Attachments.name(context, it)) }
+    }
+
+    fun start() {
+        val files = Shared.files.toList()
+        if (files.isEmpty()) {
+            startChat(context, host, target, prompt, untitled)
+            prompt = ""
+            return
+        }
+        copying = true
+        unread = 0
+        Attachments.bringIn(context, files.map { it.uri }, target.project.path) { paths, failed ->
+            copying = false
+            unread = failed
+            // With a file missing the message is not what was meant: it stays here, to be put right.
+            if (failed == 0) {
+                val named = prompt.ifBlank { files.first().name }
+                startChat(context, host, target, Attachments.message(prompt, paths), untitled, named)
+                prompt = ""
+                Shared.files.clear()
+            }
+        }
+    }
 
     val date = remember {
         val locale = Locale.getDefault()
@@ -216,16 +255,21 @@ fun HomeScreen() {
                 prompt, { prompt = it }, stringResource(R.string.home_prompt),
                 Modifier.fillMaxWidth(), singleLine = false, minHeight = 84.dp,
             )
-            TargetPickers(target, Modifier.fillMaxWidth().padding(top = 10.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBtn(Icons.Clip, stringResource(R.string.key_attach)) { picker.launch("*/*") }
+                FileChips(Shared.files.map { it.name }, Modifier.weight(1f)) {
+                    unread = 0
+                    if (!copying) Shared.files.removeAt(it)
+                }
+            }
+            if (unread > 0) Helper(stringResource(R.string.attach_failed, unread), Modifier.padding(vertical = 6.dp))
+            TargetPickers(target, Modifier.fillMaxWidth().padding(top = 4.dp))
             PrimaryButton(
-                stringResource(R.string.action_start),
+                stringResource(if (copying) R.string.attach_copying else R.string.action_start),
                 Modifier.fillMaxWidth().padding(top = 10.dp),
                 icon = Icons.Play,
-                enabled = target.account != null,
-            ) {
-                startChat(context, host, target, prompt, untitled)
-                prompt = ""
-            }
+                enabled = target.account != null && !copying,
+            ) { start() }
         }
         Helper(stringResource(R.string.home_helper), Modifier.padding(start = m.gutter, end = m.gutter, top = 8.dp))
 

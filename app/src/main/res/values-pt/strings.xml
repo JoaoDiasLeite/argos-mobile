@@ -89,6 +89,9 @@
     <string name="set_chat_form_terminal">Terminal</string>
     <string name="key_paste">colar</string>
     <string name="key_attach">anexar um ficheiro</string>
+    <string name="attach_remove">Deixar de fora %1$s</string>
+    <string name="attach_copying">A copiar os ficheiros…</string>
+    <string name="attach_failed">Ficheiros que não foi possível ler: %1$d. Deixa-os de fora ou escolhe-os outra vez.</string>
     <string name="files_title">Ficheiros</string>
     <string name="files_none">Esta pasta está vazia.</string>
     <string name="files_no_app">Nenhuma app deste telemóvel abre %1$s.</string>
