@@ -105,13 +105,20 @@ fun SessionScreen(session: Session) {
     var confirmEnd by remember { mutableStateOf(false) }
     // The phone's file picker is over the screen: the keyboard it sends away is not put away.
     var picking by remember { mutableStateOf(false) }
-    // The sheets of the Password button: write one, or confirm typing the saved one with no prompt in sight.
+    // The password bar was closed: the keys stay until the server asks anew.
+    var unasked by remember { mutableStateOf(false) }
+    // The sheets for sending the password: write one, or confirm typing the saved one with no prompt in sight.
     var writing by remember { mutableStateOf(false) }
     var forcing by remember { mutableStateOf(false) }
     val exit = pty.exitStatus
     // A sheet may hold a text field of its own, which then has the keyboard.
     val sheet = menu || adding || renaming || confirmEnd || picking || writing || forcing
     val typing = direct && exit == null
+    val asked = pty.asking != null
+    LaunchedEffect(asked) {
+        // The panel covers the row where the password bar shows.
+        if (asked) panel = false else unasked = false
+    }
     val name = session.cli?.label ?: session.server?.name ?: session.title
     val shellTitle = stringResource(R.string.alpha_shell)
     val untitledChat = stringResource(R.string.chat_untitled)
@@ -183,7 +190,7 @@ fun SessionScreen(session: Session) {
         }
     }
 
-    /** The Password button: the saved one at once, or a sheet to write it in. */
+    /** Sends the password: the saved one at once, or a sheet to write it in. */
     fun password(force: Boolean = false) {
         if (!pty.usable) return
         touched++
@@ -424,6 +431,9 @@ fun SessionScreen(session: Session) {
                         }
                     }
                 }
+                if (session.server != null && !session.serverCli && exit == null) {
+                    BarButton(Icons.Elevate, stringResource(R.string.key_elevate)) { elevate() }
+                }
                 Box {
                     BarButton(Icons.Plus, stringResource(R.string.session_new)) { adding = !adding }
                     if (adding) {
@@ -519,6 +529,8 @@ fun SessionScreen(session: Session) {
                         lowered = true
                     },
                 )
+            } else if (asked && !unasked) {
+                PasswordBar(onClose = { unasked = true }) { password() }
             } else {
                 // What a phone keyboard lacks, in one row that scrolls sideways.
                 val pasteLabel = stringResource(R.string.key_paste)
@@ -531,14 +543,6 @@ fun SessionScreen(session: Session) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // On a server, first: its password, lit while it asks for one, and the way to root.
-                    if (session.server != null) {
-                        val asked = pty.asking != null
-                        if (!session.serverCli || asked) {
-                            FlatIcon(Icons.Key, stringResource(R.string.key_password), active = asked) { password() }
-                        }
-                        if (!session.serverCli) FlatIcon(Icons.Elevate, stringResource(R.string.key_elevate)) { elevate() }
-                    }
                     FlatIcon(Icons.Braces, snippetsLabel) {
                         panelTab = 1
                         panel = true
@@ -616,6 +620,13 @@ fun SessionScreen(session: Session) {
                 MenuRow(stringResource(if (direct) R.string.session_box else R.string.session_direct)) {
                     menu = false
                     direct = !direct
+                }
+            }
+            // For a prompt the app does not recognise, where the password bar does not show.
+            if (exit == null && session.server != null && !session.serverCli) {
+                MenuRow(stringResource(R.string.key_password)) {
+                    menu = false
+                    password()
                 }
             }
             if (session.canRestart) {
@@ -789,15 +800,50 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Takes the place of the key row while the server asks for a password. It is exactly as
+ * tall as that row: a change of the terminal's size makes the program draw it all again.
+ */
+@Composable
+private fun PasswordBar(onClose: () -> Unit, onSend: () -> Unit) {
+    val c = LocalArgos.current
+    val close = stringResource(R.string.action_close)
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).background(c.accentDim).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Key, null, tint = c.accent, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(R.string.password_asked),
+            color = c.text0,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        Box(
+            Modifier
+                .height(40.dp)
+                .clip(ControlShape)
+                .background(c.accent)
+                .clickable(role = Role.Button, onClick = onSend)
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.password_send), color = c.onAccent, fontSize = 14.sp, maxLines = 1)
+        }
+        FlatIcon(Icons.Close, close, onClose)
+    }
+}
+
 /** An action of the row above the keyboard, drawn as an icon. */
 @Composable
-private fun FlatIcon(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+private fun FlatIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     val c = LocalArgos.current
     Box(
         Modifier
             .size(40.dp)
             .clip(ControlShape)
-            .background(if (active) c.accentDim else c.bg1)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
