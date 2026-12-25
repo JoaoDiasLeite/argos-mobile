@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -391,6 +392,8 @@ fun Hairline(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(LocalArgos.current.border))
 }
 
+class RowHold(val label: String, val onAct: () -> Unit)
+
 /** A flat row: title, an optional second line, something at the right. Rows never sit inside cards. */
 @Composable
 fun ListRow(
@@ -403,6 +406,8 @@ fun ListRow(
     leading: (@Composable () -> Unit)? = null,
     badge: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    /** What holding the row down does, and what that is called for who cannot see it. */
+    onHold: RowHold? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val c = LocalArgos.current
@@ -411,7 +416,13 @@ fun ListRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(
+                    when {
+                        onClick == null -> Modifier
+                        onHold == null -> Modifier.clickable(onClick = onClick)
+                        else -> Modifier.combinedClickable(onLongClickLabel = onHold.label, onLongClick = onHold.onAct, onClick = onClick)
+                    },
+                )
                 .heightIn(min = if (subtitle != null) m.row + 8.dp else m.row)
                 .padding(horizontal = m.gutter, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

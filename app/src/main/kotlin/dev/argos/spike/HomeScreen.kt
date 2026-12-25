@@ -356,7 +356,7 @@ fun openRecord(ctx: Context, record: ChatRecord) {
 
 /** The open conversations in chat form, as rows. */
 @Composable
-fun TalkRows(talks: List<Talk>) {
+fun TalkRows(talks: List<Talk>, onPeek: ((String) -> Unit)? = null) {
     val c = LocalArgos.current
     talks.forEachIndexed { index, talk ->
         ListRow(
@@ -365,6 +365,7 @@ fun TalkRows(talks: List<Talk>) {
             meta = if (talk.asks.isNotEmpty()) stringResource(R.string.attn_asking) else if (talk.busy) stringResource(R.string.talk_working) else null,
             divider = index < talks.size - 1,
             leading = { StatusDot(if (talk.asks.isNotEmpty()) c.warn else if (talk.busy) c.success else c.text2) },
+            onHold = onPeek?.takeIf { History.list.any { it.id == talk.id } }?.let { peek -> RowHold(stringResource(R.string.peek_label)) { peek(talk.id) } },
         ) { Nav.push(Route.Conversation(talk.id)) }
     }
 }

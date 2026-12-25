@@ -584,4 +584,10 @@
     <string name="backup_closed">This backup is closed with a passphrase.</string>
     <string name="backup_wrong">It does not open with this one, or the file is damaged.</string>
     <string name="backup_open">Open</string>
+    <string name="peek_label">Have a look</string>
+    <string name="peek_open">Open</string>
+    <string name="peek_you">You</string>
+    <string name="peek_terminal">A chat in the terminal: what was said is kept by its CLI.</string>
+    <string name="tags_title">Tags</string>
+    <string name="tags_hint">New tags, separated by commas</string>
 </resources>

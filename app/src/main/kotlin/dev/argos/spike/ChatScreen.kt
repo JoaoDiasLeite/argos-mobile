@@ -44,6 +44,12 @@ fun ChatScreen() {
     val stopped = Sessions.chats.filter { !it.running }
     val open = Sessions.list.mapNotNull { it.recordId }.toSet() + Chats.list.map { it.id }
     var shown by rememberSaveable { mutableStateOf(PAGE) }
+    var peeking by rememberSaveable { mutableStateOf<String?>(null) }
+    var tag by rememberSaveable { mutableStateOf<String?>(null) }
+    val tags = Tags.all(History.list)
+    if (tag != null && tag !in tags) tag = null
+    val peekLabel = stringResource(R.string.peek_label)
+    fun hold(id: String?) = id?.takeIf { wanted -> History.list.any { it.id == wanted } }?.let { RowHold(peekLabel) { peeking = it } }
     val all = History.list.filter { it.id !in open }
     val earlier = all.take(shown)
     var query by rememberSaveable { mutableStateOf("") }
@@ -58,6 +64,7 @@ fun ChatScreen() {
         val records = History.list.toList()
         hits = withContext(Dispatchers.IO) { Search.run(context, records, query) }
     }
+    peeking?.let { PeekSheet(it) { peeking = null } }
     val empty = Sessions.chats.isEmpty() && Chats.list.isEmpty() && earlier.isEmpty()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -95,7 +102,26 @@ fun ChatScreen() {
             query, { query = it }, stringResource(R.string.search_hint),
             Modifier.fillMaxWidth().padding(horizontal = m.gutter), leading = Icons.Search,
         )
+        if (tags.isNotEmpty() && hits == null) {
+            TagRow(tags, { it == tag }, Modifier.padding(start = m.gutter, end = m.gutter, top = 10.dp, bottom = 6.dp)) {
+                tag = if (tag == it) null else it
+            }
+        }
         Spacer(Modifier.height(8.dp))
+        val wanted = tag
+        if (wanted != null && hits == null) {
+            val found = History.list.filter { Tags.has(it, wanted) }
+            found.forEachIndexed { index, record ->
+                ListRow(
+                    record.title,
+                    subtitle = recordDetail(record),
+                    meta = ago(record.lastUsed),
+                    divider = index < found.size - 1,
+                    onHold = hold(record.id),
+                ) { Attention.open(context, record.id) }
+            }
+            return@Column
+        }
         hits?.let { found ->
             if (found.isEmpty()) EmptyState(stringResource(R.string.search_none))
             found.take(60).forEachIndexed { index, hit ->
@@ -104,6 +130,7 @@ fun ChatScreen() {
                     subtitle = hit.line ?: recordDetail(hit.record),
                     meta = ago(hit.record.lastUsed),
                     divider = index < found.size - 1,
+                    onHold = hold(hit.record.id),
                 ) { Attention.open(context, hit.record.id) }
             }
             Helper(stringResource(R.string.search_helper), Modifier.padding(horizontal = m.gutter, vertical = 12.dp))
@@ -112,7 +139,7 @@ fun ChatScreen() {
 
         if (Chats.list.isNotEmpty()) {
             Eyebrow(stringResource(R.string.chat_open), count = Chats.list.size)
-            TalkRows(Chats.list)
+            TalkRows(Chats.list) { peeking = it }
             Spacer(Modifier.height(m.sectionGap))
         }
         if (running.isNotEmpty()) {
@@ -125,6 +152,7 @@ fun ChatScreen() {
                         meta = lasting(session.startedAt),
                         divider = index < running.size - 1,
                         leading = { StatusDot(c.success) },
+                        onHold = hold(session.recordId),
                     ) { Nav.open(session) }
                 }
             }
@@ -139,6 +167,7 @@ fun ChatScreen() {
                         subtitle = session.detail,
                         divider = index < stopped.size - 1,
                         leading = { StatusDot(c.text2) },
+                        onHold = hold(session.recordId),
                     ) { Nav.open(session) }
                 }
             }
@@ -153,6 +182,7 @@ fun ChatScreen() {
                         subtitle = recordDetail(record),
                         meta = ago(record.lastUsed),
                         divider = index < earlier.size - 1,
+                        onHold = hold(record.id),
                     ) { openRecord(context, record) }
                 }
             }

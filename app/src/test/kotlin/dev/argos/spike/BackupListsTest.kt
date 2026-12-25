@@ -10,7 +10,7 @@ private const val CHAT_ID = "11111111-1111-4111-8111-111111111111"
 class BackupListsTest {
     private val general = Project("general", "Geral", "/root/work", 1)
     private val app = Project(APP_ID, "App", "/root/projects/app", 2)
-    private val chat = ChatRecord(CHAT_ID, "Olá", Cli.CLAUDE.id, "default", APP_ID, 3, chat = true)
+    private val chat = ChatRecord(CHAT_ID, "Olá", Cli.CLAUDE.id, "default", APP_ID, 3, chat = true, tags = listOf("casa"))
     private val server = Server("s1", "Casa", "10.0.0.1", 22, "eu", true, true, false, "nota\nduas", Elevation.Ask, "su -")
 
     @Test

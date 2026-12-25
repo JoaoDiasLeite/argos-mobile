@@ -104,7 +104,7 @@ private fun CodeBlock(text: String, language: String?) {
 }
 
 @Composable
-private fun styled(text: String): AnnotatedString {
+internal fun styled(text: String): AnnotatedString {
     val c = LocalArgos.current
     val host = LocalHost.current
     return remember(text, c) {
