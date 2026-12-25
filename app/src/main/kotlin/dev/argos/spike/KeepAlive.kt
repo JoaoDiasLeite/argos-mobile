@@ -180,6 +180,7 @@ object KeepAlive {
         // What started or ended counts as something happening.
         stirredAt = SystemClock.elapsedRealtime()
         Setup.due(ctx)
+        Interrupted.note(ctx)
         val service = KeepAliveService.instance
         if (service != null) {
             service.refresh()

@@ -87,7 +87,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   answers it.
 - **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
   Argos and brings its servers, with their groups and shared logins, and, on request, the
-  appearance. It never opens the file's secrets: no password or key travels.
+  appearance. The servers' passwords come too if you give the file's passphrase; no key and
+  no account does.
 - **Backup**: Settings writes the projects, the conversations and the servers to one
   `.tar.gz`, with the projects' files if you want them (all but `node_modules`), and puts
   one back: it adds what the phone does not have and replaces nothing. Accounts, passwords,
@@ -96,12 +97,12 @@ colours and palettes, type scale and components, with the rail along the bottom 
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
   opens the files in an account's folder.
-- **Tasks**: what to do, with a reminder when the day or the hour is written with it, in
 - **Codex in a conversation**: off until Settings turns it on. Unlike Claude Code it cannot ask
   there before it acts, so it only reads unless the conversation is set to let it do anything.
 - **Around the phone**: the projects are a place in the phone's own file picker (not while the
   lock is on), "New chat" can go among the quick settings, and a page served inside the phone
   opens from its project. When Android ends the app with chats running, Home says which.
+- **Tasks**: what to do, with a reminder when the day or the hour is written with it, in
   Portuguese or English ("call Ana tomorrow at 9:30", "todos os dias às 9h"). A task can repeat, and
   be taken to a new chat. A reminder may come a few minutes late: Android decides, when the
   phone sleeps.

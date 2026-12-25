@@ -555,6 +555,8 @@ fun SshKeysScreen() {
                     copied = true
                 }
                 Helper(stringResource(R.string.keys_helper), Modifier.padding(top = 10.dp))
+                GhostButton(stringResource(R.string.keys_github), Modifier.fillMaxWidth().padding(top = 12.dp)) { host.openUrl("https://github.com/settings/ssh/new") }
+                Helper(stringResource(R.string.keys_github_helper), Modifier.padding(top = 8.dp))
             } else {
                 PrimaryButton(
                     stringResource(if (Servers.keyBusy) R.string.keys_generating else R.string.keys_generate),

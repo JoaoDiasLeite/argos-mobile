@@ -22,6 +22,7 @@ class BackupLists(
     val servers: List<Server>,
     val logins: List<SharedLogin> = emptyList(),
     val groups: List<ServerGroup> = emptyList(),
+    val tasks: List<Task> = emptyList(),
 ) {
     fun write(): String = JSONObject()
         .put("format", FORMAT)
@@ -41,6 +42,7 @@ class BackupLists(
             "servers",
             JSONArray().also { all -> servers.forEach { all.put(ServerText.write(it)) } },
         )
+        .put("tasks", JSONArray(Tasks.write(tasks)))
         .put("logins", JSONArray().also { all -> logins.forEach { all.put(ServerText.write(it)) } })
         .put("groups", JSONArray().also { all -> groups.forEach { all.put(ServerText.write(it)) } })
         .toString()
@@ -92,7 +94,8 @@ class BackupLists(
             val servers = json.each("servers").mapNotNull(ServerText::server).distinctBy { it.id }
             val logins = json.each("logins").mapNotNull(ServerText::login).distinctBy { it.id }
             val groups = json.each("groups").mapNotNull(ServerText::group).distinctBy { it.id }
-            return BackupLists(projects, chats, servers, logins, groups)
+            val tasks = Tasks.read(json.optJSONArray("tasks")?.toString()).filter { BackupFile.CHAT_ID.matches(it.id) }.distinctBy { it.id }
+            return BackupLists(projects, chats, servers, logins, groups, tasks)
         }
     }
 }
@@ -147,7 +150,7 @@ object Backup {
         val app = ctx.applicationContext
         // A chat in a terminal is all in its CLI's own memory, which stays behind with its account.
         val chats = History.list.filter { it.chat }
-        val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList(), Servers.logins.toList(), Servers.groups.toList())
+        val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList(), Servers.logins.toList(), Servers.groups.toList(), Tasks.list.toList())
         val folders = if (withFiles) lists.projects.map { it.path } else emptyList()
         work(app, End.NotMade) {
             val copies = chats.map { File(Chats.folder(app), "${it.id}.json") }.filter { it.isFile }
@@ -192,6 +195,7 @@ object Backup {
             lists.logins.filter { login -> Servers.logins.none { it.id == login.id } },
             lists.groups.filter { group -> Servers.groups.none { it.id == group.id } },
         )
+        lists.tasks.filter { task -> Tasks.list.none { it.id == task.id } }.forEach { Tasks.put(app, it) }
         val chats = History.restore(app, lists.chats.map { it.copy(projectId = projects.getValue(it.projectId).id) })
         work(app, End.NotPutBack) {
             val done = open(app, what.uri).use {

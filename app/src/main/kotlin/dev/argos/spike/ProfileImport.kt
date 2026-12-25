@@ -14,9 +14,10 @@ import java.util.zip.GZIPInputStream
  * profile, personal or team), and takes from it what a phone can use: the
  * servers, as an address and a user name, and the appearance.
  *
- * It never opens the file's secrets envelope and never asks for its
- * passphrase: no password, key or login travels this way. A server that signs
- * in with a key on the desktop signs in here with the phone's own key.
+ * The file's closed part is opened only when the user gives its passphrase, and
+ * only the servers' passwords are taken from it (see [Envelope]). No key and no
+ * account travels: a server that signs in with a key on the desktop signs in
+ * here with the phone's own key.
  */
 object ProfileImport {
     /** What a file holds, read and waiting for a yes. */
@@ -28,6 +29,8 @@ object ProfileImport {
         val mode: String?,
         val palette: String?,
         val compact: Boolean?,
+        /** The passwords, closed; null when the file has none. */
+        val sealed: JSONObject? = null,
     ) {
         val appearance: Boolean get() = mode != null || palette != null || compact != null
     }
@@ -114,7 +117,35 @@ object ProfileImport {
             mode = ui?.optString("mode")?.takeIf { it in setOf("system", "light", "dark") },
             palette = ui?.optString("palette")?.takeIf { id -> Palettes.all.any { it.id == id } },
             compact = ui?.optString("density")?.takeIf { it.isNotEmpty() }?.let { it == "compact" },
+            sealed = profile.optJSONObject("secrets"),
         )
+    }
+
+    /** The passphrase given does not open the file. */
+    var wrong by mutableStateOf(false)
+
+    /** As [apply], with the servers' passwords. Nothing is brought in when [passphrase] is not the one. */
+    fun applyWith(ctx: Context, what: Found, appearance: Boolean, passphrase: String) {
+        val sealed = what.sealed ?: return
+        if (busy) return
+        busy = true
+        wrong = false
+        val app = ctx.applicationContext
+        Background.net.execute {
+            val passwords = Envelope.open(sealed, passphrase)
+            Background.main {
+                busy = false
+                wrong = passwords == null
+                if (passwords == null || found !== what) return@main
+                apply(app, what, appearance)
+                // Only for what came in this file, and in the place each is looked for.
+                val known = what.logins.map { it.id } + what.servers.filter { it.source == LoginSource.Own }.map { it.id }
+                passwords.filterKeys { it in known }.forEach { (id, one) ->
+                    if (one.login.isNotEmpty()) Secrets.put(app, id, Secrets.Slot.Login, one.login)
+                    if (one.elevation.isNotEmpty()) Secrets.put(app, id, Secrets.Slot.Elevation, one.elevation)
+                }
+            }
+        }
     }
 
     /** Adds the servers, replacing the ones a previous import brought, and the appearance if asked. */

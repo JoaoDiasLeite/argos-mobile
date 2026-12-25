@@ -1,8 +1,6 @@
 package dev.argos.spike
 
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -190,11 +188,6 @@ fun HomeScreen() {
             Shared.text = null
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { picked ->
-        unread = 0
-        Shared.files += picked.map { Attached(it, Attachments.name(context, it)) }
-    }
-
     fun start() {
         val files = Shared.files.toList()
         if (files.isEmpty()) {
@@ -243,6 +236,7 @@ fun HomeScreen() {
             },
         )
 
+        InterruptedNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))
         Column(
             Modifier
                 .padding(horizontal = m.gutter)
@@ -256,7 +250,12 @@ fun HomeScreen() {
                 Modifier.fillMaxWidth(), singleLine = false, minHeight = 84.dp,
             )
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(Icons.Clip, stringResource(R.string.key_attach)) { picker.launch("*/*") }
+                AddButton(
+                    onFiles = { picked ->
+                        unread = 0
+                        Shared.files += picked.map { Attached(it, Attachments.name(context, it)) }
+                    },
+                ) { prompt = if (prompt.isBlank()) it else prompt.trimEnd() + " " + it }
                 FileChips(Shared.files.map { it.name }, Modifier.weight(1f)) {
                     unread = 0
                     if (!copying) Shared.files.removeAt(it)
