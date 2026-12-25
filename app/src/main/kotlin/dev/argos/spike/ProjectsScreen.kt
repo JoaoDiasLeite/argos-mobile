@@ -180,6 +180,10 @@ fun ProjectScreen(project: Project) {
                 menu = false
                 Nav.push(Route.Files(project.id))
             }
+            MenuRow(stringResource(R.string.changes_title)) {
+                menu = false
+                Nav.push(Route.Changes(project.id))
+            }
             MenuRow(stringResource(R.string.action_rename)) {
                 menu = false
                 renaming = true

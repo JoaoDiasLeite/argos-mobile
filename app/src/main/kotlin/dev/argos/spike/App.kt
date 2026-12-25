@@ -71,6 +71,12 @@ sealed interface Route {
     data object Logins : Route
     data class LoginEdit(val loginId: String?) : Route
 
+    data class Changes(val projectId: String) : Route
+    data class Change(val projectId: String, val entry: dev.argos.spike.Changes.Entry) : Route
+
+    /** A text file of the guest, read in the app. */
+    data class Read(val path: String) : Route
+
     /** A folder of a project; [sub] is the way down from the project's own folder, "" or "/a/b". */
     data class Files(val projectId: String, val sub: String = "") : Route
 
@@ -171,6 +177,9 @@ fun ArgosApp() {
         }
         is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
         Route.SshKeys -> Overlay { SshKeysScreen() }
+        is Route.Changes -> Overlay { ChangesScreen(Projects.byId(route.projectId)) }
+        is Route.Change -> Overlay { ChangeScreen(Projects.byId(route.projectId), route.entry) }
+        is Route.Read -> Overlay { ReadScreen(route.path) }
         Route.Logins -> Overlay { LoginsScreen() }
         is Route.LoginEdit -> Overlay { LoginEditScreen(Servers.logins.firstOrNull { it.id == route.loginId }) }
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }

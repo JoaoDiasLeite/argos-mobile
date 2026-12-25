@@ -177,7 +177,36 @@ private fun size(bytes: Long): String = when {
     else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
 }
 
-/** A folder of a project: its folders open here, its files in the phone's own apps. */
+/** The most of a file that is read into the app; a longer one opens in another. */
+private const val READABLE = 512 * 1024
+
+/** The text of a file, or null for one that is not text or is too long. */
+internal fun readable(file: File): String? {
+    if (!file.isFile || file.length() > READABLE) return null
+    val bytes = try {
+        file.readBytes()
+    } catch (_: Exception) {
+        return null
+    }
+    // As git tells them apart: what is not text has a zero near its start.
+    if (bytes.take(8000).any { it == 0.toByte() }) return null
+    return bytes.toString(Charsets.UTF_8)
+}
+
+@Composable
+fun ReadScreen(path: String) {
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val file = remember(path) { GuestFiles.file(context, path) }
+    val text = remember(path) { file?.let(::readable) }
+    TopBar(path.substringAfterLast('/'), onBack = { Nav.pop() }) {
+        if (text != null) IconBtn(Icons.Copy, stringResource(R.string.action_copy)) { host.copy(text) }
+        if (file != null) IconBtn(Icons.Send, stringResource(R.string.files_share)) { GuestFiles.share(context, file) }
+    }
+    if (text == null) EmptyState(stringResource(R.string.files_gone)) else TextLines(text.trimEnd('\n').lines(), diff = false)
+}
+
+/** A folder of a project: its folders and texts open here, its other files in the phone's own apps. */
 @Composable
 fun FilesScreen(project: Project, sub: String) {
     val c = LocalArgos.current
@@ -211,7 +240,14 @@ fun FilesScreen(project: Project, sub: String) {
                     trailing = {
                         IconBtn(Icons.Send, stringResource(R.string.files_share)) { GuestFiles.share(context, file) }
                     },
-                ) { failed = if (GuestFiles.open(context, file)) null else file.name }
+                ) {
+                    if (readable(file) != null) {
+                        failed = null
+                        Nav.push(Route.Read(path + "/" + file.name))
+                    } else {
+                        failed = if (GuestFiles.open(context, file)) null else file.name
+                    }
+                }
             }
         }
         Spacer(Modifier.height(28.dp))

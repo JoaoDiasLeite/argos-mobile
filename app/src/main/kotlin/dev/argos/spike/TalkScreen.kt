@@ -186,7 +186,14 @@ fun TalkScreen(talk: Talk) {
 
     if (menu) {
         Sheet(talk.title, onDismiss = { menu = false }) {
-
+            MenuRow(stringResource(R.string.files_title)) {
+                menu = false
+                Nav.push(Route.Files(talk.project.id))
+            }
+            MenuRow(stringResource(R.string.changes_title)) {
+                menu = false
+                Nav.push(Route.Changes(talk.project.id))
+            }
             MenuRow(stringResource(R.string.action_rename)) {
                 menu = false
                 renaming = true

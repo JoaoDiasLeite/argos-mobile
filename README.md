@@ -57,8 +57,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   archived (closed, and kept among the earlier ones) and a row slid to the left is deleted.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder. A project's files are listed
-  on a page of their own, reached from the project and from a chat's options; a file opens
-  in the phone's own apps or is shared. In a terminal, the clip of the key row brings a
+  on a page of their own, reached from the project and from a chat's options; a text is read
+  there, and any other file opens in the phone's own apps or is shared. Next to it, the
+  changes since the last commit, by file and line, to look at: a commit is made by asking for
+  it in a chat. In a terminal, the clip of the key row brings a
   file of the phone in, an image above all, and writes its path for the CLI to read.
 - **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
   side. The terminals open on servers are listed here and have a bar of their own,

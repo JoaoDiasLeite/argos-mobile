@@ -637,6 +637,10 @@ fun SessionScreen(session: Session) {
                     menu = false
                     Nav.push(Route.Files(project.id))
                 }
+                MenuRow(stringResource(R.string.changes_title)) {
+                    menu = false
+                    Nav.push(Route.Changes(project.id))
+                }
             }
             if (exit == null) {
                 MenuRow(stringResource(if (direct) R.string.session_box else R.string.session_direct)) {

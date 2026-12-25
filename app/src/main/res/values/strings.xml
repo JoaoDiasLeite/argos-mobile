@@ -452,4 +452,23 @@
     <string name="ssh_too_old">The server only speaks forms of SSH too old to be accepted.</string>
     <string name="ssh_no_cli">The program was not found on the server. If it is installed, write where in the server\'s settings.</string>
     <string name="ssh_gateway">The gateway does not let connections through to this server.</string>
+    <string name="set_security">Security</string>
+    <string name="lock_setting">Lock Argos</string>
+    <string name="lock_setting_hint">Asks for your finger, face or the phone\'s code after a minute away. What is running keeps running.</string>
+    <string name="lock_closed">Argos is locked</string>
+    <string name="lock_open">Unlock</string>
+    <string name="lock_none">This phone has no lock. Set one in Android first.</string>
+    <string name="notif_reply">Reply</string>
+    <string name="notif_reply_hint">Message</string>
+    <string name="changes_title">Changes</string>
+    <string name="changes_looking">Looking…</string>
+    <string name="changes_no_repository">This folder is not in a Git repository.</string>
+    <string name="changes_none">Nothing changed since the last commit.</string>
+    <string name="changes_detached">On no branch</string>
+    <string name="changes_ahead">%1$d to push</string>
+    <string name="changes_behind">%1$d to pull</string>
+    <string name="changes_helper">Since the last commit. To commit or push, ask in a chat.</string>
+    <string name="files_gone">This file can no longer be read here.</string>
+    <string name="action_refresh">Look again</string>
+    <string name="action_copy">Copy</string>
 </resources>
