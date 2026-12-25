@@ -185,6 +185,10 @@ fun ProjectScreen(project: Project) {
                 menu = false
                 Nav.push(Route.Changes(project.id))
             }
+            MenuRow(stringResource(R.string.reach_title)) {
+                menu = false
+                Nav.push(Route.Reach(project.id))
+            }
             MenuRow(stringResource(R.string.page_title)) {
                 menu = false
                 paging = true

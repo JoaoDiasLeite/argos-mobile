@@ -184,6 +184,12 @@ object Sessions {
         account.env, account.dir, "/root/work", account.cli.loginCommand ?: account.cli.command, null, onExit,
     )
 
+    /** The sign-in of an MCP server, by Claude Code's own command, in the project it is asked from. */
+    fun openMcpSignIn(ctx: Context, account: Account, project: Project, name: String, title: String, onExit: () -> Unit): Session? = start(
+        ctx, title, SessionKind.SignIn, null, account.cli, account, null, null, "~",
+        account.env, account.dir, project.path, "claude mcp login " + Guest.quote(name), null, onExit,
+    )
+
     /** A terminal on [server], or [cli] there. Null too when the server's shared login or gateway is gone. */
     fun openServer(ctx: Context, server: Server, cli: Cli?, title: String): Session? {
         val command = Servers.sshCommand(server, cli) ?: return null

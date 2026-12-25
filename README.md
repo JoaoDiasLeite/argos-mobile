@@ -67,7 +67,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   on a page of their own, reached from the project and from a chat's options; a text is read
   there, and any other file opens in the phone's own apps or is shared. Next to it, the
   changes since the last commit, by file and line, to look at: a commit is made by asking for
-  it in a chat. In a terminal, the clip of the key row brings a
+  it in a chat. A project's menu also lists the MCP servers Claude Code has there, adds and removes
+  them by its own commands, and edits what it may do in that project without asking, or not at
+  all (the rules in the project's `.claude` folder). In a terminal, the clip of the key row brings a
   file of the phone in, an image above all, and writes its path for the CLI to read.
 - **Servers**: SSH servers, opened in a terminal, with or without a CLI on the far
   side. The terminals open on servers are listed here and have a bar of their own,
