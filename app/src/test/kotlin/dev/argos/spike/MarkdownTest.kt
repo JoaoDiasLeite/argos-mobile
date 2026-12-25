@@ -88,4 +88,26 @@ class MarkdownTest {
         for (n in 0..text.length) Markdown.blocks(text.take(n)).forEach { if (it is Block.Item) Markdown.spans(it.text) }
         for (n in 0..text.length) Markdown.spans(text.take(n))
     }
+
+    @Test
+    fun aPictureOfTheProjectStandsOnItsOwn() {
+        assertEquals(
+            listOf(Block.Paragraph("see"), Block.Picture("The logo", "img/logo.png"), Block.Paragraph("done")),
+            blocks("see", "![The logo](img/logo.png \"Logo\")", "done"),
+        )
+        assertEquals(listOf(Block.Picture("", "a b.png")), blocks("![](<a b.png>)"))
+        // One of the web is not asked for: it is a link.
+        assertEquals(listOf(Block.Paragraph("![x](https://a.pt/x.png)")), blocks("![x](https://a.pt/x.png)"))
+        assertEquals(listOf(Span("x", link = "https://a.pt/x.png")), Markdown.spans("![x](https://a.pt/x.png)"))
+        assertEquals(listOf(Span("in x (a.png) here! [no")), Markdown.spans("in ![x](a.png) here! [no"))
+    }
+
+    @Test
+    fun aPictureIsLookedForInTheProject() {
+        assertEquals("/root/work/a b.png", Pictures.path("/root/work", "./a%20b.png"))
+        assertEquals("/tmp/a+b.png", Pictures.path("/root/work", "file:///tmp/a+b.png"))
+        assertEquals("/root/work/100%.png", Pictures.path("/root/work", "100%.png"))
+        for (no in listOf("https://a.pt/x.png", "//a.pt/x.png", "data:image/png;base64,AA", "")) assertEquals(null, Pictures.path("/root/work", no))
+        assertEquals(listOf(1, 1, 2, 4), listOf(800, 3000, 3200, 6400).map { Pictures.shrink(it, 100) })
+    }
 }

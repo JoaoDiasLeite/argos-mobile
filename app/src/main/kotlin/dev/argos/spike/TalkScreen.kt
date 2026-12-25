@@ -102,7 +102,7 @@ fun TalkScreen(talk: Talk) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                itemsIndexed(talk.messages) { _, message -> Bubble(message) }
+                itemsIndexed(talk.messages) { _, message -> Bubble(message, talk.project.path) }
                 items(talk.asks, key = { it.id }) { AskCard(talk, it) }
                 itemsIndexed(talk.queue) { index, text -> Waiting(text) { Chats.unqueue(context, talk, index) } }
                 item {
@@ -235,7 +235,7 @@ private fun Waiting(text: String, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun Bubble(message: Msg) {
+private fun Bubble(message: Msg, folder: String) {
     val c = LocalArgos.current
     when (message.role) {
         Role.User -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -253,7 +253,7 @@ private fun Bubble(message: Msg) {
             }
         }
         Role.Assistant -> SelectionContainer {
-            MarkdownText(message.text)
+            MarkdownText(message.text, folder)
         }
         Role.Tool -> Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Tool, null, tint = c.text2, modifier = Modifier.size(13.dp))
