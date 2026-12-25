@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Opens the app's screens in an emulator, takes a picture of each and fails when one crashes.
+
+The app is given a made-up installation, so that it goes past the set-up: nothing in it
+runs. What needs the Linux environment (a chat, a terminal, a server) is not tried here.
+
+    scripts/screens.py app-debug.apk pictures/
+"""
+import gzip
+import json
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PACKAGE = "io.github.joaodiasleite.argos.dev"
+ACTIVITY = PACKAGE + "/dev.argos.spike.AppActivity"
+PROJECT = "11111111-1111-4111-8111-111111111111"
+CHAT = "22222222-2222-4222-8222-222222222222"
+SERVER = "33333333-3333-4333-8333-333333333333"
+
+apk, out = sys.argv[1], Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+problems = []
+unnamed = set()
+
+
+def adb(*args, data=None, check=True, timeout=120):
+    done = subprocess.run(["adb", *args], input=data, capture_output=True, timeout=timeout)
+    if check and done.returncode:
+        raise SystemExit(f"adb {' '.join(args)[:200]}: {done.stderr.decode()} {done.stdout.decode()}")
+    return done.stdout
+
+
+def inside(script, data=None):
+    """Runs a script as the app, in its own folder."""
+    return adb("shell", f"run-as {PACKAGE} sh -c '{script}'", data=data)
+
+
+def put(path, text):
+    inside(f"mkdir -p {path.rsplit('/', 1)[0]} && cat > {path}", text.encode())
+
+
+def prefs(name, **values):
+    def line(key, value):
+        if isinstance(value, bool):
+            return f'<boolean name="{key}" value="{str(value).lower()}" />'
+        text = value if isinstance(value, str) else json.dumps(value)
+        text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+        return f'<string name="{key}">{text}</string>'
+    body = "".join(line(k, v) for k, v in values.items())
+    put(f"shared_prefs/{name}.xml", f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>{body}</map>")
+
+
+def nodes():
+    for _ in range(5):
+        adb("shell", "uiautomator dump /sdcard/ui.xml", check=False)
+        try:
+            return list(ET.fromstring(adb("exec-out", "cat /sdcard/ui.xml", check=False)).iter("node"))
+        except ET.ParseError:
+            time.sleep(1)
+    return []
+
+
+def look(text):
+    """The node that says [text], by its text or by its description."""
+    for exact in (True, False):
+        for node in nodes():
+            for said in (node.get("text", ""), node.get("content-desc", "")):
+                if said == text or (not exact and text.lower() in said.lower()):
+                    return node
+    return None
+
+
+def middle(node):
+    a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
+    return (a + c) // 2, (b + d) // 2
+
+
+def tap(text, scroll=4):
+    for turn in range(scroll + 1):
+        node = look(text)
+        if node is not None:
+            x, y = middle(node)
+            adb("shell", f"input tap {x} {y}")
+            time.sleep(1.2)
+            return True
+        if turn < scroll:
+            adb("shell", "input swipe 500 1500 500 700 300")
+            time.sleep(0.6)
+    problems.append(f"not found: {text}")
+    return False
+
+
+def hold(text):
+    node = look(text)
+    if node is None:
+        problems.append(f"not found: {text}")
+        return False
+    x, y = middle(node)
+    adb("shell", f"input swipe {x} {y} {x} {y} 900")
+    time.sleep(1.2)
+    return True
+
+
+def expect(where, *texts):
+    for text in texts:
+        if look(text) is None:
+            problems.append(f"{where} does not show: {text}")
+
+
+def back():
+    adb("shell", "input keyevent BACK")
+    time.sleep(0.9)
+
+
+def check(name):
+    """A picture, whether the app is still there, and what a screen reader could not name."""
+    (out / f"{name}.png").write_bytes(adb("exec-out", "screencap -p"))
+    crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
+    if PACKAGE in crash:
+        (out / f"{name}-crash.txt").write_text(crash)
+        problems.append(f"crash at {name}")
+        adb("logcat", "-b", "crash", "-c")
+        start()
+        return
+    shown = nodes()
+    if not any(n.get("package") == PACKAGE for n in shown):
+        problems.append(f"the app is not on screen at {name}")
+    # What it said, for who reads the log and has not the pictures.
+    print(f"== {name}", *[t for t in (n.get("text") or n.get("content-desc") for n in shown if n.get("package") == PACKAGE) if t], sep=" | ", flush=True)
+    for node in shown:
+        if node.get("package") != PACKAGE or node.get("clickable") != "true":
+            continue
+        if not any(n.get("text") or n.get("content-desc") for n in node.iter("node")):
+            unnamed.add(f"{name}: {node.get('class')} {node.get('bounds')}")
+
+
+def start(address=None):
+    where = ["-a", "android.intent.action.VIEW", "-d", address] if address else []
+    adb("shell", "am", "start", "-W", "-n", ACTIVITY, *where)
+    time.sleep(2.5)
+
+
+def fresh():
+    adb("shell", "am", "force-stop", PACKAGE)
+    start()
+
+
+def walk(prefix=""):
+    for tab in ("Home", "Chat", "Projects", "Tasks", "Servers", "Settings"):
+        if tap(tab, scroll=0):
+            check(prefix + tab.lower())
+
+
+adb("install", "-r", "-g", apk, timeout=300)
+adb("shell", "settings put global window_animation_scale 0; settings put global transition_animation_scale 0; "
+    "settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed")
+adb("logcat", "-b", "crash", "-c")
+start()
+check("onboarding")
+adb("shell", "am", "force-stop", PACKAGE)
+
+now = int(time.time() * 1000)
+inside("mkdir -p files/rootfs/bin files/rootfs/usr/bin files/rootfs/opt/argos/cli/claude/9.9.9 files/rootfs/root/projects/shop && "
+       "cd files/rootfs && touch bin/busybox bin/bash usr/bin/node opt/argos/cli/claude/9.9.9/claude && ln -sfn 9.9.9 opt/argos/cli/claude/current")
+put("files/rootfs/root/projects/shop/README.md", "# Shop\n\nA text file.\n")
+inside("cat > files/rootfs/root/projects/shop/logo.png", Path(__file__).with_name("logo.png").read_bytes()
+       if Path(__file__).with_name("logo.png").exists() else b"")
+prefs("projects", projects=[
+    dict(id="general", name="General", path="/root/work", lastUsed=0),
+    dict(id=PROJECT, name="Shop", path="/root/projects/shop", lastUsed=now),
+])
+prefs("history", chats=[
+    dict(id=CHAT, title="Fix the login page", cli="claude", account="default", project=PROJECT, lastUsed=now - 60000, chat=True, tags=["work"]),
+    dict(id=CHAT.replace("2", "4"), title="Update the server", cli="claude", account="default", project="general", lastUsed=now - 9000000, chat=True),
+])
+prefs("servers", servers=[dict(id=SERVER, name="Web", host="example.com", port=22, user="deploy", useKey=False, favourite=True, notes="Behind the proxy.")])
+prefs("tasks", list=[dict(id="t1", text="Call Ana", due=now + 7200000, repeat="None", done=0), dict(id="t2", text="Read the logs", due=0, repeat="None", done=0)])
+prefs("settings", onboarded=True)
+put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messages=[
+    dict(r="User", t="Why does the login fail?"),
+    dict(r="Tool", t="Read src/login.ts"),
+    dict(r="Assistant", t="The **token** is read too late:\n\n```ts\nconst token = await read() // too late\n```\n\n![The logo](logo.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |"),
+    dict(r="Error", t="Something failed"),
+])))
+
+fresh()
+walk()
+tap("Chat", 0)
+if hold("Fix the login page"):
+    check("peek")
+    expect("peek", "Why does the login fail?")
+    if tap("Tags", 0):
+        check("tags")
+        back()  # to the chat's sheet, and then out of it
+    back()
+if tap("work", 0):
+    check("tagged")
+    if look("Update the server") is not None:
+        problems.append("the tag does not pick")
+    tap("work", 0)
+if tap("Fix the login page"):
+    check("conversation")
+    if tap("attach a file", 0):
+        check("attach")
+        back()
+    back()
+start(f"argos://project/{PROJECT}")
+check("project")
+if tap("More", 0):
+    check("project-menu")
+    if tap("Files", 0):
+        check("files")
+        if tap("README.md", 0):
+            check("read")
+start(f"argos://project/{PROJECT}")
+if tap("More", 0) and tap("MCP and permissions", 0):
+    check("reach")
+    if tap("Add a rule"):
+        check("rule")
+        if tap("Bash(npm test *)", 0):
+            adb("shell", "input text WebFetch")
+            time.sleep(1)
+            tap("Save", 0)
+            check("rule-added")
+            kept = inside("cat files/rootfs/root/projects/shop/.claude/settings.local.json").decode()
+            if json.loads(kept)["permissions"]["allow"] != ["WebFetch"]:
+                problems.append("the rule was not written: " + kept)
+    if tap("Add a server"):
+        check("mcp-add")
+start(f"argos://server/{SERVER}")
+check("server")
+fresh()
+if tap("Tasks", 0) and tap("Call Ana", 0):
+    check("task")
+for section in ("General", "System"):
+    fresh()
+    if tap("Settings", 0) and tap(section, 0):
+        check("settings-" + section.lower())
+        for turn in range(3):
+            adb("shell", "input swipe 500 1700 500 500 300")
+            time.sleep(0.8)
+            check(f"settings-{section.lower()}-{turn + 2}")
+
+fresh()
+if tap("Settings", 0) and tap("System", 0) and tap("Automatic backup"):
+    check("auto-backup")
+
+
+
+def pick(*steps):
+    """Goes through the phone's own file picker."""
+    time.sleep(2)
+    for step in steps:
+        if not tap(step, 2):
+            print("== picker", *[n.get("text") or n.get("content-desc") for n in nodes() if n.get("text") or n.get("content-desc")], sep=" | ")
+            return False
+    time.sleep(2)
+    return True
+
+
+# A file of the desktop, with one conversation: brought in by the phone's file picker, as a person would.
+SESSION = "55555555-5555-4555-8555-555555555555"
+said = [
+    dict(type="user", uuid="a", parentUuid=None, cwd="C:\\Users\\me\\Shop", sessionId=SESSION, timestamp="2026-05-01T10:00:00.000Z",
+         message=dict(role="user", content="What did we decide about the basket?")),
+    dict(type="assistant", uuid="b", parentUuid="a", cwd="C:\\Users\\me\\Shop", sessionId=SESSION, timestamp="2026-05-01T10:00:09.000Z",
+         message=dict(role="assistant", content=[dict(type="text", text="That it is kept for a week.")])),
+]
+lines = [
+    dict(format="argos-profile", version=1, home="C:\\Users\\me", userData="C:\\x", platform="win32"),
+    dict(type="profile", sshHosts=[], json={}),
+    dict(type="chat", record=dict(id=CHAT, name="The basket", claudeSessionId=SESSION)),
+    dict(type="project", index=0, sourceId="default", provider="claude", kind="local", realPath="C:\\Users\\me\\Shop", encodedDir="C--Users-me-Shop", files=1, transcripts=1),
+    dict(type="file", project=0, rel=SESSION + ".jsonl", text="".join(json.dumps(x) + "\n" for x in said)),
+]
+bundle = out / "sample.argos"
+bundle.write_bytes(gzip.compress("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in lines).encode()))
+adb("push", str(bundle), "/sdcard/Download/sample.argos")
+adb("shell", "mkdir -p /sdcard/Documents/Backups")
+adb("shell", "content call --uri content://media --method scan_volume --arg external_primary", check=False)
+fresh()
+if tap("Settings", 0) and tap("System", 0) and tap("Import from Argos") and pick("sample.argos"):
+    check("import")
+    if tap("Shop", 0) and tap("Import"):
+        time.sleep(2)
+        check("imported")
+        place = f"files/rootfs/root/.claude-spike/projects/-root-projects-shop/{SESSION}.jsonl"
+        kept = [json.loads(x) for x in inside(f"cat {place}").decode().splitlines()]
+        if [x["cwd"] for x in kept] != ["/root/projects/shop"] * 2:
+            problems.append("the conversation was not written as this phone's")
+        fresh()
+        if tap("Chat", 0) and tap("The basket"):
+            check("imported-chat")
+            expect("the imported conversation", "That it is kept for a week.")
+
+# A backup by itself, run at once by the phone's own scheduler.
+fresh()
+if tap("Settings", 0) and tap("System", 0) and tap("Automatic backup") and tap("Daily", 0) and tap("Choose a folder", 0):
+    if pick("Documents", "Backups", "USE THIS FOLDER", "ALLOW"):
+        check("auto-backup-folder")
+        if tap("Save", 1):
+            adb("shell", f"cmd jobscheduler run -f {PACKAGE} 7101")
+            time.sleep(5)
+            made = adb("shell", "ls -l /sdcard/Documents/Backups").decode()
+            print("== backups |", made)
+            if "argos-auto-" not in made:
+                problems.append("no automatic backup was made")
+
+adb("shell", "settings put system font_scale 1.6")
+fresh()
+walk("large-")
+adb("shell", "settings put system font_scale 1.0; wm size 2560x1600; wm density 240")
+fresh()
+walk("tablet-")
+tap("Chat", 0)
+if tap("Fix the login page", 0):
+    check("tablet-conversation")
+    # The list beside what was opened from it.
+    expect("tablet-conversation", "Something failed", "Update the server", "Settings")
+
+adb("shell", "wm size reset; wm density reset")
+print("without a name for a screen reader:", *sorted(unnamed), sep="\n  ")
+if problems:
+    raise SystemExit("\n".join(["problems:"] + problems))
+print("every screen opened")
