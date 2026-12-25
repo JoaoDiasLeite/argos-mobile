@@ -23,6 +23,7 @@ class SpikeApp : Application() {
         Accounts.load(this, getString(R.string.acc_default_name))
         Projects.load(this, getString(R.string.proj_general))
         History.load(this)
+        Tasks.load(this)
         Servers.load(this)
         Setup.refresh(this)
     }

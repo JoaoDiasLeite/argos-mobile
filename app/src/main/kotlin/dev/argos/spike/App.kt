@@ -118,7 +118,7 @@ object Nav {
         started = true
         tab = when (Settings.openOn.value) {
             "chat" -> CHAT
-            "last" -> Settings.lastTab.value.takeIf { it != PLANNER || Settings.alphaPlanner.value } ?: HOME
+            "last" -> Settings.lastTab.value
             else -> HOME
         }
     }
@@ -215,7 +215,7 @@ private fun Screens() {
                 when (Nav.tab) {
                     Nav.CHAT -> ChatScreen()
                     Nav.PROJECTS -> ProjectsScreen()
-                    Nav.PLANNER -> PlannerScreen()
+                    Nav.PLANNER -> TasksScreen()
                     Nav.SERVERS -> ServersScreen()
                     Nav.SETTINGS -> SettingsScreen()
                     else -> HomeScreen()
@@ -252,7 +252,7 @@ private fun BottomBar() {
             BarItem(Nav.HOME, Icons.Home, stringResource(R.string.nav_home))
             BarItem(Nav.CHAT, Icons.Chat, stringResource(R.string.nav_chat), dot = Sessions.chats.count { it.running } + Chats.busyCount > 0)
             BarItem(Nav.PROJECTS, Icons.Projects, stringResource(R.string.nav_projects))
-            if (Settings.alphaPlanner.value) BarItem(Nav.PLANNER, Icons.Planner, stringResource(R.string.nav_planner))
+            BarItem(Nav.PLANNER, Icons.Planner, stringResource(R.string.nav_planner), dot = Tasks.pending.any { it.dueAt in 1..System.currentTimeMillis() })
             BarItem(Nav.SERVERS, Icons.Servers, stringResource(R.string.nav_servers), dot = Sessions.connections.any { it.running })
             BarItem(Nav.SETTINGS, Icons.Settings, stringResource(R.string.nav_settings))
         }
@@ -295,14 +295,6 @@ private fun androidx.compose.foundation.layout.RowScope.BarItem(
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
-    }
-}
-
-@Composable
-fun PlannerScreen() {
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(stringResource(R.string.planner_title), stringResource(R.string.planner_subtitle))
-        EmptyState(stringResource(R.string.planner_empty))
     }
 }
 

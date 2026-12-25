@@ -595,9 +595,6 @@ private fun VersionBar() {
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
             Hairline(Modifier.padding(horizontal = 16.dp))
-            SettingRow(stringResource(R.string.alpha_planner), hint = stringResource(R.string.alpha_planner_hint)) {
-                Toggle(Settings.alphaPlanner.value, stringResource(R.string.alpha_planner)) { Settings.alphaPlanner.value = it }
-            }
             SettingRow(stringResource(R.string.alpha_shell), hint = stringResource(R.string.alpha_shell_hint)) {
                 Toggle(Settings.alphaShell.value, stringResource(R.string.alpha_shell)) { Settings.alphaShell.value = it }
             }
