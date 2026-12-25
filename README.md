@@ -76,6 +76,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   can be in groups, share a login kept once, be reached through another of them (a gateway),
   and start in a folder of their own. One marked as production asks before it is opened, and
   again before root. When a connection fails, what ssh said is explained under the terminal.
+  A server's page reads its status (load, memory, disks, services) and its containers over SSH,
+  with a terminal or the log of each container, and holds tunnels that bring a port of the
+  server to the phone alone. Kept with tmux, a server's terminal is connected to again by
+  itself when the network drops, with what ran in it.
   A server on the local network needs a permission from Android 17 on, asked for when connecting.
   While a server asks for a password, a bar over the open terminals sends it;
   for a prompt the app does not recognise, the menu on the tab's name sends it too. The

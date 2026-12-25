@@ -85,7 +85,7 @@ object ServerText {
         .put("notes", s.notes).put("elevation", s.elevation?.id.orEmpty()).put("elevateCommand", s.elevateCommand)
         .put("group", s.groupId).put("source", s.source.id).put("login", s.loginId)
         .apply { s.gatewayId?.let { put("gateway", it) } }
-        .put("folder", s.folder).put("clis", JSONObject(s.clis)).put("services", JSONArray(s.services))
+        .put("tmux", s.tmux).put("folder", s.folder).put("clis", JSONObject(s.clis)).put("services", JSONArray(s.services))
         .put(
             "forwards",
             JSONArray().also { all ->
@@ -112,6 +112,7 @@ object ServerText {
             clis = o.optJSONObject("clis")?.let { c -> Cli.entries.map { it.id to path(c.optString(it.id)) }.filter { it.second.isNotEmpty() }.toMap() }.orEmpty(),
             services = strings(o.optJSONArray("services")).filter(Servers::validService).distinct().take(20),
             forwards = objects(o.optJSONArray("forwards")).mapNotNull(::forward).distinctBy { it.localPort },
+            tmux = o.optBoolean("tmux"),
         )
     }
 
@@ -193,15 +194,15 @@ object SshLine {
      */
     private const val OPTIONS = "-o StrictHostKeyChecking=ask -o HashKnownHosts=no -o ServerAliveInterval=30 -o ConnectTimeout=20"
 
-    /** For what runs behind the screen: it never asks anything, and so only works where the phone's key signs in. */
-    private const val BATCH = "-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12"
+    /** For what runs behind the screen: a server whose key is not known yet is refused, and not asked about. */
+    private const val BATCH = "-o StrictHostKeyChecking=yes -o ConnectTimeout=12"
 
     private fun way(server: Server, options: String): String =
         "ssh $options -p ${server.port}" + if (server.useKey) " -i ${Servers.KEY_PATH}" else ""
 
     /** The part up to and including the address. Both servers come with their login already looked up. */
-    fun to(server: Server, gateway: Server?, extra: String = "", batch: Boolean = false): String = buildString {
-        val options = if (batch) BATCH else OPTIONS
+    fun to(server: Server, gateway: Server?, extra: String = "", batch: Boolean = false, keys: Boolean = true): String = buildString {
+        val options = if (!batch) OPTIONS else if (keys) "$BATCH -o BatchMode=yes" else BATCH
         append(way(server, options))
         if (gateway != null) {
             // Written out and not left to -J, which would not hand these options on to the first step.
@@ -212,7 +213,14 @@ object SshLine {
     }
 
     /** What to run on the server: [program], or a shell, in the server's folder. Null for a plain sign-in. */
-    fun remote(folder: String, program: String?): String? {
+    fun remote(folder: String, program: String?, tmux: String? = null): String? {
+        if (tmux != null) {
+            val start = if (folder.isBlank()) "" else "cd ${place(folder)}; "
+            val inside = if (program == null) "" else " \"\$SHELL\" -lc ${Guest.quote(program)}"
+            // Where there is no tmux it is as if it had not been asked for.
+            return start + "command -v tmux >/dev/null 2>&1 && exec tmux new-session -A -s $tmux$inside; " +
+                "exec \$SHELL -l" + if (program == null) "" else "c ${Guest.quote(program)}"
+        }
         if (folder.isBlank() && program == null) return null
         val go = if (folder.isBlank()) "" else "cd ${place(folder)} && "
         // A login shell on the far side, so that a CLI is found wherever it was installed.

@@ -1,0 +1,304 @@
+package dev.argos.spike
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Asks [server] for [remote] when shown and at each press of the arrows, and draws the answer or why there is none. */
+@Composable
+private fun Asked(server: Server, title: String, remote: () -> String, again: Int = 0, answer: @Composable ColumnScope.(String) -> Unit) {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val opener = rememberServerOpener { Nav.open(it) }
+    var end by remember { mutableStateOf<RemoteRun.End?>(null) }
+    var asking by remember { mutableStateOf(true) }
+    var asked by remember { mutableStateOf(0) }
+
+    LaunchedEffect(asked, again) {
+        asking = true
+        host.withNetwork(Servers.book.gateway(server)?.host ?: server.host) {
+            val line = Servers.sshQuiet(server, remote())
+            Background.net.execute {
+                val got = if (line == null) RemoteRun.End.Broken(null) else {
+                    runCatching { RemoteRun.run(context.applicationContext, server, line) }.getOrElse { RemoteRun.End.Broken(null) }
+                }
+                Background.main {
+                    end = got
+                    asking = false
+                }
+            }
+        }
+    }
+    TopBar(title, onBack = { Nav.pop() }, chip = server.name) {
+        IconBtn(Icons.Refresh, stringResource(R.string.action_refresh), tint = if (asking) c.text2 else c.text0) { if (!asking) asked++ }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        when (val got = end) {
+            null -> EmptyState(stringResource(R.string.changes_looking))
+            is RemoteRun.End.Said -> answer(got.text)
+            RemoteRun.End.InTerminal -> Block(Modifier.padding(m.gutter), kind = BlockKind.Warn) {
+                Text(stringResource(R.string.rs_terminal_first), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
+                GhostButton(stringResource(R.string.srv_connect), Modifier.fillMaxWidth().padding(top = 10.dp)) { opener.open(server) }
+            }
+            is RemoteRun.End.Broken -> Block(Modifier.padding(m.gutter), kind = BlockKind.Warn) {
+                Text(stringResource(got.problem?.let(::problemText) ?: R.string.rs_no_answer), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+@Composable
+fun StatusScreen(server: Server) {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    Asked(server, stringResource(R.string.rs_title), { RemoteText.statusCommand(server.services) }) { text ->
+        val status = remember(text) { RemoteText.status(text, server.services) }
+        if (status == null) {
+            EmptyState(stringResource(R.string.rs_no_answer))
+            return@Asked
+        }
+        status.load?.let { load ->
+            // Work waiting for as many processors as there are is a server at its limit.
+            val busy = load.cpus != null && load.one >= load.cpus
+            ListRow(
+                stringResource(R.string.rs_load), subtitle = load.cpus?.let { stringResource(R.string.rs_cpus, it) },
+                meta = "%.2f".format(load.one), leading = { StatusDot(if (busy) c.warn else c.success) },
+            )
+        }
+        if (status.memoryKb != null && status.memoryFreeKb != null) {
+            val used = (100 - status.memoryFreeKb * 100 / status.memoryKb).toInt().coerceIn(0, 100)
+            ListRow(
+                stringResource(R.string.rs_memory), subtitle = stringResource(R.string.rs_of, megabytes(status.memoryKb * 1024)),
+                meta = "$used%", leading = { StatusDot(if (used >= 90) c.warn else c.success) },
+            )
+        }
+        status.uptimeSec?.let { up ->
+            ListRow(
+                stringResource(R.string.rs_uptime), divider = false,
+                meta = if (up >= 172_800) stringResource(R.string.usage_days, (up / 86_400).toInt()) else stringResource(R.string.usage_hours, (up / 3600).toInt()),
+            )
+        }
+        if (status.disks.isNotEmpty()) Eyebrow(stringResource(R.string.rs_disks), Modifier.padding(top = m.sectionGap))
+        status.disks.forEachIndexed { index, disk ->
+            ListRow(
+                disk.mount, subtitle = stringResource(R.string.rs_of, megabytes(disk.sizeKb * 1024)), meta = "${disk.percent}%",
+                divider = index < status.disks.size - 1,
+                leading = { StatusDot(if (disk.percent >= RemoteText.DISK_ALERT) c.error else if (disk.percent >= RemoteText.DISK_WARN) c.warn else c.success) },
+            )
+        }
+        if (!status.failed.isNullOrEmpty()) {
+            Eyebrow(stringResource(R.string.rs_failed), Modifier.padding(top = m.sectionGap), count = status.failed.size)
+            status.failed.forEach { ListRow(it, leading = { StatusDot(c.error) }) }
+        }
+        if (status.services.isNotEmpty()) Eyebrow(stringResource(R.string.rs_services), Modifier.padding(top = m.sectionGap))
+        status.services.forEachIndexed { index, service ->
+            ListRow(
+                service.name, meta = service.state, divider = index < status.services.size - 1,
+                leading = { StatusDot(if (service.state == "active") c.success else if (service.state == "failed") c.error else c.text2) },
+            )
+        }
+        Helper(stringResource(R.string.rs_helper), Modifier.padding(horizontal = m.gutter, vertical = 14.dp))
+    }
+}
+
+@Composable
+fun ContainersScreen(server: Server) {
+    val c = LocalArgos.current
+    val m = LocalMetrics.current
+    val context = LocalContext.current
+    var picked by remember { mutableStateOf<RemoteText.Container?>(null) }
+    var acting by remember { mutableStateOf<Pair<RemoteText.Container, RemoteText.Act>?>(null) }
+    var changed by remember { mutableStateOf(0) }
+    var working by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
+
+    Asked(server, stringResource(R.string.ct_title), { RemoteText.containersCommand() }, changed) { text ->
+        val listing = remember(text) { RemoteText.containers(text) }
+        if (working) Helper(stringResource(R.string.set_base_working), Modifier.padding(horizontal = m.gutter, vertical = 8.dp))
+        failed?.let { why ->
+            Block(Modifier.padding(m.gutter), kind = BlockKind.Error) { Text(why, color = c.text1, fontSize = 13.sp, lineHeight = 18.sp) }
+        }
+        when (listing) {
+            null -> EmptyState(stringResource(R.string.rs_no_answer))
+            RemoteText.Listing.None -> EmptyState(stringResource(R.string.ct_no_program))
+            is RemoteText.Listing.Failed -> Block(Modifier.padding(m.gutter), kind = BlockKind.Warn) {
+                Text(stringResource(R.string.ct_refused, listing.program) + "\n" + listing.why.take(400), color = c.text1, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            is RemoteText.Listing.Found -> {
+                if (listing.containers.isEmpty()) EmptyState(stringResource(R.string.ct_none))
+                listing.containers.forEachIndexed { index, container ->
+                    ListRow(
+                        container.name,
+                        subtitle = listOf(container.project, container.image, container.ports.joinToString(" ")).filter { it.isNotEmpty() }.joinToString(" · "),
+                        meta = container.status.substringBefore(" ("),
+                        divider = index < listing.containers.size - 1,
+                        leading = { StatusDot(if (container.running) c.success else c.text2) },
+                    ) { picked = container }
+                }
+                picked?.let { container ->
+                    Sheet(container.name, onDismiss = { picked = null }) {
+                        if (container.running) {
+                            MenuRow(stringResource(R.string.ct_shell)) {
+                                picked = null
+                                Sessions.openRemote(context, server, RemoteText.shell(listing, container), container.name)?.let { Nav.open(it) }
+                            }
+                        }
+                        MenuRow(stringResource(R.string.ct_logs)) {
+                            picked = null
+                            Sessions.openRemote(context, server, RemoteText.logs(listing, container), container.name)?.let { Nav.open(it) }
+                        }
+                        val acts = if (container.running) listOf(RemoteText.Act.Restart, RemoteText.Act.Stop) else listOf(RemoteText.Act.Start)
+                        if (!working) {
+                            acts.forEach { act ->
+                                MenuRow(stringResource(act.label), danger = act == RemoteText.Act.Stop) {
+                                    picked = null
+                                    acting = container to act
+                                }
+                            }
+                        }
+                    }
+                }
+                acting?.let { (container, act) ->
+                    ConfirmSheet(
+                        stringResource(act.label) + " · " + container.name,
+                        if (server.production) stringResource(R.string.prod_title, server.name) else stringResource(R.string.ct_act_body, server.name),
+                        stringResource(act.label), onDismiss = { acting = null },
+                    ) {
+                        acting = null
+                        working = true
+                        failed = null
+                        val line = Servers.sshQuiet(server, RemoteText.act(listing, container, act) + " 2>&1")
+                        Background.net.execute {
+                            val end = runCatching { RemoteRun.run(context.applicationContext, server, line!!, timeoutSec = 90) }.getOrNull()
+                            Background.main {
+                                working = false
+                                val said = end as? RemoteRun.End.Said
+                                if (said?.status != 0) failed = said?.text?.trim()?.take(400).orEmpty().ifEmpty { context.getString(R.string.rs_no_answer) }
+                                changed++
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val RemoteText.Act.label: Int
+    get() = when (this) {
+        RemoteText.Act.Start -> R.string.ct_start
+        RemoteText.Act.Stop -> R.string.talk_stop
+        RemoteText.Act.Restart -> R.string.ct_restart
+    }
+
+/** The ports of the server's side brought to the phone, each opened and closed here. */
+@Composable
+fun Tunnels(server: Server) {
+    val c = LocalArgos.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    var picked by remember { mutableStateOf<Forward?>(null) }
+    var adding by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+        Text(stringResource(R.string.tn_title), color = c.text1, fontSize = 13.sp)
+        server.forwards.forEach { forward ->
+            val open = Sessions.tunnel(server, forward)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(
+                    (if (forward.name.isEmpty()) "" else forward.name + " · ") + "${forward.localPort} → ${forward.host}:${forward.port}",
+                    Modifier.weight(1f),
+                ) { picked = forward }
+                StatusDot(if (open != null) c.success else c.text2, Modifier.padding(top = 18.dp))
+            }
+        }
+        GhostButton(stringResource(R.string.tn_new), Modifier.fillMaxWidth().padding(top = 8.dp), icon = Icons.Plus) { adding = true }
+        Helper(stringResource(R.string.tn_helper), Modifier.padding(top = 8.dp))
+    }
+    picked?.let { forward ->
+        val open = Sessions.tunnel(server, forward)
+        val title = stringResource(R.string.tn_name, forward.name.ifEmpty { "${forward.localPort}" })
+        Sheet(title, onDismiss = { picked = null }) {
+            if (open == null) {
+                MenuRow(stringResource(R.string.tn_open)) {
+                    picked = null
+                    host.withNetwork(Servers.book.gateway(server)?.host ?: server.host) {
+                        host.askForNotifications()
+                        // Its terminal is shown: that is where a password or a key would be asked about.
+                        Sessions.openTunnel(context, server, forward, title)?.let { Nav.open(it) }
+                    }
+                }
+            } else {
+                MenuRow(stringResource(R.string.tn_browser)) {
+                    picked = null
+                    host.openUrl("http://127.0.0.1:${forward.localPort}")
+                }
+                MenuRow(stringResource(R.string.tn_terminal)) {
+                    picked = null
+                    Nav.open(open)
+                }
+                MenuRow(stringResource(R.string.tn_close)) {
+                    picked = null
+                    Sessions.close(context, open)
+                }
+            }
+            MenuRow(stringResource(R.string.action_remove), danger = true) {
+                picked = null
+                open?.let { Sessions.close(context, it) }
+                Servers.save(context, server.copy(forwards = server.forwards - forward))
+            }
+        }
+    }
+    if (adding) {
+        var name by remember { mutableStateOf("") }
+        var far by remember { mutableStateOf("localhost") }
+        var port by remember { mutableStateOf("") }
+        var near by remember { mutableStateOf("") }
+        val at = port.toIntOrNull()
+        val here = near.toIntOrNull() ?: at?.let { if (it < 1024) it + 8000 else it }
+        val good = at != null && at in 1..65535 && here != null && here in 1024..65535 && Servers.validHost(far) &&
+            server.forwards.none { it.localPort == here }
+        Sheet(stringResource(R.string.tn_new), onDismiss = { adding = false }) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Field(stringResource(R.string.tn_port)) {
+                    TextInput(port, { port = it.filter(Char::isDigit) }, "3000", Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Number)
+                }
+                Field(stringResource(R.string.tn_host), helper = stringResource(R.string.tn_host_helper)) {
+                    TextInput(far, { far = it.trim() }, "localhost", Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Uri)
+                }
+                Field(stringResource(R.string.tn_local), helper = stringResource(R.string.tn_local_helper)) {
+                    TextInput(near, { near = it.filter(Char::isDigit) }, here?.toString() ?: "3000", Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Number)
+                }
+                Field(stringResource(R.string.field_name)) { TextInput(name, { name = it }, "", Modifier.fillMaxWidth()) }
+                PrimaryButton(stringResource(R.string.action_save), Modifier.fillMaxWidth(), enabled = good) {
+                    adding = false
+                    Servers.save(context, server.copy(forwards = server.forwards + Forward(here!!, far, at!!, name.trim().take(80))))
+                }
+            }
+        }
+    }
+}

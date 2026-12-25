@@ -50,6 +50,8 @@ data class Server(
     /** The services its status shows; empty takes the usual ones. */
     val services: List<String> = emptyList(),
     val forwards: List<Forward> = emptyList(),
+    /** What runs there is kept by tmux, and is found again when the connection is lost. */
+    val tmux: Boolean = false,
 ) {
     val address: String get() = "$user@$host:$port"
 
@@ -243,11 +245,37 @@ object Servers {
     }
 
     /** The guest command that opens a terminal on [server], or runs [cli] there. Null when it is not [ready]. */
+    /** [remote] run there in a terminal. */
+    fun sshRun(server: Server, remote: String): String? {
+        if (!ready(server)) return null
+        val book = book
+        return "{ $NEED_SSH; } && ${SshLine.to(book.effective(server) ?: return null, book.gateway(server)?.let(book::effective), "-t")} ${Guest.quote(remote)}"
+    }
+
+    /** [remote] run there behind the screen; see [RemoteRun]. */
+    fun sshQuiet(server: Server, remote: String): String? {
+        if (!ready(server)) return null
+        val book = book
+        val to = book.effective(server) ?: return null
+        val through = book.gateway(server)?.let(book::effective)
+        // With a password somewhere on the way ssh must be let ask for it, to be answered.
+        val keys = to.useKey && through?.useKey != false
+        return "{ $NEED_SSH; } && ${SshLine.to(to, through, "-n", batch = true, keys = keys)} ${Guest.quote(remote)}"
+    }
+
+    /** Holds [forward] open, on the phone's own address alone. */
+    fun sshTunnel(server: Server, forward: Forward): String? {
+        if (!ready(server)) return null
+        val book = book
+        val way = "-N -o ExitOnForwardFailure=yes -L 127.0.0.1:${forward.localPort}:${forward.host}:${forward.port}"
+        return "{ $NEED_SSH; } && ${SshLine.to(book.effective(server) ?: return null, book.gateway(server)?.let(book::effective), way)}"
+    }
+
     fun sshCommand(server: Server, cli: Cli? = null): String? {
         if (!ready(server)) return null
         val book = book
         val program = cli?.let { server.clis[it.id]?.takeIf(String::isNotBlank)?.let(SshLine::place) ?: it.command }
-        val remote = SshLine.remote(server.folder, program)
+        val remote = SshLine.remote(server.folder, program, if (server.tmux) "argos" + cli?.let { "-" + it.id }.orEmpty() else null)
         val ssh = SshLine.to(book.effective(server) ?: return null, book.gateway(server)?.let(book::effective), if (remote == null) "" else "-t")
         return "{ $NEED_SSH; } && $ssh" + if (remote == null) "" else " " + Guest.quote(remote)
     }

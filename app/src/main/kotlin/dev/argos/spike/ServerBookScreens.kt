@@ -263,6 +263,22 @@ fun KnownServers() {
     }
 }
 
+fun problemText(problem: SshWatch.Problem): Int = when (problem) {
+    SshWatch.Problem.Name -> R.string.ssh_name
+    SshWatch.Problem.Timeout -> R.string.ssh_timeout
+    SshWatch.Problem.Refused -> R.string.ssh_refused
+    SshWatch.Problem.NoRoute -> R.string.ssh_no_route
+    SshWatch.Problem.KeyChanged -> R.string.ssh_key_changed
+    SshWatch.Problem.NotTrusted -> R.string.ssh_not_trusted
+    SshWatch.Problem.KeyDenied -> R.string.ssh_key_denied
+    SshWatch.Problem.PasswordDenied -> R.string.ssh_password_denied
+    SshWatch.Problem.TooMany -> R.string.ssh_too_many
+    SshWatch.Problem.Dropped -> R.string.ssh_dropped
+    SshWatch.Problem.TooOld -> R.string.ssh_too_old
+    SshWatch.Problem.NoCli -> R.string.ssh_no_cli
+    SshWatch.Problem.Gateway -> R.string.ssh_gateway
+}
+
 /** Why a server's terminal ended, in words, with what can be done about it from here. */
 @Composable
 fun SshProblem(session: Session, modifier: Modifier = Modifier) {
@@ -271,23 +287,10 @@ fun SshProblem(session: Session, modifier: Modifier = Modifier) {
     val server = session.server ?: return
     val problem = session.pty.problem ?: return
     var forgetting by remember { mutableStateOf(false) }
-    val text = when (problem) {
-        SshWatch.Problem.Name -> R.string.ssh_name
-        SshWatch.Problem.Timeout -> R.string.ssh_timeout
-        SshWatch.Problem.Refused -> R.string.ssh_refused
-        SshWatch.Problem.NoRoute -> R.string.ssh_no_route
-        SshWatch.Problem.KeyChanged -> R.string.ssh_key_changed
-        SshWatch.Problem.NotTrusted -> R.string.ssh_not_trusted
-        SshWatch.Problem.KeyDenied -> R.string.ssh_key_denied
-        SshWatch.Problem.PasswordDenied -> R.string.ssh_password_denied
-        SshWatch.Problem.TooMany -> R.string.ssh_too_many
-        SshWatch.Problem.Dropped -> R.string.ssh_dropped
-        SshWatch.Problem.TooOld -> R.string.ssh_too_old
-        SshWatch.Problem.NoCli -> R.string.ssh_no_cli
-        SshWatch.Problem.Gateway -> R.string.ssh_gateway
-    }
+    val text = problemText(problem)
     Block(modifier, kind = if (problem == SshWatch.Problem.KeyChanged) BlockKind.Error else BlockKind.Warn) {
         Text(stringResource(text), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
+        if (session.returning) Text(stringResource(R.string.ssh_returning), color = c.accent, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         if (problem != SshWatch.Problem.KeyChanged) return@Block
         // Which of the two changed: the one whose known key is not the one just shown.
         val shown = session.pty.shownKey

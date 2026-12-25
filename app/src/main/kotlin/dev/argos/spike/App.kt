@@ -79,6 +79,9 @@ sealed interface Route {
 
     data object StorageUse : Route
 
+    data class ServerStatus(val serverId: String) : Route
+    data class Containers(val serverId: String) : Route
+
     /** The servers' groups and shared logins. */
     data object Logins : Route
     data class LoginEdit(val loginId: String?) : Route
@@ -194,6 +197,8 @@ private fun Screens() {
         is Route.Change -> Overlay { ChangeScreen(Projects.byId(route.projectId), route.entry) }
         is Route.Read -> Overlay { ReadScreen(route.path) }
         Route.StorageUse -> Overlay { StorageScreen() }
+        is Route.ServerStatus -> Servers.byId(route.serverId)?.let { Overlay { StatusScreen(it) } }
+        is Route.Containers -> Servers.byId(route.serverId)?.let { Overlay { ContainersScreen(it) } }
         Route.Logins -> Overlay { LoginsScreen() }
         is Route.LoginEdit -> Overlay { LoginEditScreen(Servers.logins.firstOrNull { it.id == route.loginId }) }
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }
