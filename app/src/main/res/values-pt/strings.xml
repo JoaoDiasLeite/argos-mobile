@@ -361,4 +361,5 @@
     <string name="term_keyboard">Teclado</string>
     <string name="term_keyboard_numbers">Fila de números</string>
     <string name="term_keyboard_words">Sugestões</string>
+    <string name="net_local">Este servidor está na tua rede local, que o Android veda ao Argos até a permitires. Se o Android já não perguntar, permite-a nas definições do telemóvel, nas permissões do Argos.</string>
 </resources>

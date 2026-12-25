@@ -64,6 +64,9 @@ object Servers {
     val list = mutableStateListOf<Server>()
     val states = mutableStateMapOf<String, ServerState>()
 
+    /** Names that were found to lead to an address of the local network. */
+    val localHosts = mutableStateListOf<String>()
+
     /** The phone's public key, or null when there is none yet. */
     var publicKey by mutableStateOf<String?>(null)
         private set
@@ -147,13 +150,17 @@ object Servers {
         if (states[server.id] == ServerState.Checking) return
         states[server.id] = ServerState.Checking
         Background.net.execute {
+            var local = false
             val ok = try {
-                Socket().use { it.connect(InetSocketAddress(server.host, server.port), 6000) }
+                val address = InetSocketAddress(server.host, server.port)
+                local = address.address?.let { it.isSiteLocalAddress || it.isLinkLocalAddress } == true
+                Socket().use { it.connect(address, 6000) }
                 true
             } catch (_: Exception) {
                 false
             }
             Background.main {
+                if (local && server.host !in localHosts) localHosts += server.host
                 if (list.any { it.id == server.id }) {
                     states[server.id] = if (ok) ServerState.Reachable else ServerState.Failed
                 }

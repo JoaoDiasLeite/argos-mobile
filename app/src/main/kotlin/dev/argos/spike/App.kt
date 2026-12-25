@@ -43,6 +43,8 @@ class Host(
     val openDiagnostics: () -> Unit,
     val askForNotifications: () -> Unit,
     val notificationsAllowed: () -> Boolean,
+    /** Runs what follows once the user answered whether Argos may reach the local network, or at once if [host] is not on it. */
+    val withNetwork: (host: String, then: () -> Unit) -> Unit,
     val copy: (String) -> Unit,
     /** The app's language tag ("" follows the phone), or null where Android cannot set one per app. */
     val language: () -> String?,
