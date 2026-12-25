@@ -649,4 +649,8 @@
     <string name="rules_rule_helper">A tool, and in brackets what of it: Bash(npm test *), Edit(src/**), WebFetch(domain:example.com).</string>
     <string name="rules_remove_mine">Claude Code goes back to what the conversation says for this.</string>
     <string name="rules_remove_shared">This rule is in settings.json, which goes with the repository: taking it out changes that file.</string>
+    <string name="widget_about">The chats that need you, a new one, and the next task</string>
+    <string name="widget_waiting">Need you: %1$d</string>
+    <string name="widget_running">Running: %1$d</string>
+    <string name="widget_quiet">Nothing running</string>
 </resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours of Warm Rust, the first palette. A widget is drawn by the home screen, without the app's own. -->
+<resources>
+    <color name="widget_ground">#F7F5F1</color>
+    <color name="widget_text">#2A2622</color>
+    <color name="widget_quiet">#5D574F</color>
+    <color name="widget_accent">#A3431F</color>
+</resources>

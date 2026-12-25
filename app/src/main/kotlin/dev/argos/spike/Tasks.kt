@@ -183,6 +183,7 @@ object Tasks {
         val edit = prefs(ctx).edit().putString("list", write(list))
         prefs(ctx).all.keys.filter { key -> key.startsWith("told-") && list.none { "told-" + it.id == key } }.forEach { edit.remove(it) }
         edit.apply()
+        HomeWidget.update(ctx)
     }
 
     internal fun write(tasks: List<Task>): String = JSONArray().also { all ->

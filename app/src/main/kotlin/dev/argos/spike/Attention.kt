@@ -56,6 +56,7 @@ object Attention {
     fun raise(ctx: Context, key: String, title: String, detail: String, why: Why) {
         if (shown() == key) return
         waiting[key] = Item(title, detail, why)
+        HomeWidget.update(ctx)
         notice(ctx, key, title, why)
     }
 
@@ -105,7 +106,7 @@ object Attention {
 
     /** The chat was seen, went on by itself, or is gone. */
     fun clear(ctx: Context, key: String) {
-        waiting.remove(key)
+        if (waiting.remove(key) != null) HomeWidget.update(ctx)
         // Also when nothing waits here: the notification may be from before the app was last started.
         ctx.getSystemService(NotificationManager::class.java).cancel(key, ID)
     }
