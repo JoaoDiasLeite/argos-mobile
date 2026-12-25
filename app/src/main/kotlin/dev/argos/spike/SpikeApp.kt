@@ -19,6 +19,7 @@ class SpikeApp : Application() {
             previous?.uncaughtException(thread, error)
         }
         Settings.load(this)
+        Usage.load(this)
         Accounts.load(this, getString(R.string.acc_default_name))
         Projects.load(this, getString(R.string.proj_general))
         History.load(this)

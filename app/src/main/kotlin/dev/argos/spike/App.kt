@@ -77,6 +77,8 @@ sealed interface Route {
     /** A text file of the guest, read in the app. */
     data class Read(val path: String) : Route
 
+    data object StorageUse : Route
+
     /** The servers' groups and shared logins. */
     data object Logins : Route
     data class LoginEdit(val loginId: String?) : Route
@@ -191,6 +193,7 @@ private fun Screens() {
         is Route.Changes -> Overlay { ChangesScreen(Projects.byId(route.projectId)) }
         is Route.Change -> Overlay { ChangeScreen(Projects.byId(route.projectId), route.entry) }
         is Route.Read -> Overlay { ReadScreen(route.path) }
+        Route.StorageUse -> Overlay { StorageScreen() }
         Route.Logins -> Overlay { LoginsScreen() }
         is Route.LoginEdit -> Overlay { LoginEditScreen(Servers.logins.firstOrNull { it.id == route.loginId }) }
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }

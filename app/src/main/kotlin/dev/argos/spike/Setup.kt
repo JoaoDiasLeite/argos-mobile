@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Paths
 
 enum class StepState { Pending, Running, Done, Failed }
 
@@ -46,6 +48,8 @@ object Setup {
     fun refresh(ctx: Context) {
         if (running) return
         val guest = Guest(ctx)
+        // An update the app was ended in the middle of: what was there comes back.
+        Cli.entries.filter { it.installer != null }.forEach { putBack(guest, it, onlyIf = guest.cliVersion(it) == null) }
         val version = guest.claudeVersion()
         claudeVersion = version
         for (cli in Cli.entries) {
@@ -95,9 +99,59 @@ object Setup {
     /** Updates Claude Code and then every other installed CLI, one after the other. */
     fun updateAll(ctx: Context) {
         if (running) return
+        if (Sessions.runningCount + Chats.busyCount > 0) {
+            // A CLI is not changed under a chat that runs it.
+            waiting = !waiting
+            return
+        }
+        waiting = false
         queue.clear()
         queue.addAll(Cli.entries.filter { it.installer != null && versions[it] != null })
         start(ctx, update = true)
+    }
+
+    /** The updates were asked for, and start when no chat runs any more. */
+    var waiting by mutableStateOf(false)
+        private set
+
+    /** Something started or ended: the updates that waited may be able to go. Main thread. */
+    fun due(ctx: Context) {
+        if (waiting && !running && Sessions.runningCount + Chats.busyCount == 0) updateAll(ctx)
+    }
+
+    private fun home(guest: Guest, cli: Cli) = File(guest.rootfs, cli.home.trimStart('/'))
+
+    private fun aside(guest: Guest, cli: Cli) = home(guest, cli).let { File(it.parentFile, it.name + ".old") }
+
+    /** Puts the version from before an update back in its place. False when there is none. */
+    private fun putBack(guest: Guest, cli: Cli, onlyIf: Boolean): Boolean {
+        val old = aside(guest, cli)
+        if (!onlyIf || !old.isDirectory) return false
+        val home = home(guest, cli)
+        Storage.wipe(home)
+        return old.renameTo(home)
+    }
+
+    /** The version of Claude Code before the last update, while it is still on the phone. */
+    fun previousClaude(ctx: Context): String? {
+        val now = claudeVersion ?: return null
+        return claudeFolder(Guest(ctx)).listFiles().orEmpty()
+            .filter { File(it, "claude").isFile && it.name != "current" && Updater.newer(now, it.name) }
+            .map { it.name }.maxWithOrNull { a, b -> if (Updater.newer(a, b)) 1 else if (Updater.newer(b, a)) -1 else 0 }
+    }
+
+    fun useClaude(ctx: Context, version: String) {
+        if (running || Sessions.runningCount + Chats.busyCount > 0) return
+        pointTo(Guest(ctx), version)
+        refresh(ctx)
+    }
+
+    private fun claudeFolder(guest: Guest) = File(guest.rootfs, "opt/argos/cli/claude")
+
+    private fun pointTo(guest: Guest, version: String) {
+        val link = File(claudeFolder(guest), "current").toPath()
+        Files.deleteIfExists(link)
+        Files.createSymbolicLink(link, Paths.get(version))
     }
 
     private fun next(app: Context) {
@@ -133,10 +187,18 @@ object Setup {
                 // The vendor's own package or installer, unchanged. npm checks each package
                 // against the registry's integrity hash; Antigravity's script checks its download.
                 val env = mapOf("PATH" to cli.path, "HOME" to cli.home)
-                guest.run("mkdir -p ${cli.home} && $installer", mapOf("HOME" to cli.home), timeoutSec = 2400, onLine = out)
+                // The version that works is kept aside until the new one has shown it does too.
+                val old = aside(guest, cli)
+                if (guest.cliVersion(cli) != null) {
+                    Storage.wipe(old)
+                    home(guest, cli).renameTo(old)
+                }
+                val installed = guest.run("mkdir -p ${cli.home} && $installer", mapOf("HOME" to cli.home), timeoutSec = 2400, onLine = out)
                     .code == 0 &&
                     guest.run("${cli.command} --version > ${cli.home}/version && cat ${cli.home}/version", env, timeoutSec = 120, onLine = out)
                         .code == 0
+                if (installed) Storage.wipe(old) else if (putBack(guest, cli, onlyIf = true)) out("the version from before was put back")
+                installed
             } catch (e: Throwable) {
                 SpikeApp.recordFailure(app, "Installing ${cli.label} stopped", e)
                 out(e.toString())
@@ -180,6 +242,7 @@ object Setup {
             }
             return ok
         }
+        val before = runCatching { File(claudeFolder(guest), "current").canonicalFile.name }.getOrNull()
         guest.prootTmp.mkdirs()
         val base = BaseSystem(app, out)
         val finished = step(STEP_BASE) { base.download() && base.extract() } &&
@@ -200,6 +263,12 @@ object Setup {
                     onLine = out,
                 ).code == 0
             }
-        if (!finished) out("stopped at a failed step")
+        if (finished) {
+            // One version back is kept, to return to.
+            Storage.leftovers(claudeFolder(guest)).forEach { Storage.wipe(it) }
+        } else {
+            if (before != null && steps[STEP_VERIFY] != StepState.Done && File(claudeFolder(guest), "$before/claude").isFile) pointTo(guest, before)
+            out("stopped at a failed step")
+        }
     }
 }

@@ -179,6 +179,7 @@ object KeepAlive {
     fun update(ctx: Context) {
         // What started or ended counts as something happening.
         stirredAt = SystemClock.elapsedRealtime()
+        Setup.due(ctx)
         val service = KeepAliveService.instance
         if (service != null) {
             service.refresh()

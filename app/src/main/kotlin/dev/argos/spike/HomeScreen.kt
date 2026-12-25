@@ -264,6 +264,7 @@ fun HomeScreen() {
             }
             if (unread > 0) Helper(stringResource(R.string.attach_failed, unread), Modifier.padding(vertical = 6.dp))
             TargetPickers(target, Modifier.fillMaxWidth().padding(top = 4.dp))
+            target.account?.let { UsageNotice(it, Modifier.padding(top = 4.dp)) }
             PrimaryButton(
                 stringResource(if (copying) R.string.attach_copying else R.string.action_start),
                 Modifier.fillMaxWidth().padding(top = 10.dp),

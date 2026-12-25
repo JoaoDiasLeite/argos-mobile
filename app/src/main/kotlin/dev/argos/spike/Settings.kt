@@ -80,6 +80,9 @@ object Settings {
     /** The app asks for the phone's lock when it is opened. */
     val appLock = Pref("appLock", false)
 
+    /** Updates and CLIs are not downloaded over a network paid by the megabyte. */
+    val wifiOnly = Pref("wifiOnly", true)
+
     val onboarded = Pref("onboarded", false)
     val devMode = Pref("devMode", false)
     val alphaPlanner = Pref("alphaPlanner", false)
@@ -87,7 +90,7 @@ object Settings {
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
-        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, talkModel, talkEffort, idleSleep, appLock,
+        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, talkModel, talkEffort, idleSleep, appLock, wifiOnly,
         onboarded, devMode, alphaPlanner, alphaShell, alphaDiagnostics,
     )
 

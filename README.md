@@ -58,6 +58,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   notification and the processor kept awake while any session is open, screen off included (Settings can let
   the phone sleep once they have been quiet for 5, 15 or 30 minutes), and an earlier chat is resumed by its CLI. In the lists, a chat slid to the right is
   archived (closed, and kept among the earlier ones) and a row slid to the left is deleted.
+  A search over the lists looks at the chats' names and at what was said in conversations.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder. A project's files are listed
   on a page of their own, reached from the project and from a chat's options; a text is read
@@ -91,6 +92,11 @@ colours and palettes, type scale and components, with the rail along the bottom 
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
   opens the files in an account's folder.
+- **Limits, storage and updates**: how much of each account's plan is used, as its CLI says it
+  (Claude Code says it along with an answer, so its number is from the last conversation), with
+  a warning from 85%. A page tells what Argos takes of the phone and clears what can go. The
+  CLIs' updates wait for the chats to end; one that does not run is undone, and Claude Code can
+  go back a version. Large downloads wait for Wi-Fi unless Settings says otherwise.
 - **Lock**: Settings can put the app behind the phone's own lock (finger, face or code), asked
   for after a minute away. What runs goes on running. The forms with passwords are never in a
   screenshot or among the recent apps.
