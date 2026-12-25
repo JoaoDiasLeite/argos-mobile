@@ -72,6 +72,7 @@ class AppActivity : ComponentActivity() {
     private fun follow(intent: Intent?) {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         Attention.keyIn(intent)?.let { Attention.open(this, it) }
+        Shortcuts.follow(intent)
         if (Shared.take(this, intent)) {
             // The first tab is picked once, on the first start: before going to another.
             Nav.start()
@@ -81,6 +82,7 @@ class AppActivity : ComponentActivity() {
 
     override fun onPause() {
         Attention.front = false
+        Shortcuts.update(this)
         super.onPause()
     }
 
