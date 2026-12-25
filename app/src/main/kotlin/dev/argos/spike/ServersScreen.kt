@@ -207,6 +207,12 @@ fun ServerScreen(server: Server) {
         ) { choosing = true }
         Helper(stringResource(R.string.srv_claude_helper), Modifier.padding(top = 8.dp))
 
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(stringResource(R.string.rs_title), Modifier.weight(1f)) { Nav.push(Route.ServerStatus(server.id)) }
+            GhostButton(stringResource(R.string.ct_title), Modifier.weight(1f)) { Nav.push(Route.Containers(server.id)) }
+        }
+        Tunnels(server)
+
         if (server.notes.isNotBlank()) {
             Block(Modifier.padding(top = 18.dp)) {
                 Text(server.notes, color = c.text1, fontSize = 14.sp, lineHeight = 20.sp)
@@ -263,6 +269,8 @@ fun ServerEditScreen(existing: Server?) {
     var loginId by rememberSaveable { mutableStateOf(existing?.loginId.orEmpty()) }
     var group by rememberSaveable { mutableStateOf(existing?.groupId.orEmpty()) }
     var gateway by rememberSaveable { mutableStateOf(if (existing == null) FOLLOW else existing.gatewayId ?: FOLLOW) }
+    var services by rememberSaveable { mutableStateOf(existing?.services.orEmpty().joinToString(" ")) }
+    var tmux by rememberSaveable { mutableStateOf(existing?.tmux ?: false) }
     var folder by rememberSaveable { mutableStateOf(existing?.folder.orEmpty()) }
     var paths by rememberSaveable { mutableStateOf(ArrayList(Cli.entries.map { existing?.clis?.get(it.id).orEmpty() })) }
     val notKept = stringResource(R.string.srv_error_keystore)
@@ -339,6 +347,12 @@ fun ServerEditScreen(existing: Server?) {
         Field(stringResource(R.string.srv_folder), helper = stringResource(R.string.srv_folder_helper)) {
             TextInput(folder, { folder = it }, "/srv/app", Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Uri)
         }
+        Field(stringResource(R.string.srv_services), helper = stringResource(R.string.srv_services_helper)) {
+            TextInput(services, { services = it }, "nginx postgresql", Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Uri)
+        }
+        SettingRow(stringResource(R.string.srv_tmux), hint = stringResource(R.string.srv_tmux_hint)) {
+            Toggle(tmux, stringResource(R.string.srv_tmux)) { tmux = it }
+        }
         Field(stringResource(R.string.srv_clis), helper = stringResource(R.string.srv_clis_helper)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Cli.entries.forEachIndexed { index, cli ->
@@ -383,7 +397,8 @@ fun ServerEditScreen(existing: Server?) {
                     groupId = group, source = source, loginId = loginId, gatewayId = gateway.takeIf { it != FOLLOW },
                     folder = ServerText.path(folder),
                     clis = Cli.entries.mapIndexed { index, cli -> cli.id to ServerText.path(paths[index]) }.filter { it.second.isNotEmpty() }.toMap(),
-                    services = existing?.services.orEmpty(), forwards = existing?.forwards.orEmpty(),
+                    services = services.split(Regex("[\\s,]+")).filter(Servers::validService).distinct().take(20),
+                    forwards = Servers.byId(existing?.id)?.forwards.orEmpty(), tmux = tmux,
                 )
                 Servers.save(context, server)
                 val kept = source != LoginSource.Own || form.keep(context, server.id)

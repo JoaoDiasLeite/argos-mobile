@@ -3,6 +3,7 @@ package dev.argos.spike
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,9 @@ class Session(
         againCommand = again
     }
 
+    /** When the program on the terminal now was started, on the clock that only runs forward. */
+    internal var begunAt = SystemClock.elapsedRealtime()
+
     var title by mutableStateOf(title)
     var pty by mutableStateOf(pty)
         internal set
@@ -68,11 +72,25 @@ class Session(
         get() = listOfNotNull(cli?.label ?: server?.let(Servers::address), account?.name, project?.name).joinToString(" · ")
 
     /** Ends the program if it still runs and starts it again in the same terminal slot. */
+    /** How many times in a row it was started again by itself; see [Sessions.lost]. */
+    internal var tries = 0
+
+    /** The connection was lost, and is being made again by itself. */
+    var returning by mutableStateOf(false)
+        internal set
+
+    /** The port of the phone this holds open towards the server, when it is a tunnel. */
+    var tunnel: Forward? = null
+        internal set
+
     internal fun restart(ctx: Context, resume: Boolean): Boolean {
         val next = Sessions.spawn(
             ctx, env, folder, cwd, if (resume) againCommand ?: command else command, server, serverCli, cli,
             onSignal = { Sessions.heard(ctx.applicationContext, this, it) },
+            onExit = { Sessions.lost(ctx.applicationContext, this) },
         ) ?: return false
+        begunAt = SystemClock.elapsedRealtime()
+        returning = false
         pty.close()
         pty = next
         return true
@@ -207,6 +225,7 @@ object Sessions {
             onSignal = { signal -> made?.let { heard(app, it, signal) } },
         ) {
             made?.let { learnConversation(app, it) }
+            made?.let { lost(app, it) }
             onExit()
         } ?: return null
         val session = Session(
@@ -254,6 +273,53 @@ object Sessions {
             Setup.failure = e.toString()
             null
         }
+    }
+
+    /** [remote] in a terminal on [server]: a container's shell or its log. */
+    fun openRemote(ctx: Context, server: Server, remote: String, title: String): Session? {
+        val command = Servers.sshRun(server, remote) ?: return null
+        return start(
+            ctx, title, SessionKind.Ssh, null, null, null, null, server, server.host,
+            mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command,
+        )
+    }
+
+    /** The open tunnel of [forward], if there is one. */
+    fun tunnel(server: Server, forward: Forward): Session? =
+        list.firstOrNull { it.running && it.server?.id == server.id && it.tunnel?.localPort == forward.localPort }
+
+    fun openTunnel(ctx: Context, server: Server, forward: Forward, title: String): Session? {
+        tunnel(server, forward)?.let { return it }
+        val command = Servers.sshTunnel(server, forward) ?: return null
+        return start(
+            ctx, title, SessionKind.Ssh, null, null, null, null, server, server.host,
+            mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command,
+            // Nothing but the login is ever asked for on this one.
+            serverCli = true,
+        )?.also { it.tunnel = forward }
+    }
+
+    private val WAITS = listOf(3_000L, 10_000L, 30_000L, 60_000L, 120_000L)
+
+    /** The terminal of a server ended. One kept by tmux there is reached again, for a while. */
+    internal fun lost(app: Context, session: Session) {
+        if (session.server?.tmux != true && session.tunnel == null) return
+        val stood = SystemClock.elapsedRealtime() - session.begunAt > 20_000
+        if (stood) session.tries = 0
+        val gone = when (session.pty.problem) {
+            SshWatch.Problem.Dropped, SshWatch.Problem.Timeout -> stood || session.tries > 0
+            // While the phone goes from one network to another.
+            SshWatch.Problem.Name, SshWatch.Problem.NoRoute, SshWatch.Problem.Refused -> session.tries > 0
+            else -> false
+        }
+        if (!gone || session.tries >= WAITS.size) {
+            session.returning = false
+            return
+        }
+        session.returning = true
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (session in list && !session.running && session.returning) restart(app, session, resume = true)
+        }, WAITS[session.tries++])
     }
 
     fun restart(ctx: Context, session: Session, resume: Boolean) {
