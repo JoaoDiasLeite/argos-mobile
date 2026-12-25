@@ -29,9 +29,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** An answer with its Markdown drawn: see [Markdown] for what of it is read. */
+/** An answer with its Markdown drawn: see [Markdown] for what of it is read. Its pictures are files from [folder] on. */
 @Composable
-fun MarkdownText(text: String) {
+fun MarkdownText(text: String, folder: String? = null) {
     val c = LocalArgos.current
     val blocks = remember(text) { Markdown.blocks(text) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -59,6 +59,7 @@ fun MarkdownText(text: String) {
                 )
                 is Markdown.Block.Code -> CodeBlock(block.text, block.language)
                 is Markdown.Block.Table -> CodeBlock(block.text, null)
+                is Markdown.Block.Picture -> PictureView(folder, block)
                 Markdown.Block.Rule -> Hairline()
             }
         }

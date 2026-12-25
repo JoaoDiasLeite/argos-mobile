@@ -26,8 +26,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Chat**: the open chats and the earlier ones, in one of two forms. With Claude Code
   a chat is by default a **conversation**: messages and answers as in a chat app, with
   Claude Code run behind it once per message (`claude -p`, resumed by session id), on
-  the account's own sign-in. Its Markdown is drawn, with code to copy and links to open,
-  and files of the phone go along with a message, copied into the project.
+  the account's own sign-in. Its Markdown is drawn, with code to copy and links to open
+  and the pictures of the project it points at (one of the web stays a link, never fetched by
+  itself), and files of the phone go along with a message, copied into the project.
   It reads and answers, and asks in the conversation before anything else: the command or
   the change is shown whole, to allow, to refuse, or to allow for as long as the conversation
   is open. Its questions are answered there too. Over the message box sit what it may do

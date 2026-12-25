@@ -15,6 +15,9 @@ object Markdown {
 
         /** Drawn as text of one width: its columns are made even here. */
         data class Table(val text: String) : Block
+
+        /** A file of the project, on a line of its own. One of the web is a link instead. */
+        data class Picture(val label: String, val target: String) : Block
         data object Rule : Block
     }
 
@@ -32,7 +35,10 @@ object Markdown {
     private val RULE = Regex("^ {0,3}(-{3,}|\\*{3,}|_{3,})\\s*$")
     private val ITEM = Regex("^(\\s*)([-*+]|\\d{1,9}[.)])\\s+(.*)$")
     private val QUOTE = Regex("^ {0,3}>\\s?(.*)$")
+    private val PICTURE = Regex("^\\s*!\\[([^\\]\\n]*)]\\(\\s*(<[^>\\n]+>|[^)\\s]+)(?:\\s+[\"'][^\\n]*)?\\s*\\)\\s*$")
     private val TABLE_LINE = Regex("^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$")
+
+    private val PICTURE_HERE = Regex("!\\[[^\\]\\n]+]\\([^)\\n]+\\)")
 
     fun blocks(text: String): List<Block> {
         val out = mutableListOf<Block>()
@@ -53,6 +59,7 @@ object Markdown {
             val heading = HEADING.find(line)
             val item = ITEM.find(line)
             val quote = QUOTE.find(line)
+            val picture = PICTURE.find(line)?.takeIf { !web(it.groupValues[2]) }
             when {
                 fence != null -> {
                     end()
@@ -71,6 +78,10 @@ object Markdown {
                     end()
                     depths.clear()
                     out += Block.Heading(heading.groupValues[1].length, heading.groupValues[2])
+                }
+                picture != null -> {
+                    end()
+                    out += Block.Picture(picture.groupValues[1].trim(), picture.groupValues[2].trim('<', '>'))
                 }
                 RULE.matches(line) -> {
                     end()
@@ -189,6 +200,11 @@ object Markdown {
                         i = end + mark.length
                         continue
                     }
+                }
+                // A picture in the middle of a text, or of the web: its name, as a link where there is one to follow.
+                c == '!' && look.link == null && PICTURE_HERE.matchesAt(text, i) -> {
+                    i++
+                    continue
                 }
                 c == '[' && look.link == null -> {
                     val middle = text.indexOf("](", i)
