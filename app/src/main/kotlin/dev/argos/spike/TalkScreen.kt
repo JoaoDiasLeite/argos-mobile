@@ -206,7 +206,7 @@ fun TalkScreen(talk: Talk) {
                     if (record != null) {
                         Chats.close(context, talk)
                         Nav.pop()
-                        Sessions.resume(context, record.copy(chat = false))?.let { Nav.open(it) }
+                        Sessions.resume(context, record.copy(chat = false, conversation = talk.thread))?.let { Nav.open(it) }
                     }
                 }
             }

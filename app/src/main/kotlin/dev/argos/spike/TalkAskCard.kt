@@ -180,11 +180,19 @@ fun ChoiceBar(talk: Talk, modifier: Modifier = Modifier) {
     var sheet by remember { mutableStateOf<String?>(null) }
     val choice = talk.choice
     val auto = stringResource(R.string.talk_auto)
-    val modes = listOf(
-        Option(TalkMode.Ask.name, stringResource(R.string.mode_ask), stringResource(R.string.mode_ask_hint)),
-        Option(TalkMode.Edit.name, stringResource(R.string.mode_edit), stringResource(R.string.mode_edit_hint)),
-        Option(TalkMode.Plan.name, stringResource(R.string.mode_plan), stringResource(R.string.mode_plan_hint)),
-    )
+    val codex = talk.account.cli == Cli.CODEX
+    val modes = if (codex) {
+        listOf(
+            Option(TalkMode.Ask.name, stringResource(R.string.mode_read), stringResource(R.string.mode_read_hint)),
+            Option(TalkMode.All.name, stringResource(R.string.mode_all), stringResource(R.string.mode_all_hint)),
+        )
+    } else {
+        listOf(
+            Option(TalkMode.Ask.name, stringResource(R.string.mode_ask), stringResource(R.string.mode_ask_hint)),
+            Option(TalkMode.Edit.name, stringResource(R.string.mode_edit), stringResource(R.string.mode_edit_hint)),
+            Option(TalkMode.Plan.name, stringResource(R.string.mode_plan), stringResource(R.string.mode_plan_hint)),
+        )
+    }
     val efforts = listOf(
         "low" to R.string.effort_low, "medium" to R.string.effort_medium, "high" to R.string.effort_high,
         "xhigh" to R.string.effort_xhigh, "max" to R.string.effort_max,
@@ -192,15 +200,18 @@ fun ChoiceBar(talk: Talk, modifier: Modifier = Modifier) {
     val models = TalkChoice.MODELS.map { Option(it, it.replaceFirstChar { letter -> letter.uppercase() }) }
 
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SelectTrigger(modes.first { it.id == choice.mode.name }.label, Modifier.weight(1.2f)) { sheet = "mode" }
-        SelectTrigger(
-            models.firstOrNull { it.id == choice.model }?.label ?: stringResource(R.string.talk_model),
-            Modifier.weight(1f),
-        ) { sheet = "model" }
-        SelectTrigger(
-            efforts.firstOrNull { it.id == choice.effort }?.label ?: stringResource(R.string.talk_effort),
-            Modifier.weight(1f),
-        ) { sheet = "effort" }
+        SelectTrigger((modes.firstOrNull { it.id == choice.mode.name } ?: modes.first()).label, Modifier.weight(1.2f)) { sheet = "mode" }
+        // The names of the others are Claude Code's; Codex goes by its own settings.
+        if (!codex) {
+            SelectTrigger(
+                models.firstOrNull { it.id == choice.model }?.label ?: stringResource(R.string.talk_model),
+                Modifier.weight(1f),
+            ) { sheet = "model" }
+            SelectTrigger(
+                efforts.firstOrNull { it.id == choice.effort }?.label ?: stringResource(R.string.talk_effort),
+                Modifier.weight(1f),
+            ) { sheet = "effort" }
+        }
     }
 
     fun set(next: TalkChoice) {

@@ -13,6 +13,9 @@ enum class TalkMode(val flag: String) {
 
     /** It changes nothing: it studies the matter and answers with a plan to approve. */
     Plan("plan"),
+
+    /** Anything at all, and nothing is asked. Codex alone has it here, for it cannot ask in a conversation. */
+    All("default"),
 }
 
 /** What the user chose for a conversation's next messages. "" leaves [model] and [effort] to the CLI. */
@@ -87,13 +90,15 @@ class TalkCopy(
     val choice: TalkChoice = TalkChoice(),
     /** Written while the CLI was busy, and not sent yet. */
     val queue: List<String> = emptyList(),
+    /** The CLI's own name for the conversation, where Argos cannot choose it. */
+    val thread: String? = null,
 ) {
     fun write(): String {
         val array = JSONArray()
         messages.takeLast(LIMIT).forEach { (role, text) -> array.put(JSONObject().put("r", role.name).put("t", text)) }
         return JSONObject().put("started", started).put("messages", array)
             .put("mode", choice.mode.name).put("model", choice.model).put("effort", choice.effort)
-            .put("queue", JSONArray(queue)).toString()
+            .put("queue", JSONArray(queue)).put("thread", thread).toString()
     }
 
     companion object {
@@ -113,7 +118,7 @@ class TalkCopy(
                 whole?.optString("effort").orEmpty(),
             )
             val queue = whole?.optJSONArray("queue")?.let { q -> (0 until q.length()).map { q.optString(it) } }.orEmpty()
-            return TalkCopy(whole?.optBoolean("started") ?: messages.any { it.first == Role.Assistant }, messages, choice, queue)
+            return TalkCopy(whole?.optBoolean("started") ?: messages.any { it.first == Role.Assistant }, messages, choice, queue, whole?.optString("thread")?.ifEmpty { null })
         }
     }
 }

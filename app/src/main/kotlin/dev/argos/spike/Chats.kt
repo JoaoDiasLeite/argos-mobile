@@ -51,6 +51,9 @@ class Talk(val id: String, title: String, val account: Account, val project: Pro
     /** Whether the CLI already has this conversation, so the next message resumes it. */
     internal var started = false
 
+    /** Codex names its conversations itself; this is its name for this one. */
+    internal var thread: String? = null
+
     @Volatile
     internal var process: Process? = null
 
@@ -77,14 +80,14 @@ object Chats {
     val workingCount: Int get() = list.count { it.busy && it.asks.isEmpty() }
 
     /** Which CLIs can be talked to this way. The others open in their terminal. */
-    fun supports(cli: Cli) = cli == Cli.CLAUDE
+    fun supports(cli: Cli) = cli == Cli.CLAUDE || (cli == Cli.CODEX && Settings.codexTalk.value)
 
     fun byId(id: String?): Talk? = list.firstOrNull { it.id == id }
 
     fun open(ctx: Context, account: Account, project: Project, prompt: String, title: String): Talk {
         val talk = Talk(UUID.randomUUID().toString(), title, account, project, System.currentTimeMillis())
         // The model and the effort are those chosen last; what it may do always starts from asking.
-        talk.choice = TalkChoice(TalkMode.Ask, Settings.talkModel.value, Settings.talkEffort.value)
+        talk.choice = if (account.cli == Cli.CLAUDE) TalkChoice(TalkMode.Ask, Settings.talkModel.value, Settings.talkEffort.value) else TalkChoice()
         list.add(0, talk)
         remember(ctx, talk)
         Projects.touch(ctx, project)
@@ -123,8 +126,8 @@ object Chats {
 
     fun choose(ctx: Context, talk: Talk, choice: TalkChoice) {
         talk.choice = choice
-        Settings.talkModel.value = choice.model
-        Settings.talkEffort.value = choice.effort
+        if (talk.account.cli == Cli.CLAUDE) Settings.talkModel.value = choice.model
+        if (talk.account.cli == Cli.CLAUDE) Settings.talkEffort.value = choice.effort
         save(ctx.applicationContext, talk)
     }
 
@@ -213,10 +216,11 @@ object Chats {
         val stray = ArrayDeque<String>()
         var code = -1
         var refused = false
+        val codex = talk.account.cli == Cli.CODEX
         try {
             val guest = Guest(app)
             val cwd = Guest.quote(talk.project.path)
-            val command = TalkTurn.command(talk.id, choice, resume)
+            val command = if (codex) CodexTurn.command(choice, talk.thread.takeIf { resume }) else TalkTurn.command(talk.id, choice, resume)
             val builder = ProcessBuilder(
                 guest.argv("mkdir -p ${Guest.quote(talk.account.dir)} $cwd && cd $cwd && $command"),
             ).redirectErrorStream(true)
@@ -243,13 +247,23 @@ object Chats {
                 pen.shutdown()
             }
             talk.write = { if (!pen.isShutdown) put(it) }
-            put(TalkTurn.message(prompt))
+            put(if (codex) prompt else TalkTurn.message(prompt))
+            // Codex reads its input to the end before it begins.
+            if (codex) end()
             process.inputStream.bufferedReader().forEachLine { line ->
                 val event = TalkTurn.event(line)
                 val ask = event?.let(TalkAsk::read)
                 // The turn is over, and the CLI would wait for another message: it ends with its input.
                 if (event?.optString("type") == "result") end()
                 when {
+                    codex && event != null -> Background.main {
+                        CodexTurn.apply(talk, event)
+                        saveNowAndThen(app, talk)
+                    }
+                    codex && CodexTurn.refused(line, null) -> {
+                        refused = true
+                        stray.addLast(line)
+                    }
                     ask != null -> Background.main { asked(app, talk, ask, process) }
                     // Anything else it may want of its host is not known here, and must not leave it waiting.
                     event?.optString("type") == "control_request" -> put(TalkTurn.unknown(event))
@@ -293,6 +307,7 @@ object Chats {
     /** The CLI no longer has a conversation the screen still shows: said, before it answers without it. */
     internal fun forgotten(talk: Talk) {
         talk.started = false
+        talk.thread = null
         if (talk.messages.any { it.role == Role.Assistant }) talk.messages += Msg(Role.Fresh, "")
     }
 
@@ -383,7 +398,7 @@ object Chats {
 
     private fun save(ctx: Context, talk: Talk) {
         talk.savedAt = SystemClock.elapsedRealtime()
-        val copy = TalkCopy(talk.started, talk.messages.map { it.role to it.text }, talk.choice, talk.queue.toList())
+        val copy = TalkCopy(talk.started, talk.messages.map { it.role to it.text }, talk.choice, talk.queue.toList(), talk.thread)
         val target = file(ctx, talk.id)
         disk.execute {
             try {
@@ -411,6 +426,7 @@ object Chats {
             copy.messages.forEach { (role, text) -> talk.messages += Msg(role, text) }
             talk.started = copy.started
             talk.choice = copy.choice
+            talk.thread = copy.thread
             talk.queue += copy.queue
         } catch (_: Exception) {
             // Nothing saved for this one.

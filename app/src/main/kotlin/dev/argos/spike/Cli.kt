@@ -77,6 +77,7 @@ enum class Cli(
         this == GEMINI ->
             "s=\$(date +%s); agy ${if (conversation != null) "--conversation " + Guest.quote(conversation) else "-c"}; c=\$?; " +
                 "if [ \$c -ne 0 ] && [ \$(( \$(date +%s) - s )) -lt 8 ]; then agy; else exit \$c; fi"
+        this == CODEX && conversation != null -> "codex resume " + Guest.quote(conversation)
         else -> resumeCommand
     }
 
