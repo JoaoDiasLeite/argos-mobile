@@ -24,6 +24,7 @@ class SpikeApp : Application() {
         Projects.load(this, getString(R.string.proj_general))
         History.load(this)
         Tasks.load(this)
+        AutoBackup.load(this)
         Interrupted.load(this)
         Servers.load(this)
         Setup.refresh(this)

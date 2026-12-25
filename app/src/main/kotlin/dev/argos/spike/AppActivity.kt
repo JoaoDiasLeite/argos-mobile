@@ -44,6 +44,7 @@ class AppActivity : ComponentActivity() {
             importProfile = ::importProfile,
             makeBackup = ::makeBackup,
             pickBackup = ::pickBackup,
+            pickBackupFolder = ::pickBackupFolder,
             unlock = { Lock.open(this, getString(R.string.lock_open)) },
             setLock = ::setLock,
         )
@@ -191,6 +192,15 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    private fun pickBackupFolder() {
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_BACKUP_FOLDER)
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.auto_no_folder, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun pickBackup() {
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
         try {
@@ -210,6 +220,9 @@ class AppActivity : ComponentActivity() {
             ProfileImport.read { contentResolver.openInputStream(uri) }
         }
         if (requestCode == SAVE_BACKUP && resultCode == RESULT_OK && uri != null) Backup.make(this, uri)
+        if (requestCode == PICK_BACKUP_FOLDER && resultCode == RESULT_OK && uri != null && !AutoBackup.choose(this, uri)) {
+            Toast.makeText(this, R.string.auto_no_folder, Toast.LENGTH_LONG).show()
+        }
         if (requestCode == PICK_BACKUP && resultCode == RESULT_OK && uri != null) Backup.look(this, uri)
     }
 
@@ -234,5 +247,6 @@ class AppActivity : ComponentActivity() {
         const val PICK_PROFILE = 41
         const val SAVE_BACKUP = 42
         const val PICK_BACKUP = 43
+        const val PICK_BACKUP_FOLDER = 44
     }
 }

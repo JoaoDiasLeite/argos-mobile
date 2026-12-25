@@ -101,6 +101,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   one back: it adds what the phone does not have and replaces nothing. Accounts, passwords,
   the SSH key, terminal chats and the CLIs' own memory of a conversation are not in it. It can be
   closed with a passphrase (AES-256-GCM, the key by scrypt), without which nothing opens it.
+  It can also make itself every day or every week, into a folder you choose once (one that a
+  cloud app keeps in step will do); the last five are kept, and when one fails a notification
+  says so. Android picks the hour. Its passphrase stays on the phone, encrypted by the Keystore.
 - **Settings**: appearance (mode, density, the desktop app's thirty palettes), language,
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
