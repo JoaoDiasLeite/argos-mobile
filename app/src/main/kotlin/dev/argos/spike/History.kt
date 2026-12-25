@@ -20,6 +20,8 @@ data class ChatRecord(
     val chat: Boolean = false,
     /** The CLI's own name for the conversation, where Argos could learn it; Antigravity's, so far. */
     val conversation: String? = null,
+    /** See [Tags]. */
+    val tags: List<String> = emptyList(),
 )
 
 object History {
@@ -37,6 +39,7 @@ object History {
                     o.getString("id"), o.getString("title"), o.getString("cli"),
                     o.getString("account"), o.getString("project"), o.optLong("lastUsed"), o.optBoolean("chat"),
                     o.optString("conversation").ifEmpty { null },
+                    o.optJSONArray("tags")?.let { tags -> (0 until tags.length()).map(tags::optString) }.orEmpty(),
                 )
             }
         } catch (_: Exception) {
@@ -44,10 +47,11 @@ object History {
         }
     }
 
-    /** Adds the chat, or moves it to the top with its new name and time. */
+    /** Adds the chat, or moves it to the top with its new name and time. The tags it had stay. */
     fun record(ctx: Context, record: ChatRecord) {
+        val tags = list.firstOrNull { it.id == record.id }?.tags.orEmpty()
         list.removeAll { it.id == record.id }
-        list.add(0, record)
+        list.add(0, if (record.tags.isEmpty()) record.copy(tags = tags) else record)
         while (list.size > LIMIT) Chats.forget(ctx, list.removeAt(list.size - 1).id)
         save(ctx)
     }
@@ -62,6 +66,13 @@ object History {
         list += all
         save(ctx)
         return added.map { it.id }.toSet()
+    }
+
+    fun tag(ctx: Context, id: String, tags: List<String>) {
+        val index = list.indexOfFirst { it.id == id }
+        if (index < 0) return
+        list[index] = list[index].copy(tags = Tags.clean(tags))
+        save(ctx)
     }
 
     fun remove(ctx: Context, id: String) {
@@ -79,7 +90,8 @@ object History {
             array.put(
                 JSONObject().put("id", it.id).put("title", it.title).put("cli", it.cliId)
                     .put("account", it.accountId).put("project", it.projectId).put("lastUsed", it.lastUsed)
-                    .put("chat", it.chat).put("conversation", it.conversation.orEmpty()),
+                    .put("chat", it.chat).put("conversation", it.conversation.orEmpty())
+                    .put("tags", JSONArray(it.tags)),
             )
         }
         prefs(ctx).edit().putString("chats", array.toString()).apply()

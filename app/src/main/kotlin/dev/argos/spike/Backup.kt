@@ -35,7 +35,7 @@ class BackupLists(
             "chats",
             array(chats) {
                 put("id", it.id).put("title", it.title).put("cli", it.cliId).put("account", it.accountId)
-                    .put("project", it.projectId).put("lastUsed", it.lastUsed)
+                    .put("project", it.projectId).put("lastUsed", it.lastUsed).put("tags", JSONArray(it.tags))
             },
         )
         .put(
@@ -88,7 +88,11 @@ class BackupLists(
                 if (!BackupFile.CHAT_ID.matches(id) || cli == null || projects.none { it.id == project }) {
                     null
                 } else {
-                    ChatRecord(id, o.name("title"), cli.id, o.optString("account"), project, o.optLong("lastUsed"), chat = true)
+                    val tags = o.optJSONArray("tags")?.let { all -> (0 until all.length()).map(all::optString) }.orEmpty()
+                    ChatRecord(
+                        id, o.name("title"), cli.id, o.optString("account"), project, o.optLong("lastUsed"),
+                        chat = true, tags = Tags.clean(tags),
+                    )
                 }
             }.distinctBy { it.id }
             val servers = json.each("servers").mapNotNull(ServerText::server).distinctBy { it.id }

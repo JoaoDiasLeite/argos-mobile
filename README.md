@@ -59,7 +59,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   notification and the processor kept awake while any session is open, screen off included (Settings can let
   the phone sleep once they have been quiet for 5, 15 or 30 minutes), and an earlier chat is resumed by its CLI. In the lists, a chat slid to the right is
   archived (closed, and kept among the earlier ones) and a row slid to the left is deleted.
-  A search over the lists looks at the chats' names and at what was said in conversations.
+  A search over the lists looks at the chats' names, at their tags and at what was said in
+  conversations. Holding a chat down shows where it was left without opening it, and gives it
+  tags, which then stand over the lists to pick by.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from
   a Git repository. A chat starts in its project's folder. A project's files are listed
   on a page of their own, reached from the project and from a chat's options; a text is read

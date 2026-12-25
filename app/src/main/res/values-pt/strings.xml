@@ -584,4 +584,10 @@
     <string name="backup_closed">Esta cópia está fechada com uma frase-chave.</string>
     <string name="backup_wrong">Não abre com esta, ou o ficheiro está danificado.</string>
     <string name="backup_open">Abrir</string>
+    <string name="peek_label">Espreitar</string>
+    <string name="peek_open">Abrir</string>
+    <string name="peek_you">Tu</string>
+    <string name="peek_terminal">Uma conversa no terminal: o que foi dito está guardado pelo respetivo CLI.</string>
+    <string name="tags_title">Etiquetas</string>
+    <string name="tags_hint">Etiquetas novas, separadas por vírgulas</string>
 </resources>

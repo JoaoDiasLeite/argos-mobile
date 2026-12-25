@@ -29,7 +29,8 @@ object Search {
         if (wanted.length < 2) return emptyList()
         return records.mapNotNull { record ->
             val line = if (record.chat) Chats.copy(ctx, record.id)?.messages?.asReversed()?.firstNotNullOfOrNull { around(it.second, wanted) } else null
-            if (line != null || wanted in plain(record.title)) Hit(record, line) else null
+            val named = wanted in plain(record.title) || record.tags.any { wanted.trimStart('#') in plain(it) }
+            if (line != null || named) Hit(record, line) else null
         }
     }
 }
