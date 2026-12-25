@@ -601,4 +601,5 @@
     <string name="import_chats_account">Account</string>
     <string name="import_chats_done">Conversations brought in: %1$d.</string>
     <string name="import_chats_left">Left out: %1$d (too long, unreadable or without room in the list).</string>
+    <string name="wide_nothing">What you open shows here.</string>
 </resources>

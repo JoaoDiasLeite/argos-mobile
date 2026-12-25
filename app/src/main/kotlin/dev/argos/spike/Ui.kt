@@ -680,6 +680,8 @@ fun Sheet(
         ) {
             Column(
                 Modifier
+                    // As wide as a phone's, however wide the screen.
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .clip(SheetShape)
                     .background(c.bg1)
