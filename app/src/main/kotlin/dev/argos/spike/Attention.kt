@@ -47,7 +47,7 @@ object Attention {
     fun keyOf(session: Session): String = session.recordId ?: "session-${session.id}"
 
     /** The chat on screen, if any. */
-    fun shown(): String? = if (!front) null else when (val route = Nav.stack.lastOrNull()) {
+    fun shown(): String? = if (!front || Lock.closed) null else when (val route = Nav.stack.lastOrNull()) {
         is Route.Conversation -> route.talkId
         is Route.Chat -> Sessions.list.firstOrNull { it.id == route.sessionId }?.let(::keyOf)
         else -> null
@@ -56,6 +56,16 @@ object Attention {
     fun raise(ctx: Context, key: String, title: String, detail: String, why: Why) {
         if (shown() == key) return
         waiting[key] = Item(title, detail, why)
+        notice(ctx, key, title, why)
+    }
+
+    /** The notification again, as it was: a button of it could not do what it says. */
+    fun again(ctx: Context, key: String) {
+        val item = waiting[key]
+        if (item == null) clear(ctx, key) else notice(ctx, key, item.title, item.why)
+    }
+
+    private fun notice(ctx: Context, key: String, title: String, why: Why) {
         val manager = ctx.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, ctx.getString(R.string.attn_channel), NotificationManager.IMPORTANCE_DEFAULT),
@@ -69,19 +79,28 @@ object Attention {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        // The chat's name and why, never what was said in it. Left private, so that a phone set
-        // to hide what is sensitive on its lock screen hides the name too.
-        manager.notify(
-            key,
-            ID,
-            Notification.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_argos)
-                .setContentTitle(title)
-                .setContentText(ctx.getString(why.text))
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build(),
-        )
+        // The chat's name and why, never what was said in it, but for the command it wants a
+        // yes to: that one is read before it is answered. Left private, so that a phone set to
+        // hide what is sensitive on its lock screen hides these too.
+        val notice = Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_argos)
+            .setContentTitle(title)
+            .setContentText(ctx.getString(why.text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+        val talk = Chats.byId(key)?.takeIf { !Settings.appLock.value }
+        val ask = talk?.let(NoticeActions::shown)
+        when {
+            talk == null -> Unit
+            ask != null -> {
+                notice.setContentText(ask.detail)
+                    .setStyle(Notification.BigTextStyle().bigText(ctx.getString(why.text) + "\n" + ask.detail))
+                NoticeActions.answers(ctx, talk, ask).forEach { notice.addAction(it) }
+            }
+            // What waits for a yes or a no cannot be answered with a new message.
+            talk.asks.isEmpty() -> notice.addAction(NoticeActions.reply(ctx, talk))
+        }
+        manager.notify(key, ID, notice.build())
     }
 
     /** The chat was seen, went on by itself, or is gone. */

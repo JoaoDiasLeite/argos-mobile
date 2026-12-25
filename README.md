@@ -19,6 +19,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   while you are elsewhere is there, and in a notification with its name and why, until
   you open it. In a terminal this is read off the title the CLI gives it, which Claude Code
   and Codex change when they stop, to ask something or because they are done.
+  A conversation can be answered from its notification, and a command it asks to run allowed
+  or refused there when it is short enough to be read whole; a locked phone asks for its lock
+  first, and with the app's own lock on none of this is offered.
   A long press on the app's icon offers a new chat, the last projects and a favourite server.
 - **Chat**: the open chats and the earlier ones, in one of two forms. With Claude Code
   a chat is by default a **conversation**: messages and answers as in a chat app, with
@@ -62,7 +65,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   changes since the last commit, by file and line, to look at: a commit is made by asking for
   it in a chat. In a terminal, the clip of the key row brings a
   file of the phone in, an image above all, and writes its path for the CLI to read.
-- **Servers**: SSH servers, opened in a terminal, with or without Claude Code on the far
+- **Servers**: SSH servers, opened in a terminal, with or without a CLI on the far
   side. The terminals open on servers are listed here and have a bar of their own,
   apart from the chats. The phone has one ed25519 key. For a server that takes a password,
   SSH asks for it, or it signs in with the one you chose to save: encrypted with a key of
@@ -88,6 +91,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
   opens the files in an account's folder.
+- **Lock**: Settings can put the app behind the phone's own lock (finger, face or code), asked
+  for after a minute away. What runs goes on running. The forms with passwords are never in a
+  screenshot or among the recent apps.
 - **Developer mode** (seven taps on the version in Settings): the full key row, and the
   **Alpha** menu with the planner placeholder, a
   plain system console and the diagnostics (the spikes below).

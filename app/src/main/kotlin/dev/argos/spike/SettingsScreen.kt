@@ -232,6 +232,11 @@ private fun GeneralSection() {
         ) { Settings.chatForm.value = it == 0 }
     }
 
+    GroupTitle(stringResource(R.string.set_security))
+    SettingRow(stringResource(R.string.lock_setting), hint = stringResource(R.string.lock_setting_hint)) {
+        Toggle(Settings.appLock.value, stringResource(R.string.lock_setting)) { host.setLock(it) }
+    }
+
     GroupTitle(stringResource(R.string.set_navigation))
     SettingRow(stringResource(R.string.set_open_on)) {
         SelectTrigger(

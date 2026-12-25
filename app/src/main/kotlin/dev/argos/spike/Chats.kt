@@ -133,7 +133,8 @@ object Chats {
         if (!talk.asks.remove(ask)) return
         if (always) talk.allowed += ask.rules
         talk.write?.invoke(line)
-        if (talk.asks.isEmpty()) Attention.clear(ctx, talk.id)
+        // With another still waiting, the notification is about that one now.
+        if (talk.asks.isEmpty()) Attention.clear(ctx, talk.id) else Attention.again(ctx, talk.id)
         KeepAlive.update(ctx.applicationContext)
     }
 
@@ -257,7 +258,9 @@ object Chats {
                         if (event == null) stray.addLast(line)
                     }
                     event != null -> Background.main {
+                        val waiting = talk.asks.size
                         apply(talk, event)
+                        if (talk.asks.size < waiting) Attention.again(app, talk.id)
                         saveNowAndThen(app, talk)
                     }
                     line.isNotBlank() -> stray.addLast(line)

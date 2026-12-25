@@ -135,6 +135,8 @@ class KeepAliveService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            // Only when it is plain what would stop.
+            .apply { Chats.list.singleOrNull { it.busy }?.let { addAction(NoticeActions.stop(this@KeepAliveService, it)) } }
             .build()
     }
 

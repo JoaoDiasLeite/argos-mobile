@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -42,7 +43,11 @@ class AppActivity : ComponentActivity() {
             importProfile = ::importProfile,
             makeBackup = ::makeBackup,
             pickBackup = ::pickBackup,
+            unlock = { Lock.open(this, getString(R.string.lock_open)) },
+            setLock = ::setLock,
         )
+        // Before the first screen is drawn, so that none shows behind the lock.
+        Lock.arrive(this)
         if (savedInstanceState == null) follow(intent)
         setContent {
             ArgosTheme {
@@ -82,17 +87,32 @@ class AppActivity : ComponentActivity() {
 
     override fun onPause() {
         Attention.front = false
+        Lock.leave()
         Shortcuts.update(this)
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        Lock.arrive(this)
         Attention.front = true
         SpikeApp.takeFailure(this)?.let { Setup.failure = it }
         Setup.refresh(this)
         if (Setup.ready) Accounts.refreshAll(this)
         Updater.check(this, manual = false)
+    }
+
+    private fun setLock(on: Boolean) {
+        if (on && !Lock.possible(this)) {
+            Toast.makeText(this, R.string.lock_none, Toast.LENGTH_LONG).show()
+            return
+        }
+        Lock.ask(this, getString(R.string.lock_setting)) {
+            if (it) {
+                Settings.appLock.value = on
+                Lock.cover(this)
+            }
+        }
     }
 
     private fun openUrl(url: String) {
