@@ -1,7 +1,5 @@
 package dev.argos.spike
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,15 +53,13 @@ fun TalkScreen(talk: Talk) {
     var files by rememberSaveable(talk.id) { mutableStateOf(arrayListOf<String>()) }
     var copying by remember { mutableStateOf(0) }
     var unread by remember { mutableStateOf(0) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { picked ->
-        if (picked.isNotEmpty()) {
-            copying++
-            unread = 0
-            Attachments.bringIn(context, picked, talk.project.path) { paths, failed ->
-                copying--
-                unread = failed
-                files = ArrayList(files + paths)
-            }
+    fun bring(picked: List<android.net.Uri>) {
+        copying++
+        unread = 0
+        Attachments.bringIn(context, picked, talk.project.path) { paths, failed ->
+            copying--
+            unread = failed
+            files = ArrayList(files + paths)
         }
     }
     var menu by remember { mutableStateOf(false) }
@@ -149,7 +145,7 @@ fun TalkScreen(talk: Talk) {
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            IconBtn(Icons.Clip, stringResource(R.string.key_attach)) { picker.launch("*/*") }
+            AddButton(::bring) { draft = if (draft.isBlank()) it else draft.trimEnd() + " " + it }
             TextInput(
                 draft, { draft = it }, stringResource(R.string.composer_hint),
                 Modifier.weight(1f), singleLine = false, minHeight = 46.dp, maxHeight = 132.dp,

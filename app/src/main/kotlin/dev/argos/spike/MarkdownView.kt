@@ -89,7 +89,7 @@ private fun CodeBlock(text: String, language: String?) {
             }
         }
         Text(
-            text,
+            remember(text, language) { coloured(text, language.orEmpty()) },
             color = TerminalColors.foreground,
             fontSize = 12.5.sp,
             lineHeight = 18.sp,
@@ -127,5 +127,20 @@ private fun styled(text: String): AnnotatedString {
                 }
             }
         }
+    }
+}
+
+/** On the terminal's dark ground, whatever the app's mode. */
+private fun coloured(text: String, language: String): AnnotatedString = buildAnnotatedString {
+    append(text)
+    CodeColours.marks(text, language).forEach { mark ->
+        val colour = when (mark.kind) {
+            CodeColours.Kind.Comment -> 0xFF8A919E
+            CodeColours.Kind.Text, CodeColours.Kind.Added -> 0xFF98C379
+            CodeColours.Kind.Number -> 0xFFD19A66
+            CodeColours.Kind.Word -> 0xFFC792EA
+            CodeColours.Kind.Removed -> 0xFFE88388
+        }
+        addStyle(SpanStyle(color = androidx.compose.ui.graphics.Color(colour)), mark.from, mark.to)
     }
 }

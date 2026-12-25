@@ -1,0 +1,23 @@
+package dev.argos.spike
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.service.quicksettings.TileService
+
+/** "New chat" among the phone's quick settings. */
+class NewChatTile : TileService() {
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    override fun onClick() {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("argos://new"), this, AppActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        } else {
+            startActivityAndCollapse(intent)
+        }
+    }
+}

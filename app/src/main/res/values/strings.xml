@@ -108,7 +108,7 @@
     <string name="import_reading">Reading…</string>
     <string name="import_found">This file has %1$d servers.</string>
     <string name="import_skipped">%1$d more were left out: something in them is not valid here.</string>
-    <string name="import_no_secrets">Passwords and keys stay on the computer. A server that uses a key there uses this phone\'s key here, which you add to the server once.</string>
+    <string name="import_no_secrets">No key and no account is read. The servers\' passwords come only if you give the passphrase the file was closed with.</string>
     <string name="import_appearance">Also bring the appearance</string>
     <string name="import_do">Import</string>
     <string name="import_not_argos">This is not a file exported by Argos.</string>

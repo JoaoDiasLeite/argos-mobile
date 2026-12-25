@@ -33,6 +33,7 @@ class AppActivity : ComponentActivity() {
         val host = Host(
             version = version,
             openUrl = ::openUrl,
+            openBattery = ::openBattery,
             openDiagnostics = { startActivity(Intent(this, MainActivity::class.java)) },
             askForNotifications = ::askForNotifications,
             notificationsAllowed = ::notificationsAllowed,
@@ -115,6 +116,20 @@ class AppActivity : ComponentActivity() {
             if (it) {
                 Settings.appLock.value = on
                 Lock.cover(this)
+            }
+        }
+    }
+
+    private fun openBattery() {
+        // The app's own page has its battery switch on most phones; the list is where that page is refused.
+        for (intent in listOf(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+        )) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
             }
         }
     }

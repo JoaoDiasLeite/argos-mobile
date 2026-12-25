@@ -55,6 +55,28 @@
             android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <!-- The projects' folder in the phone's own file picker. The permission is one only Android holds. -->
+        <provider
+            android:name=".ProjectDocuments"
+            android:authorities="${applicationId}.projects"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <!-- "New chat" among the quick settings. -->
+        <service
+            android:name=".NewChatTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_argos"
+            android:label="@string/chat_new"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />

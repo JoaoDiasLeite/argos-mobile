@@ -108,7 +108,7 @@
     <string name="import_reading">A ler…</string>
     <string name="import_found">Este ficheiro tem %1$d servidores.</string>
     <string name="import_skipped">Ficaram %1$d de fora: têm algo que aqui não é válido.</string>
-    <string name="import_no_secrets">As palavras-passe e as chaves ficam no computador. Um servidor que lá usa chave usa aqui a chave deste telemóvel, que adicionas ao servidor uma vez.</string>
+    <string name="import_no_secrets">Nenhuma chave nem conta é lida. As palavras-passe dos servidores só vêm se deres a frase com que o ficheiro foi fechado.</string>
     <string name="import_appearance">Trazer também a aparência</string>
     <string name="import_do">Importar</string>
     <string name="import_not_argos">Este ficheiro não foi exportado pelo Argos.</string>

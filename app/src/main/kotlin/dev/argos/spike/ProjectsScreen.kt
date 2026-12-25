@@ -114,6 +114,7 @@ fun ProjectScreen(project: Project) {
     var renaming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
+    var paging by remember { mutableStateOf(false) }
     val untitled = stringResource(R.string.chat_untitled)
     val shellTitle = stringResource(R.string.alpha_shell)
 
@@ -184,6 +185,10 @@ fun ProjectScreen(project: Project) {
                 menu = false
                 Nav.push(Route.Changes(project.id))
             }
+            MenuRow(stringResource(R.string.page_title)) {
+                menu = false
+                paging = true
+            }
             MenuRow(stringResource(R.string.action_rename)) {
                 menu = false
                 renaming = true
@@ -198,6 +203,25 @@ fun ProjectScreen(project: Project) {
                 MenuRow(stringResource(R.string.action_remove), danger = true) {
                     menu = false
                     removing = true
+                }
+            }
+        }
+    }
+    if (paging) {
+        var port by rememberSaveable { mutableStateOf("3000") }
+        Sheet(stringResource(R.string.page_title), onDismiss = { paging = false }) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Field(stringResource(R.string.page_port), helper = stringResource(R.string.page_helper)) {
+                    TextInput(
+                        port, { port = it.filter(Char::isDigit).take(5) }, "3000", Modifier.fillMaxWidth(), mono = true,
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    )
+                }
+                PrimaryButton(
+                    stringResource(R.string.tn_browser), Modifier.fillMaxWidth().padding(top = 14.dp), enabled = (port.toIntOrNull() ?: 0) in 1..65535,
+                ) {
+                    paging = false
+                    host.openUrl("http://localhost:$port")
                 }
             }
         }

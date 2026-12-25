@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 class Host(
     val version: String,
     val openUrl: (String) -> Unit,
+    /** The phone's list of the apps it may put to sleep. */
+    val openBattery: () -> Unit,
     val openDiagnostics: () -> Unit,
     val askForNotifications: () -> Unit,
     val notificationsAllowed: () -> Boolean,

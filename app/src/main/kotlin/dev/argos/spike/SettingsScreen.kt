@@ -223,6 +223,8 @@ private fun GeneralSection() {
         Setup.failure?.let { failure ->
             Block(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), kind = BlockKind.Error) {
                 Text(stringResource(R.string.set_failed), color = LocalArgos.current.error, fontSize = 14.sp)
+                val host = LocalHost.current
+                GhostButton(stringResource(R.string.set_failed_copy), Modifier.padding(top = 8.dp), icon = Icons.Copy) { host.copy(failure) }
                 if (Settings.devMode.value) {
                     Text(
                         failure.takeLast(900),
@@ -243,13 +245,13 @@ private fun GeneralSection() {
             if (Settings.chatForm.value) 0 else 1,
         ) { Settings.chatForm.value = it == 0 }
     }
-
-    GroupTitle(stringResource(R.string.set_security))
     if (Settings.chatForm.value && Setup.versions[Cli.CODEX] != null) {
         SettingRow(stringResource(R.string.set_codex_talk), hint = stringResource(R.string.set_codex_talk_hint)) {
             Toggle(Settings.codexTalk.value, stringResource(R.string.set_codex_talk)) { Settings.codexTalk.value = it }
         }
     }
+
+    GroupTitle(stringResource(R.string.set_security))
     SettingRow(stringResource(R.string.lock_setting), hint = stringResource(R.string.lock_setting_hint)) {
         Toggle(Settings.appLock.value, stringResource(R.string.lock_setting)) { host.setLock(it) }
     }
@@ -334,6 +336,7 @@ private fun SystemSection() {
     }
     ProfileImport.found?.let { found ->
         var appearance by remember(found) { mutableStateOf(false) }
+        var passphrase by remember(found) { mutableStateOf("") }
         Sheet(stringResource(R.string.import_title), onDismiss = { ProfileImport.found = null }) {
             Text(
                 stringResource(R.string.import_found, found.servers.size) +
@@ -344,6 +347,20 @@ private fun SystemSection() {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             Helper(stringResource(R.string.import_no_secrets), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            if (found.sealed != null) {
+                KeepPrivate()
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+                    Field(
+                        stringResource(R.string.import_passphrase),
+                        helper = stringResource(if (ProfileImport.wrong) R.string.import_wrong else R.string.import_passphrase_helper),
+                    ) {
+                        TextInput(
+                            passphrase, { passphrase = it }, "", Modifier.fillMaxWidth(),
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, secret = true,
+                        )
+                    }
+                }
+            }
             if (found.appearance) {
                 SettingRow(stringResource(R.string.import_appearance)) {
                     Toggle(appearance, stringResource(R.string.import_appearance)) { appearance = it }
@@ -352,8 +369,10 @@ private fun SystemSection() {
             PrimaryButton(
                 stringResource(R.string.import_do),
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                enabled = found.servers.isNotEmpty() || appearance,
-            ) { ProfileImport.apply(context, found, appearance) }
+                enabled = (found.servers.isNotEmpty() || appearance) && !ProfileImport.busy,
+            ) {
+                if (passphrase.isEmpty()) ProfileImport.apply(context, found, appearance) else ProfileImport.applyWith(context, found, appearance, passphrase)
+            }
         }
     }
     ProfileImport.problem?.let { problem ->
