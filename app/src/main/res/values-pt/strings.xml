@@ -579,4 +579,9 @@
     <string name="page_title">Ver uma página a correr aqui</string>
     <string name="page_port">Porta</string>
     <string name="page_helper">De um servidor de desenvolvimento iniciado neste telemóvel, como npm run dev.</string>
+    <string name="backup_secret">Frase-chave</string>
+    <string name="backup_secret_helper">Fecha o ficheiro a quem não a tiver. Vazia deixa-o aberto. Se a esqueceres, ninguém consegue abrir a cópia, nem tu.</string>
+    <string name="backup_closed">Esta cópia está fechada com uma frase-chave.</string>
+    <string name="backup_wrong">Não abre com esta, ou o ficheiro está danificado.</string>
+    <string name="backup_open">Abrir</string>
 </resources>

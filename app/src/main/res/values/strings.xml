@@ -579,4 +579,9 @@
     <string name="page_title">See a page running here</string>
     <string name="page_port">Port</string>
     <string name="page_helper">Of a development server started in this phone, such as npm run dev.</string>
+    <string name="backup_secret">Passphrase</string>
+    <string name="backup_secret_helper">Closes the file for anyone without it. Empty leaves it open. If you forget it, nobody can open the backup, not even you.</string>
+    <string name="backup_closed">This backup is closed with a passphrase.</string>
+    <string name="backup_wrong">It does not open with this one, or the file is damaged.</string>
+    <string name="backup_open">Open</string>
 </resources>
