@@ -135,6 +135,10 @@ fun ServerScreen(server: Server) {
     LaunchedEffect(server.id) {
         if (Servers.states[server.id] == null) Servers.test(server)
     }
+    val answers = LocalNet.answers
+    val shut = remember(answers, Servers.localHosts.size) {
+        !LocalNet.allowed(context) && (LocalNet.isLocal(server.host) || server.host in Servers.localHosts)
+    }
 
     TopBar(server.name, onBack = { Nav.pop() }) {
         if (server.production) Chip(stringResource(R.string.srv_prod), color = c.error, modifier = Modifier.padding(end = 10.dp))
@@ -151,9 +155,20 @@ fun ServerScreen(server: Server) {
             Text(stateLabel(server), color = c.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
         }
 
+        if (shut) {
+            Block(Modifier.padding(top = 14.dp), kind = BlockKind.Warn) {
+                Text(stringResource(R.string.net_local), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
+                GhostButton(stringResource(R.string.action_allow), Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    host.withNetwork(server.host) { Servers.test(server) }
+                }
+            }
+        }
+
         PrimaryButton(stringResource(R.string.srv_connect), Modifier.fillMaxWidth().padding(top = 18.dp), icon = Icons.Terminal) {
-            host.askForNotifications()
-            Nav.open(Sessions.openServer(context, server, null, server.name))
+            host.withNetwork(server.host) {
+                host.askForNotifications()
+                Nav.open(Sessions.openServer(context, server, null, server.name))
+            }
         }
         Helper(
             stringResource(
@@ -168,8 +183,10 @@ fun ServerScreen(server: Server) {
         GhostButton(
             stringResource(R.string.srv_claude), Modifier.fillMaxWidth().padding(top = 16.dp), icon = Icons.Claude,
         ) {
-            host.askForNotifications()
-            Nav.open(Sessions.openServer(context, server, "claude", claudeTitle))
+            host.withNetwork(server.host) {
+                host.askForNotifications()
+                Nav.open(Sessions.openServer(context, server, "claude", claudeTitle))
+            }
         }
         Helper(stringResource(R.string.srv_claude_helper), Modifier.padding(top = 8.dp))
 
@@ -478,12 +495,16 @@ fun ConnectScreen() {
         val claudeTitle = stringResource(R.string.srv_claude_title, server.name)
         Sheet(server.name, onDismiss = { picked = null }) {
             MenuRow(stringResource(R.string.srv_connect)) {
-                host.askForNotifications()
-                open(Sessions.openServer(context, server, null, server.name))
+                host.withNetwork(server.host) {
+                    host.askForNotifications()
+                    open(Sessions.openServer(context, server, null, server.name))
+                }
             }
             MenuRow(stringResource(R.string.srv_claude)) {
-                host.askForNotifications()
-                open(Sessions.openServer(context, server, "claude", claudeTitle))
+                host.withNetwork(server.host) {
+                    host.askForNotifications()
+                    open(Sessions.openServer(context, server, "claude", claudeTitle))
+                }
             }
         }
     }

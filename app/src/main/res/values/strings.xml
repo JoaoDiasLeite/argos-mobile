@@ -361,4 +361,5 @@
     <string name="term_keyboard">Keyboard</string>
     <string name="term_keyboard_numbers">Number row</string>
     <string name="term_keyboard_words">Suggestions</string>
+    <string name="net_local">This server is on your local network, which Android keeps from Argos until you allow it. If Android no longer asks, allow it in the phone\'s settings, under the permissions of Argos.</string>
 </resources>

@@ -61,6 +61,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   SSH asks for it, or it signs in with the one you chose to save: encrypted with a key of
   the phone's Keystore, and typed only at that server's own prompt. On the first connection
   to a server you send it yourself.
+  A server on the local network needs a permission from Android 17 on, asked for when connecting.
   While a server asks for a password, a bar over the open terminals sends it;
   for a prompt the app does not recognise, the menu on the tab's name sends it too. The
   shield in the bar above types the server's `sudo -i` (or `sudo su -`, `su -`) and

@@ -35,6 +35,7 @@ class AppActivity : ComponentActivity() {
             openDiagnostics = { startActivity(Intent(this, MainActivity::class.java)) },
             askForNotifications = ::askForNotifications,
             notificationsAllowed = ::notificationsAllowed,
+            withNetwork = ::withNetwork,
             copy = ::copy,
             language = ::language,
             setLanguage = ::setLanguage,
@@ -111,6 +112,23 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    /** What waits for the answer about the local network. It runs with either answer: the connection then says how it went. */
+    private var afterNetwork: (() -> Unit)? = null
+
+    private fun withNetwork(host: String, then: () -> Unit) {
+        if (LocalNet.allowed(this) || !(LocalNet.isLocal(host) || host in Servers.localHosts)) return then()
+        afterNetwork = then
+        requestPermissions(arrayOf(LocalNet.PERMISSION), ASK_NETWORK)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ASK_NETWORK) return
+        LocalNet.answers++
+        afterNetwork?.invoke()
+        afterNetwork = null
+    }
+
     private fun importProfile() {
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
         try {
@@ -171,6 +189,7 @@ class AppActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val ASK_NETWORK = 2
         const val PICK_PROFILE = 41
         const val SAVE_BACKUP = 42
         const val PICK_BACKUP = 43
