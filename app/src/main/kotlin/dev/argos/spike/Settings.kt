@@ -70,6 +70,9 @@ object Settings {
     /** True: Claude Code chats open as a conversation. False: in its terminal, like the others. */
     val chatForm = Pref("chatForm", true)
 
+    /** Codex in a conversation too. Off to begin with: there it cannot ask before it does something. */
+    val codexTalk = Pref("codexTalk", false)
+
     /** The model and the effort chosen last in a conversation, with which the next one starts; "" leaves it to the CLI. */
     val talkModel = Pref("talkModel", "")
     val talkEffort = Pref("talkEffort", "")
@@ -89,7 +92,7 @@ object Settings {
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
-        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, talkModel, talkEffort, idleSleep, appLock, wifiOnly,
+        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, codexTalk, talkModel, talkEffort, idleSleep, appLock, wifiOnly,
         onboarded, devMode, alphaShell, alphaDiagnostics,
     )
 

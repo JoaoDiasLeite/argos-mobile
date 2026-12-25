@@ -245,6 +245,11 @@ private fun GeneralSection() {
     }
 
     GroupTitle(stringResource(R.string.set_security))
+    if (Settings.chatForm.value && Setup.versions[Cli.CODEX] != null) {
+        SettingRow(stringResource(R.string.set_codex_talk), hint = stringResource(R.string.set_codex_talk_hint)) {
+            Toggle(Settings.codexTalk.value, stringResource(R.string.set_codex_talk)) { Settings.codexTalk.value = it }
+        }
+    }
     SettingRow(stringResource(R.string.lock_setting), hint = stringResource(R.string.lock_setting_hint)) {
         Toggle(Settings.appLock.value, stringResource(R.string.lock_setting)) { host.setLock(it) }
     }
