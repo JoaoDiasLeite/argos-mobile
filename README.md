@@ -92,6 +92,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   Argos and brings its servers, with their groups and shared logins, and, on request, the
   appearance. The servers' passwords come too if you give the file's passphrase; no key and
   no account does.
+  It can also bring the Claude Code conversations of the projects you pick, to go on with here:
+  each is written where Claude Code keeps its own, in the folder of the account you choose, and
+  never over one that is there. The projects' files do not come along, and one conversation
+  over 24 MB stays behind.
 - **Backup**: Settings writes the projects, the conversations and the servers to one
   `.tar.gz`, with the projects' files if you want them (all but `node_modules`), and puts
   one back: it adds what the phone does not have and replaces nothing. Accounts, passwords,
@@ -100,7 +104,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Settings**: appearance (mode, density, the desktop app's thirty palettes), language,
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
-  opens the files in an account's folder.
+  opens the files in an account's folder. The one thing it writes there are the conversations
+  you import from the desktop.
 - **Codex in a conversation**: off until Settings turns it on. Unlike Claude Code it cannot ask
   there before it acts, so it only reads unless the conversation is set to let it do anything.
 - **Around the phone**: the projects are a place in the phone's own file picker (not while the

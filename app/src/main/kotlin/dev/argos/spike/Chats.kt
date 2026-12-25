@@ -367,7 +367,7 @@ object Chats {
     }
 
     /** "Read src/auth.ts": the tool and the one thing it was pointed at. */
-    private fun toolLine(block: JSONObject): String {
+    internal fun toolLine(block: JSONObject): String {
         val input = block.optJSONObject("input")
         val target = listOf("file_path", "path", "command", "pattern", "url", "query", "description")
             .firstNotNullOfOrNull { key -> input?.optString(key)?.takeIf { it.isNotBlank() } }

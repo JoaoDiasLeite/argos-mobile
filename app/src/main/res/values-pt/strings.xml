@@ -595,4 +595,10 @@
     <string name="a11y_problem">Problema</string>
     <string name="a11y_less">Menos</string>
     <string name="a11y_more">Mais</string>
+    <string name="import_chats">Conversas do Claude Code</string>
+    <string name="import_chats_helper">Liga os projetos cujas conversas queres aqui. São escritas na pasta da conta, onde o Claude Code as procura, e podem ser continuadas. Os ficheiros dos projetos não vêm com elas.</string>
+    <string name="import_chats_count">Conversas: %1$d</string>
+    <string name="import_chats_account">Conta</string>
+    <string name="import_chats_done">Conversas importadas: %1$d.</string>
+    <string name="import_chats_left">Ficaram de fora: %1$d (longas demais, ilegíveis ou sem lugar na lista).</string>
 </resources>

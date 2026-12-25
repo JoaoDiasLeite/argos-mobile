@@ -38,7 +38,8 @@ sealed interface AuthState {
 /**
  * The accounts and what each CLI says about its own. Argos never opens the files
  * in an account's folder: it asks the CLI (for example `claude auth status`) and
- * keeps, at most, signed in or not and the plan's name.
+ * keeps, at most, signed in or not and the plan's name. The conversations brought
+ * from the desktop are the one thing it writes there: see [DesktopChats].
  */
 object Accounts {
     const val DEFAULT_ID = "default"
