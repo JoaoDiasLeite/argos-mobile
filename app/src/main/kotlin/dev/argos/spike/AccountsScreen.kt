@@ -68,7 +68,7 @@ fun AccountsScreen() {
                 val state = Accounts.auth[account.id]
                 ListRow(
                     account.name,
-                    subtitle = authLabel(account),
+                    subtitle = listOfNotNull(authLabel(account), usageLine(account)).joinToString(" · "),
                     divider = index < accounts.size - 1,
                     leading = {
                         StatusDot(

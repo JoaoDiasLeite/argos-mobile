@@ -14,6 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** The earlier chats listed at first. */
+private const val PAGE = 12
 
 @Composable
 fun ChatScreen() {
@@ -35,7 +43,21 @@ fun ChatScreen() {
     val running = Sessions.chats.filter { it.running }
     val stopped = Sessions.chats.filter { !it.running }
     val open = Sessions.list.mapNotNull { it.recordId }.toSet() + Chats.list.map { it.id }
-    val earlier = History.list.filter { it.id !in open }.take(12)
+    var shown by rememberSaveable { mutableStateOf(PAGE) }
+    val all = History.list.filter { it.id !in open }
+    val earlier = all.take(shown)
+    var query by rememberSaveable { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<Search.Hit>?>(null) }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) {
+            hits = null
+            return@LaunchedEffect
+        }
+        // Not at each letter: the copies are read from their files.
+        delay(250)
+        val records = History.list.toList()
+        hits = withContext(Dispatchers.IO) { Search.run(context, records, query) }
+    }
     val empty = Sessions.chats.isEmpty() && Chats.list.isEmpty() && earlier.isEmpty()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -66,6 +88,25 @@ fun ChatScreen() {
                 )
                 PrimaryButton(stringResource(R.string.chat_new), Modifier.fillMaxWidth(), icon = Icons.Plus) { creating = true }
             }
+            return@Column
+        }
+
+        TextInput(
+            query, { query = it }, stringResource(R.string.search_hint),
+            Modifier.fillMaxWidth().padding(horizontal = m.gutter), leading = Icons.Search,
+        )
+        Spacer(Modifier.height(8.dp))
+        hits?.let { found ->
+            if (found.isEmpty()) EmptyState(stringResource(R.string.search_none))
+            found.take(60).forEachIndexed { index, hit ->
+                ListRow(
+                    hit.record.title,
+                    subtitle = hit.line ?: recordDetail(hit.record),
+                    meta = ago(hit.record.lastUsed),
+                    divider = index < found.size - 1,
+                ) { Attention.open(context, hit.record.id) }
+            }
+            Helper(stringResource(R.string.search_helper), Modifier.padding(horizontal = m.gutter, vertical = 12.dp))
             return@Column
         }
 
@@ -114,6 +155,12 @@ fun ChatScreen() {
                         divider = index < earlier.size - 1,
                     ) { openRecord(context, record) }
                 }
+            }
+            if (all.size > shown) {
+                GhostButton(
+                    stringResource(R.string.chat_older, all.size - shown),
+                    Modifier.fillMaxWidth().padding(horizontal = m.gutter, vertical = 12.dp),
+                ) { shown += 3 * PAGE }
             }
         }
         Spacer(Modifier.height(28.dp))

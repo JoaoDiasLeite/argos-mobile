@@ -85,6 +85,7 @@ object Accounts {
         if (list.count { it.cli == account.cli } <= 1) return
         list.remove(account)
         auth.remove(account.id)
+        Usage.forget(ctx, account)
         save(ctx)
         val app = ctx.applicationContext
         Background.io.execute { Guest(app).run("rm -rf '${account.dir}'") }
@@ -100,8 +101,11 @@ object Accounts {
         if (Guest(app).cliVersion(account.cli) == null) return
         auth[account.id] = AuthState.Checking
         Background.io.execute {
-            val state = status(Guest(app), account, command)
-            Background.main { if (list.contains(account)) auth[account.id] = state }
+            val state = status(Guest(app), account, command) { Usage.heard(app, account, it) }
+            Background.main {
+                if (list.contains(account)) auth[account.id] = state
+                Usage.refresh(app)
+            }
         }
     }
 
@@ -110,6 +114,7 @@ object Accounts {
         val logout = account.cli.logoutCommand ?: return
         val command = account.cli.statusCommand ?: return
         auth[account.id] = AuthState.Checking
+        Usage.forget(ctx, account)
         Background.io.execute {
             val guest = Guest(app)
             guest.run("mkdir -p '${account.dir}' && $logout", account.env, timeoutSec = 60)
@@ -118,11 +123,12 @@ object Accounts {
         }
     }
 
-    private fun status(guest: Guest, account: Account, command: String): AuthState {
+    private fun status(guest: Guest, account: Account, command: String, heard: ((String) -> Unit)? = null): AuthState {
         val result = guest.run("mkdir -p '${account.dir}' && $command", account.env, timeoutSec = 60)
         if (account.cli == Cli.GEMINI) {
             // `agy usage --json` answers {"status": "SUCCESS", ...} only when signed in.
             val text = result.output
+            heard?.invoke(text)
             val at = text.indexOf('{')
             val ok = at >= 0 && try {
                 JSONObject(text.substring(at)).optString("status") == "SUCCESS"

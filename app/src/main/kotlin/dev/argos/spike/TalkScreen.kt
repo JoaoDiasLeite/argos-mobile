@@ -142,6 +142,7 @@ fun TalkScreen(talk: Talk) {
                 if (unread > 0) Helper(stringResource(R.string.attach_failed, unread))
             }
         }
+        UsageNotice(talk.account, Modifier.fillMaxWidth().background(c.bg1).padding(horizontal = 12.dp))
         ChoiceBar(talk, Modifier.background(c.bg1).padding(start = 8.dp, end = 8.dp, top = 8.dp))
         Row(
             Modifier.fillMaxWidth().background(c.bg1).padding(8.dp),

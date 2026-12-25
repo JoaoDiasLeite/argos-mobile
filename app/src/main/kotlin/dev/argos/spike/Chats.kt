@@ -258,6 +258,7 @@ object Chats {
                         if (event == null) stray.addLast(line)
                     }
                     event != null -> Background.main {
+                        if (event.optString("type") == "rate_limit_event") Usage.heard(app, talk.account, event)
                         val waiting = talk.asks.size
                         apply(talk, event)
                         if (talk.asks.size < waiting) Attention.again(app, talk.id)
@@ -394,6 +395,13 @@ object Chats {
                 // The conversation goes on; only the copy for the screen is missing.
             }
         }
+    }
+
+    /** The copy kept of a conversation, as it is on disk; null when there is none. */
+    internal fun copy(ctx: Context, id: String): TalkCopy? = try {
+        TalkCopy.read(file(ctx, id).readText())
+    } catch (_: Exception) {
+        null
     }
 
     private fun load(ctx: Context, talk: Talk) {

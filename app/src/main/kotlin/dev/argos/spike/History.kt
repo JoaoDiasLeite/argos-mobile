@@ -23,7 +23,7 @@ data class ChatRecord(
 )
 
 object History {
-    private const val LIMIT = 40
+    private const val LIMIT = 400
 
     val list = mutableStateListOf<ChatRecord>()
 
@@ -48,7 +48,7 @@ object History {
     fun record(ctx: Context, record: ChatRecord) {
         list.removeAll { it.id == record.id }
         list.add(0, record)
-        while (list.size > LIMIT) list.removeAt(list.size - 1)
+        while (list.size > LIMIT) Chats.forget(ctx, list.removeAt(list.size - 1).id)
         save(ctx)
     }
 

@@ -191,7 +191,9 @@ private fun GeneralSection() {
             if (version != null) {
                 Toggle(Settings.enabled(cli), cli.label) { Settings.setEnabled(cli, it) }
             } else {
-                GhostButton(stringResource(R.string.action_install), enabled = !running) { Setup.installCli(context, cli) }
+                GhostButton(stringResource(R.string.action_install), enabled = !running) {
+                    if (Metered.allows(context)) Setup.installCli(context, cli)
+                }
             }
         }
     }
@@ -199,13 +201,23 @@ private fun GeneralSection() {
         stringResource(R.string.set_cli_updates),
         hint = when {
             running -> Setup.lastLine.ifBlank { stringResource(R.string.set_cli_installing) }.take(80)
-            Sessions.runningCount > 0 -> stringResource(R.string.set_cli_updates_busy)
+            Setup.waiting -> stringResource(R.string.set_cli_updates_waiting)
+            Sessions.runningCount + Chats.busyCount > 0 -> stringResource(R.string.set_cli_updates_busy)
             else -> null
         },
     ) {
-        GhostButton(stringResource(R.string.set_update_now), enabled = !running && Sessions.runningCount == 0) {
-            Setup.updateAll(context)
+        GhostButton(stringResource(if (Setup.waiting) R.string.action_cancel else R.string.set_update_now), enabled = !running) {
+            if (Setup.waiting || Metered.allows(context)) Setup.updateAll(context)
         }
+    }
+    val previous = remember(Setup.claudeVersion, running) { Setup.previousClaude(context) }
+    if (previous != null) {
+        SettingRow(stringResource(R.string.set_cli_back), hint = stringResource(R.string.set_cli_back_hint)) {
+            GhostButton("v$previous", enabled = !running && Sessions.runningCount + Chats.busyCount == 0) { Setup.useClaude(context, previous) }
+        }
+    }
+    SettingRow(stringResource(R.string.set_wifi_only), hint = stringResource(R.string.set_wifi_only_hint)) {
+        Toggle(Settings.wifiOnly.value, stringResource(R.string.set_wifi_only)) { Settings.wifiOnly.value = it }
     }
     if (!running) {
         Setup.failure?.let { failure ->
@@ -298,6 +310,9 @@ private fun SystemSection() {
         hint = stringResource(if (running) R.string.set_base_working else R.string.set_base_ok),
     ) {
         GhostButton(stringResource(R.string.set_repair), enabled = !running) { Setup.start(context) }
+    }
+    SettingRow(stringResource(R.string.storage_title), hint = stringResource(R.string.storage_hint)) {
+        GhostButton(stringResource(R.string.action_open)) { Nav.push(Route.StorageUse) }
     }
     // Updates live at the foot of the page, next to the version.
     if (!Updater.enabled(context)) {
@@ -555,7 +570,7 @@ private fun VersionBar() {
                         IconBtn(
                             Icons.Download, stringResource(R.string.action_install),
                             tint = if (Sessions.runningCount == 0) c.accent else c.text2,
-                        ) { if (Sessions.runningCount == 0) Updater.install(context, state) }
+                        ) { if (Sessions.runningCount == 0 && Metered.allows(context)) Updater.install(context, state) }
                     state is Updater.State.Checking || state is Updater.State.Downloading ||
                         state is Updater.State.Installing ->
                         IconBtn(Icons.Refresh, stringResource(R.string.set_check), tint = c.text2) {}
