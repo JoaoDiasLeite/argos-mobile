@@ -27,22 +27,24 @@ enum class Cli(
     ),
 
     // Antigravity, Google's agentic CLI for Gemini models, comes from Google's own
-    // installer. It signs in from inside its own screen; `agy usage` tells whether it did.
+    // servers. It signs in from inside its own screen; `agy usage` tells whether it did.
     // The id stays "gemini", as in the desktop app.
-    GEMINI("gemini", "Antigravity", "agy", null, 0, null, "agy usage --json", null, null),
+    GEMINI("gemini", "Antigravity", "agy", null, 340, null, "agy usage --json", null, null),
     ;
 
-    /** How it is installed: Claude Code by Argos's own checked download, the others as their vendor ships them. */
+    /** How it is installed. Claude Code has steps of its own in [Setup]; [script] is there when this runs. */
     val installer: String?
         get() = when (this) {
             CLAUDE -> null
-            GEMINI -> "apk add --no-cache curl bash gcompat libstdc++ && rm -rf $home/bin $home/lib && " +
-                "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+            GEMINI -> "rm -rf $home/bin $home/lib && node /root/$script"
             else -> "apk add npm && npm install --global --no-fund --no-audit --prefix $home $npmPackage@latest" +
                 " && npm cache clean --force"
         }
 
-    /** Where it lives in the guest. Antigravity's installer is given this as its home folder. */
+    /** The app's own script that installs it, for the one whose vendor's installer refuses Alpine. */
+    val script: String? get() = if (this == GEMINI) "install-antigravity.mjs" else null
+
+    /** Where it lives in the guest. */
     val home: String get() = "/opt/argos/cli/$id"
 
     /** The folders its program can be in, first on PATH. */

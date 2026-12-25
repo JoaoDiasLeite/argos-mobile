@@ -185,7 +185,8 @@ object Setup {
             val ok = try {
                 val guest = Guest(app)
                 // The vendor's own package or installer, unchanged. npm checks each package
-                // against the registry's integrity hash; Antigravity's script checks its download.
+                // against the registry's integrity hash; Antigravity is checked by the script.
+                cli.script?.let { place(app, guest, it) }
                 val env = mapOf("PATH" to cli.path, "HOME" to cli.home)
                 // The version that works is kept aside until the new one has shown it does too.
                 val old = aside(guest, cli)
@@ -216,6 +217,9 @@ object Setup {
             }
         }
     }
+
+    private fun place(app: Context, guest: Guest, script: String) =
+        File(guest.rootfs, "root/$script").outputStream().use { target -> app.assets.open(script).use { it.copyTo(target) } }
 
     private fun install(app: Context) {
         val guest = Guest(app)
@@ -250,9 +254,7 @@ object Setup {
                 guest.run("apk update && apk add nodejs git bash", timeoutSec = 900, onLine = out).code == 0
             } &&
             step(STEP_CLAUDE) {
-                File(guest.rootfs, "root/install-claude.mjs").outputStream().use { target ->
-                    app.assets.open("install-claude.mjs").use { it.copyTo(target) }
-                }
+                place(app, guest, "install-claude.mjs")
                 guest.run("node /root/install-claude.mjs", timeoutSec = 1800, onLine = out).code == 0
             } &&
             step(STEP_VERIFY) {
