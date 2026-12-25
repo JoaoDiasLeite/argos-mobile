@@ -135,6 +135,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Lock**: Settings can put the app behind the phone's own lock (finger, face or code), asked
   for after a minute away. What runs goes on running. The forms with passwords are never in a
   screenshot or among the recent apps.
+- **Antigravity** needs glibc, which Alpine does not have, and Google's installer refuses Alpine.
+  Argos downloads the same program from Google, checks its SHA-512, and puts glibc from Ubuntu's
+  package beside Alpine's own library. Google does not support this arrangement.
 - **Developer mode** (seven taps on the version in Settings): the full key row, and the
   **Alpha** menu with a plain system console and the diagnostics (the spikes below).
 
