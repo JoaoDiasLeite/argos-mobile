@@ -80,6 +80,7 @@ sealed interface Route {
     data class ServerEdit(val serverId: String?) : Route
     data object SshKeys : Route
 
+    data class Reach(val projectId: String) : Route
     data class Changes(val projectId: String) : Route
     data class Change(val projectId: String, val entry: dev.argos.spike.Changes.Entry) : Route
 
@@ -246,6 +247,7 @@ private fun Opened(route: Route) {
         }
         is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
         Route.SshKeys -> Overlay { SshKeysScreen() }
+        is Route.Reach -> Overlay { ReachScreen(Projects.byId(route.projectId)) }
         is Route.Changes -> Overlay { ChangesScreen(Projects.byId(route.projectId)) }
         is Route.Change -> Overlay { ChangeScreen(Projects.byId(route.projectId), route.entry) }
         is Route.Read -> Overlay { ReadScreen(route.path) }
