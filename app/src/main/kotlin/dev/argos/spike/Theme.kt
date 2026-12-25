@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -30,7 +31,33 @@ class ArgosColors(
     val success: Color,
     val warn: Color,
     val error: Color,
-)
+) {
+    /** The accent where it is small text: taken towards the text's own colour as far as it needs to be read. */
+    val accentText: Color by lazy(LazyThreadSafetyMode.PUBLICATION) { readable(accent, text0, listOf(bg0, bg1, bg2)) }
+
+    companion object {
+        /** What WCAG AA asks of text this size. */
+        private const val ENOUGH = 4.5f
+
+        fun contrast(a: Color, b: Color): Float {
+            val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
+            return (light + 0.05f) / (dark + 0.05f)
+        }
+
+        fun readable(wanted: Color, text: Color, over: List<Color>): Color {
+            for (step in 0..20) {
+                val part = step / 20f
+                val mixed = Color(
+                    wanted.red + (text.red - wanted.red) * part,
+                    wanted.green + (text.green - wanted.green) * part,
+                    wanted.blue + (text.blue - wanted.blue) * part,
+                )
+                if (over.all { contrast(mixed, it) >= ENOUGH }) return mixed
+            }
+            return text
+        }
+    }
+}
 
 /** One look for the terminal: what it paints behind and in the text that sets no colour of its own. */
 class TerminalTheme(val id: String, val name: String, val background: Color, val foreground: Color, val accent: Color)

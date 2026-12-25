@@ -290,7 +290,7 @@ fun SshProblem(session: Session, modifier: Modifier = Modifier) {
     val text = problemText(problem)
     Block(modifier, kind = if (problem == SshWatch.Problem.KeyChanged) BlockKind.Error else BlockKind.Warn) {
         Text(stringResource(text), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
-        if (session.returning) Text(stringResource(R.string.ssh_returning), color = c.accent, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        if (session.returning) Text(stringResource(R.string.ssh_returning), color = c.accentText, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         if (problem != SshWatch.Problem.KeyChanged) return@Block
         // Which of the two changed: the one whose known key is not the one just shown.
         val shown = session.pty.shownKey
@@ -332,7 +332,7 @@ fun KeyQuestionBar(question: SshWatch.KeyQuestion, onAnswer: (Boolean) -> Unit) 
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.trust_title, question.host), color = c.text0, fontSize = 14.sp, lineHeight = 19.sp)
         Text(
-            question.type + " " + question.fingerprint, color = c.accent, fontSize = 11.5.sp, lineHeight = 16.sp,
+            question.type + " " + question.fingerprint, color = c.accentText, fontSize = 11.5.sp, lineHeight = 16.sp,
             fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 5.dp),
         )
         Helper(stringResource(R.string.trust_body))

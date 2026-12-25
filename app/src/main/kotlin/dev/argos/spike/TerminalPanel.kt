@@ -3,6 +3,7 @@ package dev.argos.spike
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +108,7 @@ private fun RowScope.PanelTab(icon: ImageVector, label: String, active: Boolean,
                 .size(width = 48.dp, height = 40.dp)
                 .clip(ControlShape)
                 .background(if (active) c.accentDim else c.bg1)
-                .clickable(role = Role.Tab, onClick = onClick)
+                .selectable(selected = active, role = Role.Tab, onClick = onClick)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
@@ -274,7 +275,7 @@ private fun LookTab() {
                             .weight(1f)
                             .clip(ControlShape)
                             .border(1.dp, if (picked) c.accent else c.border, ControlShape)
-                            .clickable(role = Role.RadioButton) {
+                            .selectable(selected = picked, role = Role.RadioButton) {
                                 Settings.terminalTheme.value = theme.id
                                 Sessions.recolour()
                             }
@@ -295,7 +296,7 @@ private fun LookTab() {
                         }
                         Text(
                             theme.name,
-                            color = if (picked) c.accent else c.text1,
+                            color = if (picked) c.accentText else c.text1,
                             fontSize = 12.sp,
                             maxLines = 1,
                             modifier = Modifier.padding(top = 6.dp),
@@ -334,7 +335,7 @@ private fun RowScope.PanelKey(
         }
         Text(
             text,
-            color = if (active) c.accent else c.text0,
+            color = if (active) c.accentText else c.text0,
             fontSize = 13.sp,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,

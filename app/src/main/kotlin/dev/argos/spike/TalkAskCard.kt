@@ -2,7 +2,7 @@ package dev.argos.spike
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -134,7 +134,7 @@ private fun Questions(ask: TalkAsk, onSend: (Map<String, String>) -> Unit, onRef
                     .clip(ControlShape)
                     .background(if (on) c.bg3 else c.bg1)
                     .border(1.dp, if (on) c.accent else c.border, ControlShape)
-                    .clickable(role = if (question.many) Role.Checkbox else Role.RadioButton) {
+                    .toggleable(value = on, role = if (question.many) Role.Checkbox else Role.RadioButton) {
                         val now = picked[question.text].orEmpty()
                         picked[question.text] = when {
                             on -> now - choice.label

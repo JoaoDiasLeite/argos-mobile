@@ -33,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -112,7 +114,12 @@ fun TalkScreen(talk: Talk) {
                         }
                     }
                     when {
-                        talk.busy && talk.asks.isEmpty() -> Text(stringResource(R.string.talk_working), color = c.text2, fontSize = 13.sp)
+                        talk.busy && talk.asks.isEmpty() -> Text(
+                            stringResource(R.string.talk_working),
+                            color = c.text2,
+                            fontSize = 13.sp,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                         // Cut short or failed: the same message again, or put right first.
                         !talk.busy && (last?.role == Role.Error || last?.role == Role.User || talk.stopped) -> Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
