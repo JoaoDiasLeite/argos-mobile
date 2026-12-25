@@ -169,7 +169,7 @@ object KeepAlive {
     /** Milliseconds until the sessions count as quiet, 0 when they do, null while they never will. */
     internal fun quietIn(): Long? {
         val minutes = Settings.idleSleep.value
-        if (minutes <= 0 || Setup.running || Backup.busy || Chats.busyCount > 0) return null
+        if (minutes <= 0 || Setup.running || Backup.busy || Chats.workingCount > 0) return null
         return (stirredAt + minutes * 60_000L - SystemClock.elapsedRealtime()).coerceAtLeast(0)
     }
 

@@ -24,6 +24,9 @@ object Attention {
         Denied(R.string.attn_denied),
         Failed(R.string.attn_failed),
 
+        /** A conversation that wants to do something and stands still until it is answered. */
+        Asking(R.string.attn_asking),
+
         /** A CLI in its terminal: it stopped, to ask or because it is done, and does not say which. */
         Waiting(R.string.attn_waiting),
     }

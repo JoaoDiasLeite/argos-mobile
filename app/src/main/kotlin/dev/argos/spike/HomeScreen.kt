@@ -362,9 +362,9 @@ fun TalkRows(talks: List<Talk>) {
         ListRow(
             talk.title,
             subtitle = talk.detail,
-            meta = if (talk.busy) stringResource(R.string.talk_working) else null,
+            meta = if (talk.asks.isNotEmpty()) stringResource(R.string.attn_asking) else if (talk.busy) stringResource(R.string.talk_working) else null,
             divider = index < talks.size - 1,
-            leading = { StatusDot(if (talk.busy) c.success else c.text2) },
+            leading = { StatusDot(if (talk.asks.isNotEmpty()) c.warn else if (talk.busy) c.success else c.text2) },
         ) { Nav.push(Route.Conversation(talk.id)) }
     }
 }
