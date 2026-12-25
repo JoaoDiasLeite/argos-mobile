@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -55,6 +56,9 @@ class Host(
     /** Asks where to save a backup, or which one to put back; Backup holds what comes of it. */
     val makeBackup: () -> Unit,
     val pickBackup: () -> Unit,
+    val unlock: () -> Unit,
+    /** Turns the app's lock on or off, once the phone's lock said yes. */
+    val setLock: (Boolean) -> Unit,
 )
 
 val LocalHost = staticCompositionLocalOf<Host> { error("no host") }
@@ -67,15 +71,15 @@ sealed interface Route {
     data class ServerEdit(val serverId: String?) : Route
     data object SshKeys : Route
 
-    /** The servers' groups and shared logins. */
-    data object Logins : Route
-    data class LoginEdit(val loginId: String?) : Route
-
     data class Changes(val projectId: String) : Route
     data class Change(val projectId: String, val entry: dev.argos.spike.Changes.Entry) : Route
 
     /** A text file of the guest, read in the app. */
     data class Read(val path: String) : Route
+
+    /** The servers' groups and shared logins. */
+    data object Logins : Route
+    data class LoginEdit(val loginId: String?) : Route
 
     /** A folder of a project; [sub] is the way down from the project's own folder, "" or "/a/b". */
     data class Files(val projectId: String, val sub: String = "") : Route
@@ -140,8 +144,15 @@ object Nav {
 
 @Composable
 fun ArgosApp() {
-    val c = LocalArgos.current
     Nav.start()
+    // What was being written waits behind the lock, and is there when it opens.
+    val behind = rememberSaveableStateHolder()
+    if (Lock.closed) LockScreen() else behind.SaveableStateProvider("app") { Screens() }
+}
+
+@Composable
+private fun Screens() {
+    val c = LocalArgos.current
     BackHandler(enabled = Nav.stack.isNotEmpty()) { Nav.pop() }
     val context = LocalContext.current
     val shown = Attention.shown()

@@ -77,6 +77,9 @@ object Settings {
     /** Minutes of quiet after which open sessions no longer keep the processor awake; 0 is never. */
     val idleSleep = Pref("idleSleep", 0)
 
+    /** The app asks for the phone's lock when it is opened. */
+    val appLock = Pref("appLock", false)
+
     val onboarded = Pref("onboarded", false)
     val devMode = Pref("devMode", false)
     val alphaPlanner = Pref("alphaPlanner", false)
@@ -84,7 +87,7 @@ object Settings {
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
-        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, talkModel, talkEffort, idleSleep,
+        themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, talkModel, talkEffort, idleSleep, appLock,
         onboarded, devMode, alphaPlanner, alphaShell, alphaDiagnostics,
     )
 
