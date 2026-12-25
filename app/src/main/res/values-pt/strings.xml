@@ -602,4 +602,21 @@
     <string name="import_chats_done">Conversas importadas: %1$d.</string>
     <string name="import_chats_left">Ficaram de fora: %1$d (longas demais, ilegíveis ou sem lugar na lista).</string>
     <string name="wide_nothing">O que abrires aparece aqui.</string>
+    <string name="auto_title">Cópia automática</string>
+    <string name="auto_hint">Para uma pasta à tua escolha, todos os dias ou todas as semanas</string>
+    <string name="auto_never">Desligada</string>
+    <string name="auto_day">Diária</string>
+    <string name="auto_week">Semanal</string>
+    <string name="auto_folder">Pasta</string>
+    <string name="auto_folder_none">Escolher uma pasta</string>
+    <string name="auto_folder_helper">Fora do Argos, para continuar lá se a app ou o telemóvel deixarem de estar.</string>
+    <string name="auto_no_folder">Não é possível usar essa pasta.</string>
+    <string name="auto_kept">São guardadas as últimas %1$d. A hora é escolhida pelo Android.</string>
+    <string name="auto_last">Última: %1$s</string>
+    <string name="auto_first">A primeira é feita quando o Android achar boa altura.</string>
+    <string name="auto_failed">A cópia automática falhou</string>
+    <string name="auto_failed_hint">Escolhe de novo a pasta nas Definições.</string>
+    <string name="auto_secret_kept">Há uma frase-passe definida. Escreve outra para a mudar.</string>
+    <string name="auto_secret_none">Remover a frase-passe</string>
+    <string name="auto_secret_refused">O telemóvel não conseguiu guardar a frase-passe. Nada foi alterado.</string>
 </resources>

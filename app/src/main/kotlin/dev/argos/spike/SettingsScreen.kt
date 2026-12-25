@@ -497,6 +497,50 @@ private fun SystemSection() {
 
 /** Projects, conversations and servers, out to one file and back. */
 @Composable
+private fun AutoBackupSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val times = AutoBackup.Every.entries
+    var every by remember { mutableStateOf(AutoBackup.every) }
+    var files by remember { mutableStateOf(AutoBackup.withFiles) }
+    // Null until it is written in: the one there is stays.
+    var secret by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf(false) }
+    KeepPrivate()
+    Sheet(stringResource(R.string.auto_title), onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Segmented(
+                listOf(R.string.auto_never, R.string.auto_day, R.string.auto_week).map { stringResource(it) },
+                times.indexOf(every),
+            ) { every = times[it] }
+            Field(stringResource(R.string.auto_folder), helper = stringResource(R.string.auto_folder_helper)) {
+                SelectTrigger(AutoBackup.folderName() ?: stringResource(R.string.auto_folder_none), Modifier.fillMaxWidth()) { host.pickBackupFolder() }
+            }
+            Field(
+                stringResource(R.string.backup_secret),
+                helper = stringResource(if (refused) R.string.auto_secret_refused else if (AutoBackup.closed) R.string.auto_secret_kept else R.string.backup_secret_helper),
+            ) { TextInput(secret.orEmpty(), { secret = it }, if (AutoBackup.closed && secret == null) "••••••••" else "", Modifier.fillMaxWidth(), capitalize = false) }
+            if (AutoBackup.closed) {
+                GhostButton(stringResource(R.string.auto_secret_none), danger = true) {
+                    secret = ""
+                }
+            }
+        }
+        SettingRow(stringResource(R.string.backup_files), hint = stringResource(R.string.backup_files_hint)) {
+            Toggle(files, stringResource(R.string.backup_files)) { files = it }
+        }
+        Helper(stringResource(R.string.auto_kept, AutoBackup.KEPT), Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+        PrimaryButton(
+            stringResource(R.string.action_save),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            enabled = every == AutoBackup.Every.Never || AutoBackup.folder != null,
+        ) {
+            if (AutoBackup.set(context, every, files, secret)) onDismiss() else refused = true
+        }
+    }
+}
+
+@Composable
 private fun BackupGroup() {
     val context = LocalContext.current
     val host = LocalHost.current
@@ -508,6 +552,20 @@ private fun BackupGroup() {
         if (Backup.busy) Chip(stringResource(R.string.backup_working))
     }
     SettingRow(stringResource(R.string.backup_restore), hint = stringResource(R.string.backup_restore_hint), onClick = { if (free) host.pickBackup() }) {}
+
+    var automatic by remember { mutableStateOf(false) }
+    val every = AutoBackup.every
+    SettingRow(
+        stringResource(R.string.auto_title),
+        hint = when {
+            every == AutoBackup.Every.Never -> stringResource(R.string.auto_hint)
+            AutoBackup.failed -> stringResource(R.string.auto_failed) + ". " + stringResource(R.string.auto_failed_hint)
+            AutoBackup.lastAt > 0 -> stringResource(R.string.auto_last, ago(AutoBackup.lastAt))
+            else -> stringResource(R.string.auto_first)
+        },
+        onClick = { automatic = true },
+    ) { if (every != AutoBackup.Every.Never) Chip(stringResource(if (every == AutoBackup.Every.Day) R.string.auto_day else R.string.auto_week)) }
+    if (automatic) AutoBackupSheet { automatic = false }
 
     if (asking) {
         var files by remember { mutableStateOf(true) }

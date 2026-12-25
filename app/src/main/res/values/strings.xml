@@ -602,4 +602,21 @@
     <string name="import_chats_done">Conversations brought in: %1$d.</string>
     <string name="import_chats_left">Left out: %1$d (too long, unreadable or without room in the list).</string>
     <string name="wide_nothing">What you open shows here.</string>
+    <string name="auto_title">Automatic backup</string>
+    <string name="auto_hint">Into a folder you choose, every day or every week</string>
+    <string name="auto_never">Off</string>
+    <string name="auto_day">Daily</string>
+    <string name="auto_week">Weekly</string>
+    <string name="auto_folder">Folder</string>
+    <string name="auto_folder_none">Choose a folder</string>
+    <string name="auto_folder_helper">Outside Argos, so that it is still there if the app or the phone is not.</string>
+    <string name="auto_no_folder">That folder cannot be used.</string>
+    <string name="auto_kept">The last %1$d are kept. Android picks the hour.</string>
+    <string name="auto_last">Last one: %1$s</string>
+    <string name="auto_first">The first one comes when Android finds a good time.</string>
+    <string name="auto_failed">The automatic backup failed</string>
+    <string name="auto_failed_hint">Choose its folder again in Settings.</string>
+    <string name="auto_secret_kept">A passphrase is set. Write another to change it.</string>
+    <string name="auto_secret_none">Remove the passphrase</string>
+    <string name="auto_secret_refused">The phone could not keep the passphrase. Nothing was changed.</string>
 </resources>

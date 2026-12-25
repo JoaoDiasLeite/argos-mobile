@@ -159,19 +159,44 @@ object Backup {
         }
     }
 
-    fun make(ctx: Context, target: Uri) {
-        val app = ctx.applicationContext
+    /** For the automatic one, which has no screen: false while another is at work. Main thread, as [finish]. */
+    internal fun begin(): Boolean {
+        if (busy) return false
+        busy = true
+        return true
+    }
+
+    internal fun finish() {
+        busy = false
+    }
+
+    /** Writes a backup into [target]. Off the main thread. */
+    internal fun save(app: Context, target: Uri, withFiles: Boolean, secret: String?, stop: () -> Boolean = { false }): BackupFile.Written {
         // A chat in a terminal is all in its CLI's own memory, which stays behind with its account.
-        val chats = History.list.filter { it.chat }
+        val chats = History.list.toList().filter { it.chat }
         val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList(), Servers.logins.toList(), Servers.groups.toList(), Tasks.list.toList())
         val folders = if (withFiles) lists.projects.map { it.path } else emptyList()
+        val copies = chats.map { File(Chats.folder(app), "${it.id}.json") }.filter { it.isFile }
+        val out = app.contentResolver.openOutputStream(target) ?: throw java.io.IOException("no output")
+        val told = object : java.io.FilterOutputStream(out) {
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                if (stop()) throw java.io.InterruptedIOException("stopped")
+                out.write(b, off, len)
+            }
+        }
+        return told.use {
+            BackupFile.write(if (secret == null) it else SealedFile.writer(it, secret), lists.write(), copies, Guest(app).rootfs, folders)
+        }
+    }
+
+    fun make(ctx: Context, target: Uri) {
+        val app = ctx.applicationContext
+        val files = withFiles
         val secret = passphrase
         passphrase = null
         work(app, End.NotMade) {
-            val copies = chats.map { File(Chats.folder(app), "${it.id}.json") }.filter { it.isFile }
             try {
-                val out = app.contentResolver.openOutputStream(target) ?: throw java.io.IOException("no output")
-                val written = BackupFile.write(if (secret == null) out else SealedFile.writer(out, secret), lists.write(), copies, Guest(app).rootfs, folders)
+                val written = save(app, target, files, secret)
                 End.Made(written.files, written.unread)
             } catch (e: Exception) {
                 // Half a backup must not be taken for one.

@@ -63,6 +63,8 @@ class Host(
     /** Asks where to save a backup, or which one to put back; Backup holds what comes of it. */
     val makeBackup: () -> Unit,
     val pickBackup: () -> Unit,
+    /** Lets the user pick the folder of the automatic backups. */
+    val pickBackupFolder: () -> Unit,
     val unlock: () -> Unit,
     /** Turns the app's lock on or off, once the phone's lock said yes. */
     val setLock: (Boolean) -> Unit,
