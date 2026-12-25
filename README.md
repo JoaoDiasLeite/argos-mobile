@@ -124,6 +124,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
   screen reader, coloured dots say what the colour means, headings can be jumped between, and
   what sliding a row does is also in the row's actions. The text of every palette is checked
   for contrast (WCAG AA) by a test. The terminal's own screen is not covered by this.
+- **Tablet**: from 720 dp of width on, the tabs stay at the left and what is opened from them
+  stands at the right. A terminal still takes the whole screen.
 - **Lock**: Settings can put the app behind the phone's own lock (finger, face or code), asked
   for after a minute away. What runs goes on running. The forms with passwords are never in a
   screenshot or among the recent apps.

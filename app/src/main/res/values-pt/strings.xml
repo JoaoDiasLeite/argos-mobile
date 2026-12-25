@@ -601,4 +601,5 @@
     <string name="import_chats_account">Conta</string>
     <string name="import_chats_done">Conversas importadas: %1$d.</string>
     <string name="import_chats_left">Ficaram de fora: %1$d (longas demais, ilegíveis ou sem lugar na lista).</string>
+    <string name="wide_nothing">O que abrires aparece aqui.</string>
 </resources>

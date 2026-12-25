@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -21,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -131,9 +136,18 @@ object Nav {
         Settings.lastTab.value = next
     }
 
+    /** Whether the tabs stand beside what is opened from them, as on a tablet. */
+    var wide = false
+
     fun push(route: Route) {
+        if (stack.lastOrNull() == route) return
+        // Beside its list, another one of the same kind takes the place of the first, with what was over it.
+        if (wide && stack.firstOrNull()?.javaClass == route.javaClass && picks(route)) stack.clear()
         stack += route
     }
+
+    /** What a tab lists, and is picked one after the other. */
+    private fun picks(route: Route) = route is Route.Conversation || route is Route.ProjectDetail || route is Route.ServerDetail
 
     fun pop() {
         if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
@@ -179,7 +193,42 @@ private fun Screens() {
         return
     }
 
-    when (val route = Nav.stack.lastOrNull()) {
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE
+    SideEffect { Nav.wide = wide }
+    val route = Nav.stack.lastOrNull()
+    when {
+        // A terminal takes the whole screen on a tablet too: its program has more columns to draw in.
+        wide && route !is Route.Chat -> Row(Modifier.fillMaxSize().background(c.bg0)) {
+            Tabs(Modifier.width(SIDE.dp))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))
+            Box(Modifier.weight(1f).fillMaxHeight()) { if (route == null) NothingOpen() else key(route) { Opened(route) } }
+        }
+        route == null -> Tabs(Modifier.fillMaxWidth())
+        // One of its own for each: what was typed or open in one conversation is not the next one's.
+        else -> key(route) { Opened(route) }
+    }
+}
+
+/** From this width on, in dp, the tabs and what is opened from them stand side by side. */
+private const val WIDE = 720
+private const val SIDE = 360
+
+@Composable
+private fun NothingOpen() {
+    val c = LocalArgos.current
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Mark, null, tint = c.bg3, modifier = Modifier.size(56.dp))
+        Text(stringResource(R.string.wide_nothing), color = c.text2, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
+    }
+}
+
+@Composable
+private fun Opened(route: Route) {
+    when (route) {
         is Route.Chat -> {
             val session = Sessions.list.firstOrNull { it.id == route.sessionId }
             if (session == null) LaunchedEffect(route) { Nav.pop() } else SessionScreen(session)
@@ -206,25 +255,29 @@ private fun Screens() {
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }
         Route.Connect -> Overlay { ConnectScreen() }
         Route.AccountList -> Overlay { AccountsScreen() }
-        null -> Column(
-            Modifier
-                .fillMaxSize()
-                .background(c.bg0)
-                .statusBarsPadding()
-                .imePadding(),
-        ) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (Nav.tab) {
-                    Nav.CHAT -> ChatScreen()
-                    Nav.PROJECTS -> ProjectsScreen()
-                    Nav.PLANNER -> TasksScreen()
-                    Nav.SERVERS -> ServersScreen()
-                    Nav.SETTINGS -> SettingsScreen()
-                    else -> HomeScreen()
-                }
+    }
+}
+
+@Composable
+private fun Tabs(modifier: Modifier) {
+    Column(
+        modifier
+            .fillMaxHeight()
+            .background(LocalArgos.current.bg0)
+            .statusBarsPadding()
+            .imePadding(),
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (Nav.tab) {
+                Nav.CHAT -> ChatScreen()
+                Nav.PROJECTS -> ProjectsScreen()
+                Nav.PLANNER -> TasksScreen()
+                Nav.SERVERS -> ServersScreen()
+                Nav.SETTINGS -> SettingsScreen()
+                else -> HomeScreen()
             }
-            BottomBar()
         }
+        BottomBar()
     }
 }
 
