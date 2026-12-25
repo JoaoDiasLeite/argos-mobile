@@ -16,7 +16,13 @@ import java.io.InputStream
  * passwords and the phone's SSH key are never in it, so it can be kept anywhere
  * the user would keep the texts themselves.
  */
-class BackupLists(val projects: List<Project>, val chats: List<ChatRecord>, val servers: List<Server>) {
+class BackupLists(
+    val projects: List<Project>,
+    val chats: List<ChatRecord>,
+    val servers: List<Server>,
+    val logins: List<SharedLogin> = emptyList(),
+    val groups: List<ServerGroup> = emptyList(),
+) {
     fun write(): String = JSONObject()
         .put("format", FORMAT)
         .put("version", VERSION)
@@ -33,12 +39,10 @@ class BackupLists(val projects: List<Project>, val chats: List<ChatRecord>, val 
         )
         .put(
             "servers",
-            array(servers) {
-                put("id", it.id).put("name", it.name).put("host", it.host).put("port", it.port).put("user", it.user)
-                    .put("useKey", it.useKey).put("favourite", it.favourite).put("production", it.production)
-                    .put("notes", it.notes).put("elevation", it.elevation?.id.orEmpty()).put("elevateCommand", it.elevateCommand)
-            },
+            JSONArray().also { all -> servers.forEach { all.put(ServerText.write(it)) } },
         )
+        .put("logins", JSONArray().also { all -> logins.forEach { all.put(ServerText.write(it)) } })
+        .put("groups", JSONArray().also { all -> groups.forEach { all.put(ServerText.write(it)) } })
         .toString()
 
     companion object {
@@ -85,22 +89,10 @@ class BackupLists(val projects: List<Project>, val chats: List<ChatRecord>, val 
                     ChatRecord(id, o.name("title"), cli.id, o.optString("account"), project, o.optLong("lastUsed"), chat = true)
                 }
             }.distinctBy { it.id }
-            val servers = json.each("servers").mapNotNull { o ->
-                val id = o.optString("id")
-                val host = o.optString("host")
-                val user = o.optString("user")
-                val port = o.optInt("port")
-                if (id.isBlank() || id.length > 128 || !Servers.validHost(host) || !Servers.validUser(user) || port !in 1..65535) {
-                    null
-                } else {
-                    Server(
-                        id, o.name("name").ifEmpty { host }, host, port, user, o.optBoolean("useKey", true),
-                        o.optBoolean("favourite"), o.optBoolean("production"), o.optString("notes").take(2000),
-                        Elevation.byId(o.optString("elevation")), Servers.elevateCommand(o.optString("elevateCommand")),
-                    )
-                }
-            }.distinctBy { it.id }
-            return BackupLists(projects, chats, servers)
+            val servers = json.each("servers").mapNotNull(ServerText::server).distinctBy { it.id }
+            val logins = json.each("logins").mapNotNull(ServerText::login).distinctBy { it.id }
+            val groups = json.each("groups").mapNotNull(ServerText::group).distinctBy { it.id }
+            return BackupLists(projects, chats, servers, logins, groups)
         }
     }
 }
@@ -155,7 +147,7 @@ object Backup {
         val app = ctx.applicationContext
         // A chat in a terminal is all in its CLI's own memory, which stays behind with its account.
         val chats = History.list.filter { it.chat }
-        val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList())
+        val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList(), Servers.logins.toList(), Servers.groups.toList())
         val folders = if (withFiles) lists.projects.map { it.path } else emptyList()
         work(app, End.NotMade) {
             val copies = chats.map { File(Chats.folder(app), "${it.id}.json") }.filter { it.isFile }
@@ -194,7 +186,12 @@ object Backup {
         val lists = what.lists
         // The same folder is the same project, whatever its id was on the other phone.
         val projects = lists.projects.associate { it.id to Projects.restore(app, it) }
-        lists.servers.filter { Servers.byId(it.id) == null }.forEach { Servers.save(app, it) }
+        Servers.bringIn(
+            app,
+            lists.servers.filter { Servers.byId(it.id) == null },
+            lists.logins.filter { login -> Servers.logins.none { it.id == login.id } },
+            lists.groups.filter { group -> Servers.groups.none { it.id == group.id } },
+        )
         val chats = History.restore(app, lists.chats.map { it.copy(projectId = projects.getValue(it.projectId).id) })
         work(app, End.NotPutBack) {
             val done = open(app, what.uri).use {

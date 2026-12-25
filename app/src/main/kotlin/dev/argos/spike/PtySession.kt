@@ -43,11 +43,33 @@ class PtySession(
 
     /** Null for anything but a server's terminal. */
     val secrets: SecretResponder? = server?.let {
+        val book = Servers.book
+        val through = book.gateway(it)
         SecretResponder(
-            it.user, it.host, serverCli, Servers.secrets(context, it.id),
+            book.effective(it)?.user.orEmpty(), it.host, serverCli, Servers.secrets(context, it.id),
             write = { text -> send(text.toByteArray()) },
             onHint = { kind -> Background.main { asking = kind } },
+            gateway = through?.let(book::effective)?.let { g ->
+                SecretResponder.Gateway(g.user, g.host) { Servers.secrets(context, through.id).login() }
+            },
         )
+    }
+
+    private val ssh: SshWatch? = server?.let { SshWatch() }
+
+    /** The server's key, while ssh waits to be told whether it is the right one. */
+    var keyQuestion by mutableStateOf<SshWatch.KeyQuestion?>(null)
+        private set
+
+    /** Why ssh gave up, once it did; and the key it was shown, when that is why. */
+    var problem by mutableStateOf<SshWatch.Problem?>(null)
+        private set
+    val shownKey: String? get() = ssh?.shownKey
+
+    /** Answers [keyQuestion]. */
+    fun trustKey(yes: Boolean) {
+        keyQuestion = null
+        send(if (yes) "yes\r".toByteArray() else "no\r".toByteArray())
     }
 
     /** Null while the program runs; its exit status afterwards. */
@@ -102,7 +124,11 @@ class PtySession(
                     signals?.output(buffer, n)
                     if (signals?.still != true) KeepAlive.stir()
                     emulator.writeInput(buffer, 0, n)
-                    secrets?.output(String(buffer, 0, n, Charsets.UTF_8))
+                    if (secrets != null) {
+                        val text = String(buffer, 0, n, Charsets.UTF_8)
+                        secrets.output(text)
+                        watchSsh(text)
+                    }
                     // A program that resets the terminal, or its colours, leaves the
                     // emulator painting black again behind every cell.
                     if (coloursReset) {
@@ -117,11 +143,25 @@ class PtySession(
             }
             val status = Pty.waitFor(pid)
             Background.main {
+                problem = ssh?.problem(status)
                 exitStatus = status
                 asking = null
+                keyQuestion = null
                 onExit()
             }
         }
+    }
+
+    private var questioned = false
+
+    /** Only the reader thread calls it. */
+    private fun watchSsh(text: String) {
+        val watch = ssh ?: return
+        watch.output(text)
+        val question = watch.question()
+        if (question == null && !questioned) return
+        questioned = question != null
+        Background.main { if (exitStatus == null) keyQuestion = question }
     }
 
     // What the program asked of the mouse. The emulator keeps this to itself, so

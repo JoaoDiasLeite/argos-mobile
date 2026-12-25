@@ -56,6 +56,24 @@ class SecretResponderTest {
         SecretResponder("joao", "10.0.0.5", loginOnly, source, { written += it }, { hint = it }, { clock })
 
     @Test
+    fun theGatewayAndTheServerEachGetTheirOwn() {
+        val t = SecretResponder(
+            "joao", "10.0.0.5", false, source, { written += it }, { hint = it }, { clock },
+            SecretResponder.Gateway("g", "gate") { "gate-pw" },
+        )
+        t.output("\rg@gate's password: ")
+        assertEquals(listOf("gate-pw\r"), written)
+        clock += 2_000
+        t.output("\r\n" + LOGIN)
+        assertEquals(listOf("gate-pw\r", "login-pw\r"), written)
+        // A third machine gets neither.
+        clock += 2_000
+        t.output("\r\nroot@other's password: ")
+        assertEquals(2, written.size)
+        assertNull(t.asking())
+    }
+
+    @Test
     fun signsInByItselfOnce() {
         val t = terminal()
         t.output(LOGIN)

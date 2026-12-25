@@ -110,9 +110,10 @@ fun SessionScreen(session: Session) {
     // The sheets for sending the password: write one, or confirm typing the saved one with no prompt in sight.
     var writing by remember { mutableStateOf(false) }
     var forcing by remember { mutableStateOf(false) }
+    var elevating by remember { mutableStateOf(false) }
     val exit = pty.exitStatus
     // A sheet may hold a text field of its own, which then has the keyboard.
-    val sheet = menu || adding || renaming || confirmEnd || picking || writing || forcing
+    val sheet = menu || adding || renaming || confirmEnd || picking || writing || forcing || elevating
     val typing = direct && exit == null
     // The keyboard may come and go as the screen opens, and a sheet's own closes a moment
     // after the sheet: neither is the user putting it away.
@@ -217,8 +218,12 @@ fun SessionScreen(session: Session) {
         }
     }
 
-    fun elevate() {
+    fun elevate(confirmed: Boolean = false) {
         if (!pty.usable) return
+        if (session.server?.production == true && !confirmed) {
+            elevating = true
+            return
+        }
         touched++
         pty.secrets?.elevate()
     }
@@ -379,6 +384,7 @@ fun SessionScreen(session: Session) {
         Hairline()
 
         Column(Modifier.fillMaxWidth().background(c.bg1)) {
+            pty.keyQuestion?.let { question -> KeyQuestionBar(question) { pty.trustKey(it) } }
             if (passwordBar) PasswordBar(onClose = { unasked = true }) { password() }
             // Back, the open terminals, a new one, and the keyboard or the panel.
             Row(
@@ -501,6 +507,7 @@ fun SessionScreen(session: Session) {
             if (exit != null) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text(stringResource(R.string.session_exited, name), color = c.text0, fontSize = 15.sp)
+                    if (pty.problem != null) SshProblem(session, Modifier.padding(top = 10.dp))
                     if (dev) {
                         Text(
                             stringResource(R.string.session_exit_code, exit),
@@ -661,12 +668,25 @@ fun SessionScreen(session: Session) {
         }
     }
     if (writing) {
+        KeepPrivate()
         val kind = pty.secrets?.asking()
+        val gateway = pty.secrets?.gatewayAsks() == true
         PasswordSheet(session.server?.name.orEmpty(), canSave = kind != null, onDismiss = { writing = false }) { text, save ->
             writing = false
             pty.secrets?.sendTyped(text)
-            val server = Servers.byId(session.server?.id)
+            val server = Servers.byId(session.server?.id)?.let { if (gateway) Servers.book.gateway(it) else it }
             if (save && kind != null && server != null) Servers.saveSecret(context, server, kind, text)
+        }
+    }
+    if (elevating) {
+        ConfirmSheet(
+            stringResource(R.string.prod_title, session.server?.name.orEmpty()),
+            stringResource(R.string.prod_root),
+            stringResource(R.string.key_elevate),
+            onDismiss = { elevating = false },
+        ) {
+            elevating = false
+            elevate(confirmed = true)
         }
     }
     if (forcing) {

@@ -36,6 +36,20 @@ data class Server(
     /** As chosen; null takes the default of the sign-in. See [sudo]. */
     val elevation: Elevation? = null,
     val elevateCommand: String = Servers.ELEVATE_COMMANDS.first(),
+    /** The group it is listed under; "" for none. */
+    val groupId: String = "",
+    /** Whose login it is. With any but its own, [user] and the four fields of the login here are not used; see [ServerBook]. */
+    val source: LoginSource = LoginSource.Own,
+    val loginId: String = "",
+    /** The server it is reached through: null follows the group, "" is none. */
+    val gatewayId: String? = null,
+    /** Where a terminal or a CLI starts there; "" is the home folder. */
+    val folder: String = "",
+    /** Where a CLI is on the server, by the CLI's id, when its shell does not find it. */
+    val clis: Map<String, String> = emptyMap(),
+    /** The services its status shows; empty takes the usual ones. */
+    val services: List<String> = emptyList(),
+    val forwards: List<Forward> = emptyList(),
 ) {
     val address: String get() = "$user@$host:$port"
 
@@ -62,6 +76,14 @@ object Servers {
     private const val NEED_SSH = "command -v ssh >/dev/null 2>&1 || apk add --no-cache openssh"
 
     val list = mutableStateListOf<Server>()
+    val logins = mutableStateListOf<SharedLogin>()
+    val groups = mutableStateListOf<ServerGroup>()
+
+    val book: ServerBook get() = ServerBook(list, logins, groups)
+
+    /** "deploy@10.0.0.12:22", with the user name in force; without one when its shared login is gone. */
+    fun address(server: Server): String = book.effective(server)?.address ?: "${server.host}:${server.port}"
+
     val states = mutableStateMapOf<String, ServerState>()
 
     /** Names that were found to lead to an address of the local network. */
@@ -78,16 +100,10 @@ object Servers {
     fun load(ctx: Context) {
         if (list.isNotEmpty()) return
         try {
-            val array = JSONArray(prefs(ctx).getString("servers", "[]"))
-            for (i in 0 until array.length()) {
-                val o = array.getJSONObject(i)
-                list += Server(
-                    o.getString("id"), o.getString("name"), o.getString("host"), o.optInt("port", 22),
-                    o.getString("user"), o.optBoolean("useKey", true), o.optBoolean("favourite"),
-                    o.optBoolean("production"), o.optString("notes"),
-                    Elevation.byId(o.optString("elevation")), elevateCommand(o.optString("elevateCommand")),
-                )
-            }
+            fun stored(key: String) = ServerText.objects(JSONArray(prefs(ctx).getString(key, "[]")))
+            logins += stored("logins").mapNotNull(ServerText::login)
+            groups += stored("groups").mapNotNull(ServerText::group)
+            list += stored("servers").mapNotNull(ServerText::server)
         } catch (_: Exception) {
             list.clear()
         }
@@ -104,11 +120,54 @@ object Servers {
         // A saved password belongs to one login on one machine. It does not follow the name
         // to another address, which an imported file could otherwise make it do.
         if (index >= 0 && list[index].address != server.address) Secrets.forget(ctx, server.id)
-        if (server.useKey) Secrets.forget(ctx, server.id, Secrets.Slot.Login)
-        if (server.sudo != Elevation.Other) Secrets.forget(ctx, server.id, Secrets.Slot.Elevation)
+        val own = server.source == LoginSource.Own
+        if (!own || server.useKey) Secrets.forget(ctx, server.id, Secrets.Slot.Login)
+        if (!own || server.sudo != Elevation.Other) Secrets.forget(ctx, server.id, Secrets.Slot.Elevation)
         if (index < 0) list += server else list[index] = server
         states.remove(server.id)
         store(ctx)
+    }
+
+    fun saveLogin(ctx: Context, login: SharedLogin) {
+        val index = logins.indexOfFirst { it.id == login.id }
+        if (index >= 0 && logins[index].user != login.user) Secrets.forget(ctx, login.id)
+        if (login.useKey) Secrets.forget(ctx, login.id, Secrets.Slot.Login)
+        if (login.elevation != Elevation.Other) Secrets.forget(ctx, login.id, Secrets.Slot.Elevation)
+        if (index < 0) logins += login else logins[index] = login
+        store(ctx)
+    }
+
+    fun removeLogin(ctx: Context, login: SharedLogin) {
+        logins.removeAll { it.id == login.id }
+        Secrets.forget(ctx, login.id)
+        store(ctx)
+    }
+
+    fun saveGroup(ctx: Context, group: ServerGroup) {
+        val index = groups.indexOfFirst { it.id == group.id }
+        if (index < 0) groups += group else groups[index] = group
+        store(ctx)
+    }
+
+    /** Its servers stay, in no group. One that took the group's login has none until it is edited. */
+    fun removeGroup(ctx: Context, group: ServerGroup) {
+        groups.removeAll { it.id == group.id }
+        list.indices.forEach { if (list[it].groupId == group.id) list[it] = list[it].copy(groupId = "") }
+        store(ctx)
+    }
+
+    /**
+     * Takes in what a file brought. A saved password was given for the servers its login had
+     * then: when a file adds one to them, or moves one, the password is forgotten, or the
+     * file could have it sent to a machine of its choosing.
+     */
+    fun bringIn(ctx: Context, servers: List<Server>, logins: List<SharedLogin>, groups: List<ServerGroup>) {
+        fun places() = book.let { b -> this.logins.associate { login -> login.id to b.using(login.id).map { "${it.id} ${it.host}:${it.port}" }.toSet() } }
+        val before = places()
+        logins.forEach { saveLogin(ctx, it) }
+        groups.forEach { saveGroup(ctx, it) }
+        servers.forEach { save(ctx, it) }
+        places().forEach { (id, now) -> if ((now - before[id].orEmpty()).isNotEmpty()) Secrets.forget(ctx, id) }
     }
 
     fun remove(ctx: Context, server: Server) {
@@ -121,25 +180,34 @@ object Servers {
     /** The saved passwords of a server, looked up each time: it may be edited while its terminal is open. */
     fun secrets(ctx: Context, id: String): SecretSource = object : SecretSource {
         private val app = ctx.applicationContext
-        override fun login() = Secrets.get(app, id, Secrets.Slot.Login)
-        override fun elevation() = when (byId(id)?.sudo) {
+        private fun now() = byId(id)?.let { book.effective(it) }
+        private fun kept() = byId(id)?.let { book.secretsId(it) } ?: id
+        override fun login() = Secrets.get(app, kept(), Secrets.Slot.Login)
+        override fun elevation() = when (now()?.sudo) {
             Elevation.Login -> login()
-            Elevation.Other -> Secrets.get(app, id, Secrets.Slot.Elevation)
+            Elevation.Other -> Secrets.get(app, kept(), Secrets.Slot.Elevation)
             else -> null
         }
-        override fun elevateCommand() = Servers.elevateCommand(byId(id)?.elevateCommand)
+        override fun elevateCommand() = Servers.elevateCommand(now()?.elevateCommand)
     }
 
     /** Keeps what was typed for [kind] in the place it is read from next time. */
     fun saveSecret(ctx: Context, server: Server, kind: SecretPrompt.Kind, secret: String) {
+        val sudo = book.effective(server)?.sudo ?: return
         val slot = when {
             kind == SecretPrompt.Kind.Login -> Secrets.Slot.Login
-            server.sudo == Elevation.Login -> Secrets.Slot.Login
+            sudo == Elevation.Login -> Secrets.Slot.Login
             else -> Secrets.Slot.Elevation
         }
-        if (slot == Secrets.Slot.Elevation && server.sudo != Elevation.Other) save(ctx, server.copy(elevation = Elevation.Other))
-        Secrets.put(ctx, server.id, slot, secret)
+        val login = book.login(server)
+        if (slot == Secrets.Slot.Elevation && sudo != Elevation.Other) {
+            if (login != null) saveLogin(ctx, login.copy(elevation = Elevation.Other)) else save(ctx, server.copy(elevation = Elevation.Other))
+        }
+        Secrets.put(ctx, book.secretsId(server), slot, secret)
     }
+
+    /** A systemd unit's name, closely enough: nothing a shell would read. */
+    fun validService(text: String) = Regex("[A-Za-z0-9][A-Za-z0-9_.@-]{0,62}").matches(text)
 
     /** Only what an address or a user name is made of: these go on a command line. */
     fun validHost(text: String) = Regex("[A-Za-z0-9._:-]{1,253}").matches(text) && !text.startsWith("-")
@@ -168,17 +236,39 @@ object Servers {
         }
     }
 
-    /** The guest command that opens a terminal on [server], or runs [remote] there. */
-    fun sshCommand(server: Server, remote: String? = null): String {
-        val ssh = buildString {
-            append("ssh -p ${server.port} -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30")
-            if (server.useKey) append(" -i $KEY_PATH")
-            if (remote != null) append(" -t")
-            append(" ${server.user}@${server.host}")
-            // A login shell on the far side, so the CLI is found wherever it was installed.
-            if (remote != null) append(" ").append(Guest.quote("exec \$SHELL -lc ${Guest.quote(remote)}"))
+    /** Whether everything a connection to [server] needs is there: its login, and its gateway with a login too. */
+    fun ready(server: Server): Boolean {
+        val book = book
+        return book.effective(server) != null && !book.gatewayGone(server) && book.gateway(server).let { it == null || book.effective(it) != null }
+    }
+
+    /** The guest command that opens a terminal on [server], or runs [cli] there. Null when it is not [ready]. */
+    fun sshCommand(server: Server, cli: Cli? = null): String? {
+        if (!ready(server)) return null
+        val book = book
+        val program = cli?.let { server.clis[it.id]?.takeIf(String::isNotBlank)?.let(SshLine::place) ?: it.command }
+        val remote = SshLine.remote(server.folder, program)
+        val ssh = SshLine.to(book.effective(server) ?: return null, book.gateway(server)?.let(book::effective), if (remote == null) "" else "-t")
+        return "{ $NEED_SSH; } && $ssh" + if (remote == null) "" else " " + Guest.quote(remote)
+    }
+
+    /** The file where ssh keeps the keys of the servers it knows, seen from outside the Linux environment. */
+    private fun knownFile(ctx: Context) = File(Guest(ctx).rootfs, "root/.ssh/known_hosts")
+
+    fun known(ctx: Context): List<KnownHosts.Entry> = try {
+        KnownHosts.read(knownFile(ctx).readText())
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Forgets the key of a server: the next connection shows the one it has and asks. */
+    fun forgetKey(ctx: Context, name: String) {
+        try {
+            val file = knownFile(ctx)
+            file.writeText(KnownHosts.without(file.readText(), name))
+        } catch (_: Exception) {
+            // Nothing known, nothing to forget.
         }
-        return "{ $NEED_SSH; } && $ssh"
     }
 
     fun refreshKey(ctx: Context) {
@@ -214,15 +304,11 @@ object Servers {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("servers", Context.MODE_PRIVATE)
 
     private fun store(ctx: Context) {
-        val array = JSONArray()
-        list.forEach {
-            array.put(
-                JSONObject().put("id", it.id).put("name", it.name).put("host", it.host).put("port", it.port)
-                    .put("user", it.user).put("useKey", it.useKey).put("favourite", it.favourite)
-                    .put("production", it.production).put("notes", it.notes)
-                    .put("elevation", it.elevation?.id).put("elevateCommand", it.elevateCommand),
-            )
-        }
-        prefs(ctx).edit().putString("servers", array.toString()).apply()
+        fun <T> text(items: List<T>, write: (T) -> JSONObject) = JSONArray().also { all -> items.forEach { all.put(write(it)) } }.toString()
+        prefs(ctx).edit()
+            .putString("servers", text(list) { ServerText.write(it) })
+            .putString("logins", text(logins) { ServerText.write(it) })
+            .putString("groups", text(groups) { ServerText.write(it) })
+            .apply()
     }
 }

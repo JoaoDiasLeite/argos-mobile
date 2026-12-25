@@ -65,7 +65,7 @@ class Session(
 
     /** The line under the name in lists: "Claude Code · Personal · argos". */
     val detail: String
-        get() = listOfNotNull(cli?.label ?: server?.address, account?.name, project?.name).joinToString(" · ")
+        get() = listOfNotNull(cli?.label ?: server?.let(Servers::address), account?.name, project?.name).joinToString(" · ")
 
     /** Ends the program if it still runs and starts it again in the same terminal slot. */
     internal fun restart(ctx: Context, resume: Boolean): Boolean {
@@ -166,11 +166,12 @@ object Sessions {
         account.env, account.dir, "/root/work", account.cli.loginCommand ?: account.cli.command, null, onExit,
     )
 
-    fun openServer(ctx: Context, server: Server, remote: String?, title: String): Session? {
-        val command = Servers.sshCommand(server, remote)
+    /** A terminal on [server], or [cli] there. Null too when the server's shared login or gateway is gone. */
+    fun openServer(ctx: Context, server: Server, cli: Cli?, title: String): Session? {
+        val command = Servers.sshCommand(server, cli) ?: return null
         return start(
             ctx, title, SessionKind.Ssh, null, null, null, null, server, server.host,
-            mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command, serverCli = remote != null,
+            mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command, serverCli = cli != null,
         )
     }
 

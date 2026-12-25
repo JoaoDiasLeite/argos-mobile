@@ -65,14 +65,18 @@ colours and palettes, type scale and components, with the rail along the bottom 
   apart from the chats. The phone has one ed25519 key. For a server that takes a password,
   SSH asks for it, or it signs in with the one you chose to save: encrypted with a key of
   the phone's Keystore, and typed only at that server's own prompt. On the first connection
-  to a server you send it yourself.
+  to a server you send it yourself. That first time the server's key is shown, to compare and
+  accept; a server whose key changes is refused, with the old and the new side by side. Servers
+  can be in groups, share a login kept once, be reached through another of them (a gateway),
+  and start in a folder of their own. One marked as production asks before it is opened, and
+  again before root. When a connection fails, what ssh said is explained under the terminal.
   A server on the local network needs a permission from Android 17 on, asked for when connecting.
   While a server asks for a password, a bar over the open terminals sends it;
   for a prompt the app does not recognise, the menu on the tab's name sends it too. The
   shield in the bar above types the server's `sudo -i` (or `sudo su -`, `su -`) and
   answers it.
 - **Import from the desktop**: Settings reads a `.argos` file exported by the desktop
-  Argos and brings its servers (address, port, user name) and, on request, the
+  Argos and brings its servers, with their groups and shared logins, and, on request, the
   appearance. It never opens the file's secrets: no password or key travels.
 - **Backup**: Settings writes the projects, the conversations and the servers to one
   `.tar.gz`, with the projects' files if you want them (all but `node_modules`), and puts
