@@ -263,6 +263,13 @@ ANDROID_NDK_HOME=/path/to/ndk scripts/build-proot.sh
 `HOST_BUILD=1 scripts/build-proot.sh` builds proot for the local machine instead, to
 try the proot invocation without a phone.
 
+## See the screens
+
+The **screens** workflow opens the app in an emulator, on a phone, with large text and on a
+tablet, and keeps a picture of every screen (`scripts/screens.py`). With an emulator of your own
+running: `./gradlew -Pargos.emulator assembleDebug`, then
+`scripts/screens.py app/build/outputs/apk/debug/app-debug.apk pictures`.
+
 ## Conventions
 
 Same as Argos: Conventional Commits in English, every commit signed off

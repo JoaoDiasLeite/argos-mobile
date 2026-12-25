@@ -9,6 +9,10 @@ the ones actually followed; where a step cannot be done from a cloud session, it
   **build** workflow (`.github/workflows/build.yml`) runs on every push and is the only
   compile check: it builds the debug APK and compiles the release Kotlin, in three to
   five minutes.
+- **The screens open in an emulator**: the **screens** workflow (`scripts/screens.py`) starts
+  the app with a made-up installation, goes through its screens and fails when one crashes.
+  Its log says what each screen showed; the pictures are its `screens` artifact. There is no
+  proot for the emulator, so no chat, terminal or connection is tried there.
 - **Nothing is run on a phone** unless the user does it. The debug APK of a commit is the
   `argos-dev-apk` artifact of its build run; it installs next to the released app.
 - Say so plainly in every report and pull request: "Checked by the CI build only. Nothing

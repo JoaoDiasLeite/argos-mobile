@@ -18,7 +18,11 @@ android {
         targetSdk = 37
         versionCode = 700
         versionName = "0.7.0"
-        ndk { abiFilters += "arm64-v8a" }
+        ndk {
+            abiFilters += "arm64-v8a"
+            // The emulator of the screens workflow. There is no proot for it, so nothing can run there.
+            if (providers.gradleProperty("argos.emulator").isPresent) abiFilters += "x86_64"
+        }
     }
 
     signingConfigs {
