@@ -25,7 +25,7 @@ data class ChatRecord(
 )
 
 object History {
-    private const val LIMIT = 400
+    const val LIMIT = 400
 
     val list = mutableStateListOf<ChatRecord>()
 

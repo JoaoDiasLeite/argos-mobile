@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.InputStream
-import java.io.Reader
+
 import java.util.zip.GZIPInputStream
 
 /**
@@ -31,6 +31,9 @@ object ProfileImport {
         val compact: Boolean?,
         /** The passwords, closed; null when the file has none. */
         val sealed: JSONObject? = null,
+        /** The projects with conversations, and the way back to the file they are in. */
+        val chats: List<DesktopChats.Origin> = emptyList(),
+        val open: () -> InputStream? = { null },
     ) {
         val appearance: Boolean get() = mode != null || palette != null || compact != null
     }
@@ -45,6 +48,16 @@ object ProfileImport {
     /** How many servers the last import added or updated, for one message. */
     var done by mutableStateOf<Int?>(null)
 
+    /** Writing the conversations, which may take long enough for the user to look elsewhere. */
+    var brings by mutableStateOf(false)
+        private set
+
+    /** The conversations it brought, or null when none were asked for. */
+    var brought by mutableStateOf<DesktopChats.Brought?>(null)
+
+    /** The projects whose conversations go along with the next import, and the account they go to. */
+    var wanted: Pair<List<DesktopChats.Origin>, Account>? = null
+
     /** A profile line carries the sprints and the planner too: large, but never this large. */
     private const val LINE_LIMIT = 48 * 1024 * 1024
 
@@ -57,23 +70,25 @@ object ProfileImport {
             try {
                 val stream = open() ?: throw IllegalStateException()
                 stream.use { raw ->
-                    val reader = GZIPInputStream(raw).reader(Charsets.UTF_8).buffered()
-                    val header = JSONObject(line(reader) ?: "")
+                    val lines = DesktopChats.Lines(GZIPInputStream(raw).reader(Charsets.UTF_8))
+                    fun line() = lines.next { LINE_LIMIT }
+                    val header = JSONObject(line() ?: "")
                     if (header.optString("format") != "argos-profile") {
                         failure = Problem.NotArgos
                     } else {
-                        // The profile line comes first; the chats and projects after it stay unread.
+                        // The profile line comes first; of the chats and projects after it only the list is read.
                         var profile: JSONObject? = null
                         for (i in 0 until 4) {
-                            val text = line(reader) ?: break
+                            val text = line() ?: break
+                            if (text.isEmpty()) throw IllegalStateException("line too long")
                             val json = JSONObject(text)
                             if (json.optString("type") == "profile") {
                                 profile = json
                                 break
                             }
                         }
-                        val picked = profile?.let(::pick)
-                        if (picked == null || (picked.servers.isEmpty() && !picked.appearance)) {
+                        val picked = profile?.let { pick(it, DesktopChats.origins(lines), open) }
+                        if (picked == null || (picked.servers.isEmpty() && !picked.appearance && picked.chats.isEmpty())) {
                             failure = Problem.Empty
                         } else {
                             result = picked
@@ -93,18 +108,7 @@ object ProfileImport {
         }
     }
 
-    private fun line(reader: Reader): String? {
-        val out = StringBuilder()
-        while (true) {
-            val c = reader.read()
-            if (c < 0) return if (out.isEmpty()) null else out.toString()
-            if (c == '\n'.code) return out.toString()
-            if (out.length >= LINE_LIMIT) throw IllegalStateException("line too long")
-            out.append(c.toChar())
-        }
-    }
-
-    private fun pick(profile: JSONObject): Found {
+    private fun pick(profile: JSONObject, chats: List<DesktopChats.Origin>, open: () -> InputStream?): Found {
         val hosts = ServerText.objects(profile.optJSONArray("sshHosts"))
         val servers = hosts.mapNotNull(ServerText::desktopServer).distinctBy { it.id }
         val logins = ServerText.objects(profile.optJSONArray("sshCredentials")).mapNotNull(ServerText::desktopLogin).distinctBy { it.id }
@@ -118,6 +122,8 @@ object ProfileImport {
             palette = ui?.optString("palette")?.takeIf { id -> Palettes.all.any { it.id == id } },
             compact = ui?.optString("density")?.takeIf { it.isNotEmpty() }?.let { it == "compact" },
             sealed = profile.optJSONObject("secrets"),
+            chats = chats,
+            open = open,
         )
     }
 
@@ -173,7 +179,32 @@ object ProfileImport {
             what.palette?.let { Settings.palette.value = it }
             what.compact?.let { Settings.compact.value = it }
         }
-        done = what.servers.size
+        val chats = wanted
+        wanted = null
+        brought = null
         found = null
+        if (chats == null || chats.first.isEmpty()) {
+            done = what.servers.size
+            return
+        }
+        val app = ctx.applicationContext
+        busy = true
+        brings = true
+        KeepAlive.update(app)
+        Background.net.execute {
+            val result = try {
+                DesktopChats.bring(app, what.open, chats.first, chats.second)
+            } catch (e: Exception) {
+                SpikeApp.recordFailure(app, "Conversations of the desktop", e)
+                null
+            }
+            Background.main {
+                busy = false
+                brings = false
+                KeepAlive.update(app)
+                brought = result
+                if (result == null) problem = Problem.Unreadable else done = what.servers.size
+            }
+        }
     }
 }

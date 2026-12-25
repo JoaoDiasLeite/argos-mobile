@@ -339,6 +339,9 @@ private fun SystemSection() {
     ProfileImport.found?.let { found ->
         var appearance by remember(found) { mutableStateOf(false) }
         var passphrase by remember(found) { mutableStateOf("") }
+        var chosen by remember(found) { mutableStateOf(emptySet<Int>()) }
+        val claude = Accounts.list.filter { it.cli == Cli.CLAUDE }
+        var account by remember(found) { mutableStateOf(Settings.defaultAccount(Cli.CLAUDE) ?: claude.firstOrNull()) }
         Sheet(stringResource(R.string.import_title), onDismiss = { ProfileImport.found = null }) {
             Text(
                 stringResource(R.string.import_found, found.servers.size) +
@@ -368,11 +371,31 @@ private fun SystemSection() {
                     Toggle(appearance, stringResource(R.string.import_appearance)) { appearance = it }
                 }
             }
+            if (found.chats.isNotEmpty() && account != null) {
+                Eyebrow(stringResource(R.string.import_chats), Modifier.padding(top = 18.dp))
+                Helper(stringResource(R.string.import_chats_helper), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+                found.chats.forEach { origin ->
+                    fun turn() {
+                        chosen = if (origin.index in chosen) chosen - origin.index else chosen + origin.index
+                    }
+                    SettingRow(origin.name, hint = stringResource(R.string.import_chats_count, origin.chats), onClick = ::turn) {
+                        Toggle(origin.index in chosen, origin.name) { turn() }
+                    }
+                }
+                if (claude.size > 1 && chosen.isNotEmpty()) {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                        Field(stringResource(R.string.import_chats_account)) {
+                            TagRow(claude.map { it.name }, { it == account?.name }) { name -> account = claude.first { it.name == name } }
+                        }
+                    }
+                }
+            }
             PrimaryButton(
                 stringResource(R.string.import_do),
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                enabled = (found.servers.isNotEmpty() || appearance) && !ProfileImport.busy,
+                enabled = (found.servers.isNotEmpty() || appearance || chosen.isNotEmpty()) && !ProfileImport.busy,
             ) {
+                ProfileImport.wanted = account?.let { to -> found.chats.filter { it.index in chosen } to to }
                 if (passphrase.isEmpty()) ProfileImport.apply(context, found, appearance) else ProfileImport.applyWith(context, found, appearance, passphrase)
             }
         }
@@ -403,6 +426,16 @@ private fun SystemSection() {
                 fontSize = 15.sp,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            ProfileImport.brought?.let { chats ->
+                Text(
+                    stringResource(R.string.import_chats_done, chats.chats) +
+                        if (chats.left > 0) " " + stringResource(R.string.import_chats_left, chats.left) else "",
+                    color = c.text0,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                )
+            }
             GhostButton(
                 stringResource(R.string.import_see_servers),
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),

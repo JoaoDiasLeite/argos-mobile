@@ -197,7 +197,7 @@ object BackupFile {
     }
 
     /** Makes [folder] and what leads to it, step by step from [root]; false where a link or a file is in the way. */
-    private fun enter(root: File, folder: File): Boolean {
+    fun enter(root: File, folder: File): Boolean {
         var at = root
         for (step in folder.path.removePrefix(root.path).split('/').filter { it.isNotEmpty() }) {
             at = File(at, step)

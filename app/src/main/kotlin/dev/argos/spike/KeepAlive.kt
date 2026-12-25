@@ -123,7 +123,7 @@ class KeepAliveService : Service() {
         )
         val text = if (Setup.running) {
             getString(R.string.notif_setup)
-        } else if (Backup.busy && Sessions.runningCount + Chats.busyCount == 0) {
+        } else if ((Backup.busy || ProfileImport.brings) && Sessions.runningCount + Chats.busyCount == 0) {
             getString(R.string.notif_backup)
         } else {
             getString(R.string.notif_sessions, Sessions.runningCount + Chats.busyCount)
@@ -150,7 +150,7 @@ class KeepAliveService : Service() {
 }
 
 object KeepAlive {
-    val needed: Boolean get() = Setup.running || Backup.busy || Sessions.runningCount > 0 || Chats.busyCount > 0
+    val needed: Boolean get() = Setup.running || (Backup.busy || ProfileImport.brings) || Sessions.runningCount > 0 || Chats.busyCount > 0
 
     @Volatile
     private var stirredAt = SystemClock.elapsedRealtime()
@@ -171,7 +171,7 @@ object KeepAlive {
     /** Milliseconds until the sessions count as quiet, 0 when they do, null while they never will. */
     internal fun quietIn(): Long? {
         val minutes = Settings.idleSleep.value
-        if (minutes <= 0 || Setup.running || Backup.busy || Chats.workingCount > 0) return null
+        if (minutes <= 0 || Setup.running || (Backup.busy || ProfileImport.brings) || Chats.workingCount > 0) return null
         return (stirredAt + minutes * 60_000L - SystemClock.elapsedRealtime()).coerceAtLeast(0)
     }
 
