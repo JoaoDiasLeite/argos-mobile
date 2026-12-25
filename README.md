@@ -25,8 +25,12 @@ colours and palettes, type scale and components, with the rail along the bottom 
   Claude Code run behind it once per message (`claude -p`, resumed by session id), on
   the account's own sign-in. Its Markdown is drawn, with code to copy and links to open,
   and files of the phone go along with a message, copied into the project.
-  It reads and answers; a switch lets it edit the project's
-  files, and anything further continues in the terminal. The other form, and the only
+  It reads and answers, and asks in the conversation before anything else: the command or
+  the change is shown whole, to allow, to refuse, or to allow for as long as the conversation
+  is open. Its questions are answered there too. Over the message box sit what it may do
+  (ask first, change files, only plan), the model and the effort. A message written while an
+  answer arrives waits its turn, and one that failed can be sent again or put right.
+  The other form, and the only
   one for the other CLIs, is the CLI's own screen in a real terminal
   ([termlib](https://github.com/connectbot/termlib)) with the phone keyboard typing
   straight into it. The terminal takes the whole screen; under it sit a bar with the

@@ -3,18 +3,51 @@ package dev.argos.spike
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** How much a conversation may do before it asks: [flag] is the CLI's own name for it. */
+enum class TalkMode(val flag: String) {
+    /** It reads, and asks before anything else. */
+    Ask("default"),
+
+    /** It also changes files in the project without asking. */
+    Edit("acceptEdits"),
+
+    /** It changes nothing: it studies the matter and answers with a plan to approve. */
+    Plan("plan"),
+}
+
+/** What the user chose for a conversation's next messages. "" leaves [model] and [effort] to the CLI. */
+data class TalkChoice(val mode: TalkMode = TalkMode.Ask, val model: String = "", val effort: String = "") {
+    companion object {
+        /** The CLI's short names, which always lead to the latest of each. */
+        val MODELS = listOf("fable", "opus", "sonnet", "haiku")
+        val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
+    }
+}
+
 /** One message to the CLI: the command that carries it, and what the CLI says when it will not take it. */
 object TalkTurn {
     /**
-     * The command for one message. The "--" ends the options: without it a
-     * message that starts with a dash, as a list does, is refused as an option.
+     * The command for one message. The message itself goes in by the input, as
+     * [message] writes it, and the input stays open for what the CLI asks on the
+     * way: "stdio" is its name for asking there and not on a terminal.
      */
-    fun command(id: String, prompt: String, canEdit: Boolean, resume: Boolean): String = buildString {
-        append("claude -p --output-format stream-json --verbose --include-partial-messages")
-        append(" --permission-mode ").append(if (canEdit) "acceptEdits" else "default")
+    fun command(id: String, choice: TalkChoice, resume: Boolean): String = buildString {
+        append("claude -p --output-format stream-json --input-format stream-json --verbose --include-partial-messages")
+        append(" --permission-prompt-tool stdio --permission-mode ").append(choice.mode.flag)
+        if (choice.model in TalkChoice.MODELS) append(" --model ").append(choice.model)
+        if (choice.effort in TalkChoice.EFFORTS) append(" --effort ").append(choice.effort)
         append(if (resume) " --resume " else " --session-id ").append(id)
-        append(" -- ").append(Guest.quote(prompt))
     }
+
+    /** The user's message, as one line of the CLI's input. */
+    fun message(prompt: String): String =
+        JSONObject().put("type", "user").put("message", JSONObject().put("role", "user").put("content", prompt)).toString()
+
+    /** The answer to a request this app does not know. */
+    fun unknown(request: JSONObject): String = JSONObject().put("type", "control_response").put(
+        "response",
+        JSONObject().put("subtype", "error").put("request_id", request.optString("request_id")).put("error", "Not supported"),
+    ).toString()
 
     /** One line of the output as an event; null for what the CLI prints outside of its JSON. */
     fun event(line: String): JSONObject? = if (line.startsWith("{")) {
@@ -48,11 +81,19 @@ object TalkTurn {
 }
 
 /** What the screen showed of a conversation, as it is kept in its file. */
-class TalkCopy(val started: Boolean, val messages: List<Pair<Role, String>>) {
+class TalkCopy(
+    val started: Boolean,
+    val messages: List<Pair<Role, String>>,
+    val choice: TalkChoice = TalkChoice(),
+    /** Written while the CLI was busy, and not sent yet. */
+    val queue: List<String> = emptyList(),
+) {
     fun write(): String {
         val array = JSONArray()
         messages.takeLast(LIMIT).forEach { (role, text) -> array.put(JSONObject().put("r", role.name).put("t", text)) }
-        return JSONObject().put("started", started).put("messages", array).toString()
+        return JSONObject().put("started", started).put("messages", array)
+            .put("mode", choice.mode.name).put("model", choice.model).put("effort", choice.effort)
+            .put("queue", JSONArray(queue)).toString()
     }
 
     companion object {
@@ -66,7 +107,13 @@ class TalkCopy(val started: Boolean, val messages: List<Pair<Role, String>>) {
                 val o = array.getJSONObject(i)
                 Role.entries.firstOrNull { it.name == o.optString("r") }?.let { it to o.optString("t") }
             }
-            return TalkCopy(whole?.optBoolean("started") ?: messages.any { it.first == Role.Assistant }, messages)
+            val choice = TalkChoice(
+                TalkMode.entries.firstOrNull { it.name == whole?.optString("mode") } ?: TalkMode.Ask,
+                whole?.optString("model").orEmpty(),
+                whole?.optString("effort").orEmpty(),
+            )
+            val queue = whole?.optJSONArray("queue")?.let { q -> (0 until q.length()).map { q.optString(it) } }.orEmpty()
+            return TalkCopy(whole?.optBoolean("started") ?: messages.any { it.first == Role.Assistant }, messages, choice, queue)
         }
     }
 }

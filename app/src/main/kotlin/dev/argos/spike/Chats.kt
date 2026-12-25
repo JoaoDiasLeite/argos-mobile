@@ -36,14 +36,27 @@ class Talk(val id: String, title: String, val account: Account, val project: Pro
     var busy by mutableStateOf(false)
         internal set
 
-    /** Off: it only talks and reads. On: it may also change files in the project. */
-    var canEdit by mutableStateOf(false)
+    /** How much it may do unasked, and which model answers with how much thought. */
+    var choice by mutableStateOf(TalkChoice())
+
+    /** What the CLI wants to do and waits to be told. The turn stands still until each is answered. */
+    val asks = mutableStateListOf<TalkAsk>()
+
+    /** What the user said yes to for the whole conversation, while it is open. */
+    internal val allowed = mutableSetOf<String>()
+
+    /** Written while an answer was arriving: sent one by one as each turn ends well. */
+    val queue = mutableStateListOf<String>()
 
     /** Whether the CLI already has this conversation, so the next message resumes it. */
     internal var started = false
 
     @Volatile
     internal var process: Process? = null
+
+    /** Writes one line to the CLI of the turn in progress. */
+    @Volatile
+    internal var write: ((String) -> Unit)? = null
 
     /** The user ended the turn in progress. */
     @Volatile
@@ -60,6 +73,9 @@ object Chats {
 
     val busyCount: Int get() = list.count { it.busy }
 
+    /** Those at work, and not standing still for an answer of the user. */
+    val workingCount: Int get() = list.count { it.busy && it.asks.isEmpty() }
+
     /** Which CLIs can be talked to this way. The others open in their terminal. */
     fun supports(cli: Cli) = cli == Cli.CLAUDE
 
@@ -67,6 +83,8 @@ object Chats {
 
     fun open(ctx: Context, account: Account, project: Project, prompt: String, title: String): Talk {
         val talk = Talk(UUID.randomUUID().toString(), title, account, project, System.currentTimeMillis())
+        // The model and the effort are those chosen last; what it may do always starts from asking.
+        talk.choice = TalkChoice(TalkMode.Ask, Settings.talkModel.value, Settings.talkEffort.value)
         list.add(0, talk)
         remember(ctx, talk)
         Projects.touch(ctx, project)
@@ -103,11 +121,43 @@ object Chats {
         talk.process?.destroy()
     }
 
-    /** Sends one message and reads the answer as it arrives. */
+    fun choose(ctx: Context, talk: Talk, choice: TalkChoice) {
+        talk.choice = choice
+        Settings.talkModel.value = choice.model
+        Settings.talkEffort.value = choice.effort
+        save(ctx.applicationContext, talk)
+    }
+
+    /** Answers one of [Talk.asks] with a line made by it. */
+    fun answer(ctx: Context, talk: Talk, ask: TalkAsk, line: String, always: Boolean = false) {
+        if (!talk.asks.remove(ask)) return
+        if (always) talk.allowed += ask.rules
+        talk.write?.invoke(line)
+        if (talk.asks.isEmpty()) Attention.clear(ctx, talk.id)
+        KeepAlive.update(ctx.applicationContext)
+    }
+
+    /** The last message again, after a turn that failed or was cut short. */
+    fun again(ctx: Context, talk: Talk) {
+        val last = talk.messages.lastOrNull { it.role == Role.User } ?: return
+        send(ctx, talk, last.text)
+    }
+
+    fun unqueue(ctx: Context, talk: Talk, index: Int) {
+        if (index in talk.queue.indices) talk.queue.removeAt(index)
+        save(ctx.applicationContext, talk)
+    }
+
+    /** Sends one message and reads the answer as it arrives. While another is being answered, it waits its turn. */
     fun send(ctx: Context, talk: Talk, text: String) {
         val prompt = text.trim()
-        if (prompt.isEmpty() || talk.busy) return
+        if (prompt.isEmpty()) return
         val app = ctx.applicationContext
+        if (talk.busy) {
+            talk.queue += prompt
+            save(app, talk)
+            return
+        }
         Attention.clear(app, talk.id)
         talk.messages += Msg(Role.User, prompt)
         talk.busy = true
@@ -118,17 +168,18 @@ object Chats {
         // Kept from the first moment: Android may end the app in the middle of the turn.
         save(app, talk)
         val resume = talk.started
-        val canEdit = talk.canEdit
+        val choice = talk.choice
 
         thread(name = "chat-${talk.id.take(8)}") {
-            var end = run(app, talk, prompt, canEdit, resume)
+            var end = run(app, talk, prompt, choice, resume)
             if (end.refused && !talk.stopped) {
                 // The CLI has the conversation after all, or has it no more: the other way, once.
                 if (resume) Background.main { forgotten(talk) }
-                end = run(app, talk, prompt, canEdit, !resume)
+                end = run(app, talk, prompt, choice, !resume)
             }
             Background.main {
                 talk.messages.forEach { it.live = false }
+                talk.asks.clear()
                 val answered = talk.messages.lastOrNull()?.role.let { it == Role.Assistant || it == Role.Error || it == Role.Note }
                 if (end.code != 0 && !answered) {
                     talk.messages += Msg(Role.Error, end.stray.ifBlank { "exit ${end.code}" })
@@ -136,6 +187,10 @@ object Chats {
                 talk.busy = false
                 save(app, talk)
                 remember(app, talk)
+                // What was written meanwhile goes now, unless this one did not end as it should.
+                if (!talk.stopped && talk in list && talk.queue.isNotEmpty() && end.code == 0 && outcome(talk) != Attention.Why.Failed) {
+                    return@main send(app, talk, talk.queue.removeAt(0))
+                }
                 KeepAlive.update(app)
                 if (!talk.stopped && talk in list) Attention.raise(app, talk.id, talk.title, talk.detail, outcome(talk))
             }
@@ -153,14 +208,14 @@ object Chats {
     private class End(val code: Int, val stray: String, val refused: Boolean)
 
     /** Runs the CLI once for [prompt], to its end. Off the main thread. */
-    private fun run(app: Context, talk: Talk, prompt: String, canEdit: Boolean, resume: Boolean): End {
+    private fun run(app: Context, talk: Talk, prompt: String, choice: TalkChoice, resume: Boolean): End {
         val stray = ArrayDeque<String>()
         var code = -1
         var refused = false
         try {
             val guest = Guest(app)
             val cwd = Guest.quote(talk.project.path)
-            val command = TalkTurn.command(talk.id, prompt, canEdit, resume)
+            val command = TalkTurn.command(talk.id, choice, resume)
             val builder = ProcessBuilder(
                 guest.argv("mkdir -p ${Guest.quote(talk.account.dir)} $cwd && cd $cwd && $command"),
             ).redirectErrorStream(true)
@@ -170,10 +225,33 @@ object Chats {
             }
             val process = builder.start()
             talk.process = process
-            process.outputStream.close()
+            // Lines are written one after the other and off the main thread: a full pipe makes the writer wait.
+            val pen = Executors.newSingleThreadExecutor()
+            val input = process.outputStream.bufferedWriter()
+            fun put(line: String) = pen.execute {
+                try {
+                    input.write(line + "\n")
+                    input.flush()
+                } catch (_: Exception) {
+                    // The CLI is gone; how it ended says the rest.
+                }
+            }
+            fun end() {
+                if (pen.isShutdown) return
+                pen.execute { runCatching { input.close() } }
+                pen.shutdown()
+            }
+            talk.write = { if (!pen.isShutdown) put(it) }
+            put(TalkTurn.message(prompt))
             process.inputStream.bufferedReader().forEachLine { line ->
                 val event = TalkTurn.event(line)
+                val ask = event?.let(TalkAsk::read)
+                // The turn is over, and the CLI would wait for another message: it ends with its input.
+                if (event?.optString("type") == "result") end()
                 when {
+                    ask != null -> Background.main { asked(app, talk, ask, process) }
+                    // Anything else it may want of its host is not known here, and must not leave it waiting.
+                    event?.optString("type") == "control_request" -> put(TalkTurn.unknown(event))
                     TalkTurn.refused(line, event, resume) -> {
                         refused = true
                         if (event == null) stray.addLast(line)
@@ -186,12 +264,26 @@ object Chats {
                 }
                 if (stray.size > 8) stray.removeFirst()
             }
+            end()
             code = process.waitFor()
         } catch (e: Exception) {
             stray.addLast(e.toString())
         }
         talk.process = null
+        talk.write = null
         return End(code, stray.joinToString("\n"), refused)
+    }
+
+    /** The CLI asks for something. What the user already allowed for the conversation is answered here. */
+    private fun asked(app: Context, talk: Talk, ask: TalkAsk, from: Process) {
+        if (talk.process !== from || talk.stopped) return
+        if (ask.rules.isNotEmpty() && talk.allowed.containsAll(ask.rules)) {
+            talk.write?.invoke(ask.allow())
+            return
+        }
+        talk.asks += ask
+        KeepAlive.update(app)
+        Attention.raise(app, talk.id, talk.title, talk.detail, Attention.Why.Asking)
     }
 
     /** The CLI no longer has a conversation the screen still shows: said, before it answers without it. */
@@ -202,6 +294,7 @@ object Chats {
 
     /** One line of the CLI's stream-json output, turned into what the screen shows. */
     internal fun apply(talk: Talk, event: JSONObject) {
+        TalkAsk.withdrawn(event)?.let { id -> talk.asks.removeAll { it.id == id } }
         when (event.optString("type")) {
             // The CLI has begun, and from here on the conversation is one it knows.
             "system" -> if (event.optString("subtype") == "init") talk.started = true
@@ -286,7 +379,7 @@ object Chats {
 
     private fun save(ctx: Context, talk: Talk) {
         talk.savedAt = SystemClock.elapsedRealtime()
-        val copy = TalkCopy(talk.started, talk.messages.map { it.role to it.text })
+        val copy = TalkCopy(talk.started, talk.messages.map { it.role to it.text }, talk.choice, talk.queue.toList())
         val target = file(ctx, talk.id)
         disk.execute {
             try {
@@ -306,6 +399,8 @@ object Chats {
             val copy = disk.submit(Callable { TalkCopy.read(source.readText()) }).get()
             copy.messages.forEach { (role, text) -> talk.messages += Msg(role, text) }
             talk.started = copy.started
+            talk.choice = copy.choice
+            talk.queue += copy.queue
         } catch (_: Exception) {
             // Nothing saved for this one.
         }

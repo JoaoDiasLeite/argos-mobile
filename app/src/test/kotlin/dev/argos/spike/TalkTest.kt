@@ -32,12 +32,28 @@ class TalkTest {
 
     @Test
     fun aMessageIsNeverAnOption() {
-        assertTrue(TalkTurn.command(ID, "- corrige isto", canEdit = false, resume = false).endsWith(" --session-id $ID -- '- corrige isto'"))
-        assertTrue(TalkTurn.command(ID, "it's", canEdit = true, resume = true).endsWith(" acceptEdits --resume $ID -- 'it'\\''s'"))
+        val sent = JSONObject(TalkTurn.message("- corrige\n\"isto\""))
+        assertEquals("- corrige\n\"isto\"", sent.getJSONObject("message").getString("content"))
+        assertFalse('\n' in TalkTurn.message("a\nb"))
         assertEquals("claude --session-id $ID -- '--help'", Cli.CLAUDE.chatCommand("--help", ID))
         assertEquals("codex -- '- a'", Cli.CODEX.chatCommand(" - a", ID))
         assertEquals("codex", Cli.CODEX.chatCommand(" ", ID))
         assertEquals("agy", Cli.GEMINI.chatCommand("- a", ID))
+    }
+
+    @Test
+    fun theCommandCarriesWhatWasChosen() {
+        assertTrue(TalkTurn.command(ID, TalkChoice(), resume = false).endsWith(" --permission-mode default --session-id $ID"))
+        assertTrue(
+            TalkTurn.command(ID, TalkChoice(TalkMode.Plan, "opus", "xhigh"), resume = true)
+                .endsWith(" --permission-mode plan --model opus --effort xhigh --resume $ID"),
+        )
+        // What a copy holds is not trusted to be a name of the CLI's.
+        assertFalse("rm -rf" in TalkTurn.command(ID, TalkChoice(model = "x; rm -rf /", effort = "rm -rf"), resume = true))
+        val copy = TalkCopy(true, emptyList(), TalkChoice(TalkMode.Edit, "haiku", "low"), listOf("a", "b"))
+        val back = TalkCopy.read(copy.write())
+        assertEquals(copy.choice, back.choice)
+        assertEquals(copy.queue, back.queue)
     }
 
     @Test

@@ -3,6 +3,7 @@ package dev.argos.spike
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -70,8 +72,8 @@ fun TalkScreen(talk: Talk) {
     val last = talk.messages.lastOrNull()
 
     // Follows the answer as it grows.
-    LaunchedEffect(talk.messages.size, last?.text?.length, talk.busy) {
-        val count = talk.messages.size + if (talk.busy) 1 else 0
+    LaunchedEffect(talk.messages.size, last?.text?.length, talk.busy, talk.asks.size, talk.queue.size) {
+        val count = state.layoutInfo.totalItemsCount.coerceAtLeast(talk.messages.size)
         if (count > 0) state.scrollToItem(count - 1, Int.MAX_VALUE / 2)
     }
 
@@ -105,13 +107,26 @@ fun TalkScreen(talk: Talk) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 itemsIndexed(talk.messages) { _, message -> Bubble(message) }
-                if (talk.busy) {
-                    item {
-                        Text(
-                            stringResource(R.string.talk_working),
-                            color = c.text2,
-                            fontSize = 13.sp,
-                        )
+                items(talk.asks, key = { it.id }) { AskCard(talk, it) }
+                itemsIndexed(talk.queue) { index, text -> Waiting(text) { Chats.unqueue(context, talk, index) } }
+                item {
+                    if (!talk.busy && talk.queue.isNotEmpty()) {
+                        GhostButton(stringResource(R.string.talk_send_waiting), Modifier.padding(bottom = 8.dp), icon = Icons.Send) {
+                            Chats.send(context, talk, talk.queue.removeAt(0))
+                        }
+                    }
+                    when {
+                        talk.busy && talk.asks.isEmpty() -> Text(stringResource(R.string.talk_working), color = c.text2, fontSize = 13.sp)
+                        // Cut short or failed: the same message again, or put right first.
+                        !talk.busy && (last?.role == Role.Error || last?.role == Role.User || talk.stopped) -> Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            GhostButton(stringResource(R.string.talk_again), icon = Icons.Refresh) { Chats.again(context, talk) }
+                            GhostButton(stringResource(R.string.talk_edit)) {
+                                draft = talk.messages.lastOrNull { it.role == Role.User }?.text.orEmpty()
+                            }
+                        }
+
                     }
                 }
             }
@@ -127,6 +142,7 @@ fun TalkScreen(talk: Talk) {
                 if (unread > 0) Helper(stringResource(R.string.attach_failed, unread))
             }
         }
+        ChoiceBar(talk, Modifier.background(c.bg1).padding(start = 8.dp, end = 8.dp, top = 8.dp))
         Row(
             Modifier.fillMaxWidth().background(c.bg1).padding(8.dp),
             verticalAlignment = Alignment.Bottom,
@@ -139,13 +155,15 @@ fun TalkScreen(talk: Talk) {
             )
             val stop = stringResource(R.string.talk_stop)
             val send = stringResource(R.string.talk_send)
+            // While an answer arrives the button stops it, until something is written: that is sent when its turn comes.
+            val stops = talk.busy && draft.isBlank() && files.isEmpty()
             Box(
                 Modifier
                     .size(46.dp)
                     .clip(ControlShape)
-                    .background(if (talk.busy) c.bg3 else c.accent)
+                    .background(if (stops) c.bg3 else c.accent)
                     .clickable(role = A11yRole.Button) {
-                        if (talk.busy) {
+                        if (stops) {
                             Chats.stop(talk)
                         } else if ((draft.isNotBlank() || files.isNotEmpty()) && copying == 0) {
                             Chats.send(context, talk, Attachments.message(draft, files))
@@ -154,10 +172,10 @@ fun TalkScreen(talk: Talk) {
                             unread = 0
                         }
                     }
-                    .semantics { contentDescription = if (talk.busy) stop else send },
+                    .semantics { contentDescription = if (stops) stop else send },
                 contentAlignment = Alignment.Center,
             ) {
-                if (talk.busy) {
+                if (stops) {
                     Box(Modifier.size(14.dp).background(c.text0, ChipShape))
                 } else {
                     Icon(Icons.Send, null, tint = c.onAccent, modifier = Modifier.size(20.dp))
@@ -168,9 +186,7 @@ fun TalkScreen(talk: Talk) {
 
     if (menu) {
         Sheet(talk.title, onDismiss = { menu = false }) {
-            SettingRow(stringResource(R.string.talk_can_edit), hint = stringResource(R.string.talk_can_edit_hint)) {
-                Toggle(talk.canEdit, stringResource(R.string.talk_can_edit)) { talk.canEdit = it }
-            }
+
             MenuRow(stringResource(R.string.action_rename)) {
                 menu = false
                 renaming = true
@@ -197,6 +213,19 @@ fun TalkScreen(talk: Talk) {
         RenameSheet(stringResource(R.string.action_rename), talk.title, onDismiss = { renaming = false }) {
             Chats.rename(context, talk, it)
             renaming = false
+        }
+    }
+}
+
+/** A message that waits for the answer in progress to end. */
+@Composable
+private fun Waiting(text: String, onRemove: () -> Unit) {
+    val c = LocalArgos.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        IconBtn(Icons.Close, stringResource(R.string.talk_unqueue), tint = c.text2, onClick = onRemove)
+        Column(Modifier.widthIn(max = 280.dp).border(1.dp, c.border, SurfaceShape).padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Text(text, color = c.text1, fontSize = 15.sp, lineHeight = 21.sp)
+            Helper(stringResource(R.string.talk_waiting), Modifier.padding(top = 3.dp))
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -134,7 +135,16 @@ fun ArgosApp() {
     BackHandler(enabled = Nav.stack.isNotEmpty()) { Nav.pop() }
     val context = LocalContext.current
     val shown = Attention.shown()
-    LaunchedEffect(shown) { if (shown != null) Attention.clear(context, shown) }
+    DisposableEffect(shown) {
+        if (shown != null) Attention.clear(context, shown)
+        onDispose {
+            // Left without an answer: it still waits for one.
+            val talk = Chats.byId(shown)
+            if (talk != null && talk.asks.isNotEmpty()) {
+                Background.main { if (talk.asks.isNotEmpty()) Attention.raise(context, talk.id, talk.title, talk.detail, Attention.Why.Asking) }
+            }
+        }
+    }
 
     if (Setup.claudeVersion == null) {
         OnboardingScreen()
