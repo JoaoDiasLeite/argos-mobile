@@ -96,6 +96,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
   opens the files in an account's folder.
+- **Tasks**: what to do, with a reminder when the day or the hour is written with it, in
+  Portuguese or English ("call Ana tomorrow at 9:30", "todos os dias às 9h"). A task can repeat, and
+  be taken to a new chat. A reminder may come a few minutes late: Android decides, when the
+  phone sleeps.
 - **Limits, storage and updates**: how much of each account's plan is used, as its CLI says it
   (Claude Code says it along with an answer, so its number is from the last conversation), with
   a warning from 85%. A page tells what Argos takes of the phone and clears what can go. The
@@ -105,8 +109,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   for after a minute away. What runs goes on running. The forms with passwords are never in a
   screenshot or among the recent apps.
 - **Developer mode** (seven taps on the version in Settings): the full key row, and the
-  **Alpha** menu with the planner placeholder, a
-  plain system console and the diagnostics (the spikes below).
+  **Alpha** menu with a plain system console and the diagnostics (the spikes below).
 
 ## The spikes
 

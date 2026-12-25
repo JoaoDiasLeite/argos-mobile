@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A turn that runs with the screen off: without it the processor sleeps and the work stalls. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- To set the reminders of the tasks again after the phone starts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- To know whether the network is paid by the megabyte. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The app's own lock, when it is turned on in Settings. -->
@@ -56,6 +58,16 @@
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />
+        <!-- The reminders of the tasks, set again after the phone starts. Android reaches it without it being exported. -->
+        <receiver
+            android:name=".TaskReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- The buttons of the notifications. -->
         <receiver
             android:name=".NoticeReceiver"

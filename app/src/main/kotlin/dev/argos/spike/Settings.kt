@@ -85,13 +85,12 @@ object Settings {
 
     val onboarded = Pref("onboarded", false)
     val devMode = Pref("devMode", false)
-    val alphaPlanner = Pref("alphaPlanner", false)
     val alphaShell = Pref("alphaShell", false)
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
         themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, talkModel, talkEffort, idleSleep, appLock, wifiOnly,
-        onboarded, devMode, alphaPlanner, alphaShell, alphaDiagnostics,
+        onboarded, devMode, alphaShell, alphaDiagnostics,
     )
 
     fun load(ctx: Context) {
@@ -125,6 +124,6 @@ object Settings {
         defaultAccounts.value = (others + "${account.cli.id}=${account.id}").joinToString(",")
     }
 
-    val alphaOn: Int get() = listOf(alphaPlanner, alphaShell, alphaDiagnostics).count { it.value }
-    const val ALPHA_TOTAL = 3
+    val alphaOn: Int get() = listOf(alphaShell, alphaDiagnostics).count { it.value }
+    const val ALPHA_TOTAL = 2
 }

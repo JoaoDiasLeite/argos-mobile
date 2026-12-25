@@ -78,6 +78,10 @@ class AppActivity : ComponentActivity() {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         Attention.keyIn(intent)?.let { Attention.open(this, it) }
         Shortcuts.follow(intent)
+        if (intent.data?.authority == "task") {
+            Nav.start()
+            Nav.go(Nav.PLANNER)
+        }
         if (Shared.take(this, intent)) {
             // The first tab is picked once, on the first start: before going to another.
             Nav.start()
