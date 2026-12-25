@@ -177,6 +177,9 @@ fun ArgosApp() {
         }
         is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
         Route.SshKeys -> Overlay { SshKeysScreen() }
+        is Route.Changes -> Overlay { ChangesScreen(Projects.byId(route.projectId)) }
+        is Route.Change -> Overlay { ChangeScreen(Projects.byId(route.projectId), route.entry) }
+        is Route.Read -> Overlay { ReadScreen(route.path) }
         Route.Logins -> Overlay { LoginsScreen() }
         is Route.LoginEdit -> Overlay { LoginEditScreen(Servers.logins.firstOrNull { it.id == route.loginId }) }
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }
@@ -188,9 +191,6 @@ fun ArgosApp() {
                 .background(c.bg0)
                 .statusBarsPadding()
                 .imePadding(),
-        is Route.Changes -> Overlay { ChangesScreen(Projects.byId(route.projectId)) }
-        is Route.Change -> Overlay { ChangeScreen(Projects.byId(route.projectId), route.entry) }
-        is Route.Read -> Overlay { ReadScreen(route.path) }
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (Nav.tab) {
