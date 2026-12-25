@@ -69,10 +69,12 @@ fun ServersScreen() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GhostButton(stringResource(R.string.srv_keys), Modifier.weight(1f), icon = Icons.Key) { Nav.push(Route.SshKeys) }
-            PrimaryButton(stringResource(R.string.srv_add), Modifier.weight(1f), icon = Icons.Plus, compact = true) {
-                Nav.push(Route.ServerEdit(null))
-            }
+            GhostButton(stringResource(R.string.book_title), Modifier.weight(1f)) { Nav.push(Route.Logins) }
         }
+        PrimaryButton(
+            stringResource(R.string.srv_add),
+            Modifier.fillMaxWidth().padding(start = m.gutter, end = m.gutter, top = 8.dp), icon = Icons.Plus, compact = true,
+        ) { Nav.push(Route.ServerEdit(null)) }
         if (Servers.list.size > 3) {
             TextInput(
                 filter, { filter = it }, stringResource(R.string.srv_filter),
@@ -104,22 +106,35 @@ fun ServersScreen() {
         } else if (shown.isEmpty()) {
             EmptyState(stringResource(R.string.srv_no_match))
         }
-        shown.forEachIndexed { index, server ->
+        ServerRows(shown) { Nav.push(Route.ServerDetail(it.id)) }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** The servers under the names of their groups; those of no group come first. */
+@Composable
+private fun ServerRows(shown: List<Server>, onPick: (Server) -> Unit) {
+    val c = LocalArgos.current
+    val groups = Servers.groups.sortedBy { it.name.lowercase() }
+    val loose = shown.filter { server -> groups.none { it.id == server.groupId } }
+    (listOf(null to loose) + groups.map { group -> group to shown.filter { it.groupId == group.id } }).forEach { (group, servers) ->
+        if (servers.isEmpty()) return@forEach
+        if (group != null) Eyebrow(group.name, Modifier.padding(top = 16.dp), count = servers.size)
+        servers.forEachIndexed { index, server ->
             ListRow(
                 server.name,
-                subtitle = server.address,
+                subtitle = Servers.address(server),
                 subtitleMono = true,
                 meta = stateLabel(server),
-                divider = index < shown.size - 1,
+                divider = index < servers.size - 1,
                 leading = { StatusDot(stateColor(server)) },
                 badge = if (server.production) {
                     { Chip(stringResource(R.string.srv_prod), color = c.error) }
                 } else {
                     null
                 },
-            ) { Nav.push(Route.ServerDetail(server.id)) }
+            ) { onPick(server) }
         }
-        Spacer(Modifier.height(28.dp))
     }
 }
 
@@ -130,7 +145,11 @@ fun ServerScreen(server: Server) {
     val context = LocalContext.current
     val host = LocalHost.current
     var removing by remember { mutableStateOf(false) }
-    val claudeTitle = stringResource(R.string.srv_claude_title, server.name)
+    val opener = rememberServerOpener { Nav.open(it) }
+    val book = Servers.book
+    val effective = book.effective(server)
+    val gateway = book.gateway(server)
+    var choosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(server.id) {
         if (Servers.states[server.id] == null) Servers.test(server)
@@ -145,7 +164,7 @@ fun ServerScreen(server: Server) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = m.gutter, vertical = 16.dp)) {
         Text(
-            server.address + " · " + stringResource(if (server.useKey) R.string.srv_auth_key else R.string.srv_auth_password),
+            Servers.address(server) + " · " + stringResource(if ((effective ?: server).useKey) R.string.srv_auth_key else R.string.srv_auth_password),
             color = c.text1,
             fontSize = 13.sp,
             fontFamily = FontFamily.Monospace,
@@ -155,6 +174,12 @@ fun ServerScreen(server: Server) {
             Text(stateLabel(server), color = c.text2, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
         }
 
+        if (gateway != null) Helper(stringResource(R.string.srv_through, gateway.name), Modifier.padding(top = 6.dp))
+        if (!Servers.ready(server)) {
+            Block(Modifier.padding(top = 14.dp), kind = BlockKind.Warn) {
+                Text(stringResource(R.string.srv_incomplete), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
         if (shut) {
             Block(Modifier.padding(top = 14.dp), kind = BlockKind.Warn) {
                 Text(stringResource(R.string.net_local), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
@@ -165,29 +190,21 @@ fun ServerScreen(server: Server) {
         }
 
         PrimaryButton(stringResource(R.string.srv_connect), Modifier.fillMaxWidth().padding(top = 18.dp), icon = Icons.Terminal) {
-            host.withNetwork(server.host) {
-                host.askForNotifications()
-                Nav.open(Sessions.openServer(context, server, null, server.name))
-            }
+            opener.open(server)
         }
         Helper(
             stringResource(
                 when {
-                    server.useKey -> R.string.srv_connect_key_helper
-                    Secrets.has(context, server.id, Secrets.Slot.Login) -> R.string.srv_connect_saved_helper
+                    (effective ?: server).useKey -> R.string.srv_connect_key_helper
+                    Secrets.has(context, book.secretsId(server), Secrets.Slot.Login) -> R.string.srv_connect_saved_helper
                     else -> R.string.srv_connect_password_helper
                 },
             ),
             Modifier.padding(top = 8.dp),
         )
         GhostButton(
-            stringResource(R.string.srv_claude), Modifier.fillMaxWidth().padding(top = 16.dp), icon = Icons.Claude,
-        ) {
-            host.withNetwork(server.host) {
-                host.askForNotifications()
-                Nav.open(Sessions.openServer(context, server, "claude", claudeTitle))
-            }
-        }
+            stringResource(R.string.srv_open_cli), Modifier.fillMaxWidth().padding(top = 16.dp), icon = Icons.Claude,
+        ) { choosing = true }
         Helper(stringResource(R.string.srv_claude_helper), Modifier.padding(top = 8.dp))
 
         if (server.notes.isNotBlank()) {
@@ -205,6 +222,16 @@ fun ServerScreen(server: Server) {
         }
     }
 
+    if (choosing) {
+        OptionSheet(
+            stringResource(R.string.srv_open_cli),
+            Cli.entries.map { Option(it.id, it.label, server.clis[it.id] ?: it.command, Icons.of(it)) },
+            null, onDismiss = { choosing = false },
+        ) { id ->
+            choosing = false
+            opener.open(server, Cli.byId(id))
+        }
+    }
     if (removing) {
         ConfirmSheet(
             stringResource(R.string.srv_remove_title, server.name),
@@ -221,23 +248,23 @@ fun ServerScreen(server: Server) {
 
 @Composable
 fun ServerEditScreen(existing: Server?) {
+    KeepPrivate()
     val m = LocalMetrics.current
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
     var address by rememberSaveable { mutableStateOf(existing?.host.orEmpty()) }
     var port by rememberSaveable { mutableStateOf((existing?.port ?: 22).toString()) }
     var user by rememberSaveable { mutableStateOf(existing?.user.orEmpty()) }
-    var useKey by rememberSaveable { mutableStateOf(existing?.useKey ?: true) }
     var favourite by rememberSaveable { mutableStateOf(existing?.favourite ?: false) }
     var production by rememberSaveable { mutableStateOf(existing?.production ?: false) }
     var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
-    var elevation by rememberSaveable { mutableStateOf(existing?.sudo ?: Elevation.Ask) }
-    var elevateCommand by rememberSaveable { mutableStateOf(Servers.elevateCommand(existing?.elevateCommand)) }
-    // Passwords stay out of the saved state, which Android may write to disk.
-    var password by remember { mutableStateOf("") }
-    var sudoPassword by remember { mutableStateOf("") }
-    var passwordSaved by remember { mutableStateOf(existing != null && Secrets.has(context, existing.id, Secrets.Slot.Login)) }
-    var sudoSaved by remember { mutableStateOf(existing != null && Secrets.has(context, existing.id, Secrets.Slot.Elevation)) }
+    val form = rememberLoginForm(existing?.id, existing?.useKey ?: true, existing?.elevation, existing?.elevateCommand)
+    var source by rememberSaveable { mutableStateOf(existing?.source ?: LoginSource.Own) }
+    var loginId by rememberSaveable { mutableStateOf(existing?.loginId.orEmpty()) }
+    var group by rememberSaveable { mutableStateOf(existing?.groupId.orEmpty()) }
+    var gateway by rememberSaveable { mutableStateOf(if (existing == null) FOLLOW else existing.gatewayId ?: FOLLOW) }
+    var folder by rememberSaveable { mutableStateOf(existing?.folder.orEmpty()) }
+    var paths by rememberSaveable { mutableStateOf(ArrayList(Cli.entries.map { existing?.clis?.get(it.id).orEmpty() })) }
     val notKept = stringResource(R.string.srv_error_keystore)
     var error by remember { mutableStateOf<String?>(null) }
     val badAddress = stringResource(R.string.srv_error_address)
@@ -266,53 +293,60 @@ fun ServerEditScreen(existing: Server?) {
                 )
             }
         }
-        Field(stringResource(R.string.srv_user)) {
-            TextInput(user, { user = it.trim() }, "deploy", Modifier.fillMaxWidth(), mono = true)
-        }
-        Field(
-            stringResource(R.string.srv_auth),
-            helper = stringResource(if (useKey) R.string.srv_auth_key_helper else R.string.srv_auth_password_helper),
-        ) {
-            Segmented(
-                listOf(stringResource(R.string.srv_auth_key), stringResource(R.string.srv_auth_password)),
-                if (useKey) 0 else 1,
-            ) {
-                useKey = it == 0
-                // As on the desktop: with a password, sudo most often takes the same one.
-                if (useKey && elevation == Elevation.Login) elevation = Elevation.Ask
-                if (!useKey && elevation == Elevation.Ask) elevation = Elevation.Login
+        if (Servers.logins.isNotEmpty() || source != LoginSource.Own) {
+            // One list for the three ways: its own, a shared one, or the group's.
+            val picked = when (source) {
+                LoginSource.Own -> LoginSource.Own.id
+                LoginSource.Group -> LoginSource.Group.id
+                LoginSource.Shared -> loginId
+            }
+            val own = Option(LoginSource.Own.id, stringResource(R.string.srv_login_own))
+            val ofGroup = if (group.isEmpty()) emptyList() else listOf(Option(LoginSource.Group.id, stringResource(R.string.srv_login_group)))
+            Field(stringResource(R.string.srv_login)) {
+                PickField(stringResource(R.string.srv_login), listOf(own) + ofGroup + Servers.logins.map { Option(it.id, it.name, it.user) }, picked) {
+                    source = if (it == own.id) LoginSource.Own else if (it == LoginSource.Group.id) LoginSource.Group else LoginSource.Shared
+                    loginId = if (source == LoginSource.Shared) it else ""
+                }
             }
         }
-        if (!useKey) {
-            SecretField(
-                stringResource(R.string.srv_password), stringResource(R.string.srv_password_helper),
-                password, passwordSaved, onChange = { password = it }, onForget = { passwordSaved = false },
-            )
+        if (source == LoginSource.Own) {
+            Field(stringResource(R.string.srv_user)) {
+                TextInput(user, { user = it.trim() }, "deploy", Modifier.fillMaxWidth(), mono = true)
+            }
         }
-        val sudoChoices = if (useKey) listOf(Elevation.Other, Elevation.Ask) else Elevation.entries.toList()
-        Field(stringResource(R.string.srv_elevation), helper = stringResource(R.string.srv_elevation_helper)) {
-            Segmented(
-                sudoChoices.map {
-                    stringResource(
-                        when (it) {
-                            Elevation.Login -> R.string.srv_elevation_login
-                            Elevation.Other -> R.string.srv_elevation_other
-                            Elevation.Ask -> R.string.srv_elevation_ask
-                        },
+        val mine = source == LoginSource.Own
+        if (mine) LoginFields(form)
+        val none = stringResource(R.string.pick_none)
+        if (Servers.groups.isNotEmpty() || group.isNotEmpty()) {
+            Field(stringResource(R.string.book_group)) {
+                PickField(stringResource(R.string.book_group), listOf(Option("", none)) + Servers.groups.map { Option(it.id, it.name) }, group) {
+                    group = it
+                    if (it.isEmpty() && source == LoginSource.Group) source = LoginSource.Own
+                }
+            }
+        }
+        if (Servers.list.any { it.id != existing?.id }) {
+            Field(stringResource(R.string.srv_gateway), helper = stringResource(R.string.srv_gateway_helper)) {
+                val follow = if (group.isEmpty()) emptyList() else listOf(Option(FOLLOW, stringResource(R.string.srv_gateway_group)))
+                PickField(
+                    stringResource(R.string.srv_gateway),
+                    follow + Option("", stringResource(R.string.srv_gateway_none)) +
+                        Servers.sorted.filter { it.id != existing?.id }.map { Option(it.id, it.name, it.host) },
+                    if (gateway == FOLLOW && group.isEmpty()) "" else gateway,
+                ) { gateway = it }
+            }
+        }
+        Field(stringResource(R.string.srv_folder), helper = stringResource(R.string.srv_folder_helper)) {
+            TextInput(folder, { folder = it }, "/srv/app", Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Uri)
+        }
+        Field(stringResource(R.string.srv_clis), helper = stringResource(R.string.srv_clis_helper)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Cli.entries.forEachIndexed { index, cli ->
+                    TextInput(
+                        paths[index], { typed -> paths = ArrayList(paths).also { it[index] = typed } }, cli.label + " · " + cli.command,
+                        Modifier.fillMaxWidth(), mono = true, keyboardType = KeyboardType.Uri,
                     )
-                },
-                sudoChoices.indexOf(elevation).coerceAtLeast(0),
-            ) { elevation = sudoChoices[it] }
-        }
-        if (elevation == Elevation.Other) {
-            SecretField(
-                stringResource(R.string.srv_elevation_password), stringResource(R.string.srv_password_helper),
-                sudoPassword, sudoSaved, onChange = { sudoPassword = it }, onForget = { sudoSaved = false },
-            )
-        }
-        Field(stringResource(R.string.srv_elevate_command)) {
-            Segmented(Servers.ELEVATE_COMMANDS, Servers.ELEVATE_COMMANDS.indexOf(elevateCommand)) {
-                elevateCommand = Servers.ELEVATE_COMMANDS[it]
+                }
             }
         }
         Column {
@@ -333,23 +367,26 @@ fun ServerEditScreen(existing: Server?) {
         PrimaryButton(
             stringResource(R.string.action_save),
             Modifier.fillMaxWidth(),
-            enabled = address.isNotBlank() && user.isNotBlank(),
+            enabled = address.isNotBlank() && (user.isNotBlank() || source != LoginSource.Own),
         ) {
             val number = port.toIntOrNull()
             error = when {
                 !Servers.validHost(address) -> badAddress
-                !Servers.validUser(user) -> badUser
+                source == LoginSource.Own && !Servers.validUser(user) -> badUser
                 number == null || number !in 1..65535 -> badPort
                 else -> null
             }
             if (error == null && number != null) {
                 val server = Server(
                     existing?.id ?: UUID.randomUUID().toString(), name.trim().ifBlank { address }, address, number,
-                    user, useKey, favourite, production, notes.trim(), elevation, elevateCommand,
+                    if (source == LoginSource.Own) user else "", form.useKey, favourite, production, notes.trim(), form.elevation, form.elevateCommand,
+                    groupId = group, source = source, loginId = loginId, gatewayId = gateway.takeIf { it != FOLLOW },
+                    folder = ServerText.path(folder),
+                    clis = Cli.entries.mapIndexed { index, cli -> cli.id to ServerText.path(paths[index]) }.filter { it.second.isNotEmpty() }.toMap(),
+                    services = existing?.services.orEmpty(), forwards = existing?.forwards.orEmpty(),
                 )
                 Servers.save(context, server)
-                val kept = keep(context, server, Secrets.Slot.Login, !useKey, password, passwordSaved) and
-                    keep(context, server, Secrets.Slot.Elevation, elevation == Elevation.Other, sudoPassword, sudoSaved)
+                val kept = source != LoginSource.Own || form.keep(context, server.id)
                 if (!kept) Toast.makeText(context, notKept, Toast.LENGTH_LONG).show()
                 Nav.pop()
                 if (existing == null) Nav.push(Route.ServerDetail(server.id))
@@ -359,11 +396,96 @@ fun ServerEditScreen(existing: Server?) {
     }
 }
 
-/** Writes one password of the form, or forgets it. False when it could not be saved. */
-private fun keep(context: Context, server: Server, slot: Secrets.Slot, used: Boolean, typed: String, keepOld: Boolean): Boolean {
-    if (used && typed.isNotEmpty()) return Secrets.put(context, server.id, slot, typed)
-    if (!used || !keepOld) Secrets.forget(context, server.id, slot)
-    return true
+/** In the gateway field: the group's, whichever it is. */
+private const val FOLLOW = "group"
+
+/** How a login is made, for a server or shared: with the key or a password, and what answers sudo. */
+class LoginForm(useKey: Boolean, elevation: Elevation, elevateCommand: String, passwordSaved: Boolean, sudoSaved: Boolean) {
+    var useKey by mutableStateOf(useKey)
+    var elevation by mutableStateOf(elevation)
+    var elevateCommand by mutableStateOf(elevateCommand)
+    var password by mutableStateOf("")
+    var sudoPassword by mutableStateOf("")
+    var passwordSaved by mutableStateOf(passwordSaved)
+    var sudoSaved by mutableStateOf(sudoSaved)
+
+    /** Writes the passwords under [id], or forgets those no longer used. False when one could not be saved. */
+    fun keep(context: Context, id: String): Boolean =
+        keep(context, id, Secrets.Slot.Login, !useKey, password, passwordSaved) and
+            keep(context, id, Secrets.Slot.Elevation, elevation == Elevation.Other, sudoPassword, sudoSaved)
+
+    private fun keep(context: Context, id: String, slot: Secrets.Slot, used: Boolean, typed: String, keepOld: Boolean): Boolean {
+        if (used && typed.isNotEmpty()) return Secrets.put(context, id, slot, typed)
+        if (!used || !keepOld) Secrets.forget(context, id, slot)
+        return true
+    }
+}
+
+/** Not in the saved state, which Android may write to disk: it holds passwords. */
+@Composable
+fun rememberLoginForm(id: String?, useKey: Boolean, elevation: Elevation?, elevateCommand: String?): LoginForm {
+    val context = LocalContext.current
+    return remember {
+        LoginForm(
+            useKey,
+            elevation?.takeIf { it != Elevation.Login || !useKey } ?: if (useKey) Elevation.Ask else Elevation.Login,
+            Servers.elevateCommand(elevateCommand),
+            id != null && Secrets.has(context, id, Secrets.Slot.Login),
+            id != null && Secrets.has(context, id, Secrets.Slot.Elevation),
+        )
+    }
+}
+
+@Composable
+fun LoginFields(form: LoginForm) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Field(
+            stringResource(R.string.srv_auth),
+            helper = stringResource(if (form.useKey) R.string.srv_auth_key_helper else R.string.srv_auth_password_helper),
+        ) {
+            Segmented(
+                listOf(stringResource(R.string.srv_auth_key), stringResource(R.string.srv_auth_password)),
+                if (form.useKey) 0 else 1,
+            ) {
+                form.useKey = it == 0
+                // As on the desktop: with a password, sudo most often takes the same one.
+                if (form.useKey && form.elevation == Elevation.Login) form.elevation = Elevation.Ask
+                if (!form.useKey && form.elevation == Elevation.Ask) form.elevation = Elevation.Login
+            }
+        }
+        if (!form.useKey) {
+            SecretField(
+                stringResource(R.string.srv_password), stringResource(R.string.srv_password_helper),
+                form.password, form.passwordSaved, onChange = { form.password = it }, onForget = { form.passwordSaved = false },
+            )
+        }
+        val sudoChoices = if (form.useKey) listOf(Elevation.Other, Elevation.Ask) else Elevation.entries.toList()
+        Field(stringResource(R.string.srv_elevation), helper = stringResource(R.string.srv_elevation_helper)) {
+            Segmented(
+                sudoChoices.map {
+                    stringResource(
+                        when (it) {
+                            Elevation.Login -> R.string.srv_elevation_login
+                            Elevation.Other -> R.string.srv_elevation_other
+                            Elevation.Ask -> R.string.srv_elevation_ask
+                        },
+                    )
+                },
+                sudoChoices.indexOf(form.elevation).coerceAtLeast(0),
+            ) { form.elevation = sudoChoices[it] }
+        }
+        if (form.elevation == Elevation.Other) {
+            SecretField(
+                stringResource(R.string.srv_elevation_password), stringResource(R.string.srv_password_helper),
+                form.sudoPassword, form.sudoSaved, onChange = { form.sudoPassword = it }, onForget = { form.sudoSaved = false },
+            )
+        }
+        Field(stringResource(R.string.srv_elevate_command)) {
+            Segmented(Servers.ELEVATE_COMMANDS, Servers.ELEVATE_COMMANDS.indexOf(form.elevateCommand)) {
+                form.elevateCommand = Servers.ELEVATE_COMMANDS[it]
+            }
+        }
+    }
 }
 
 /** A password of a server. One already saved is never shown: only replaced or forgotten. */
@@ -401,36 +523,39 @@ fun SshKeysScreen() {
     LaunchedEffect(Unit) { Servers.refreshKey(context) }
 
     TopBar(stringResource(R.string.srv_keys), onBack = { Nav.pop() })
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = m.gutter, vertical = 16.dp)) {
-        Text(stringResource(R.string.keys_body), color = c.text1, fontSize = 14.sp, lineHeight = 20.sp)
-        if (key != null) {
-            Text(stringResource(R.string.keys_public), color = c.text1, fontSize = 13.sp, modifier = Modifier.padding(top = 22.dp, bottom = 6.dp))
-            Block {
-                Text(key, color = c.text0, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
-            }
-            GhostButton(
-                stringResource(if (copied) R.string.keys_copied else R.string.keys_copy),
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                icon = if (copied) Icons.Check else Icons.Copy,
-            ) {
-                host.copy(key)
-                copied = true
-            }
-            Helper(stringResource(R.string.keys_helper), Modifier.padding(top = 10.dp))
-        } else {
-            PrimaryButton(
-                stringResource(if (Servers.keyBusy) R.string.keys_generating else R.string.keys_generate),
-                Modifier.fillMaxWidth().padding(top = 18.dp),
-                icon = Icons.Key,
-                enabled = !Servers.keyBusy,
-            ) { Servers.generateKey(context) }
-            Helper(stringResource(R.string.keys_generate_helper), Modifier.padding(top = 8.dp))
-            Servers.keyError?.let { message ->
-                Block(Modifier.padding(top = 14.dp), kind = BlockKind.Error) {
-                    Text(message, color = c.error, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+        Column(Modifier.padding(horizontal = m.gutter)) {
+            Text(stringResource(R.string.keys_body), color = c.text1, fontSize = 14.sp, lineHeight = 20.sp)
+            if (key != null) {
+                Text(stringResource(R.string.keys_public), color = c.text1, fontSize = 13.sp, modifier = Modifier.padding(top = 22.dp, bottom = 6.dp))
+                Block {
+                    Text(key, color = c.text0, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
+                }
+                GhostButton(
+                    stringResource(if (copied) R.string.keys_copied else R.string.keys_copy),
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    icon = if (copied) Icons.Check else Icons.Copy,
+                ) {
+                    host.copy(key)
+                    copied = true
+                }
+                Helper(stringResource(R.string.keys_helper), Modifier.padding(top = 10.dp))
+            } else {
+                PrimaryButton(
+                    stringResource(if (Servers.keyBusy) R.string.keys_generating else R.string.keys_generate),
+                    Modifier.fillMaxWidth().padding(top = 18.dp),
+                    icon = Icons.Key,
+                    enabled = !Servers.keyBusy,
+                ) { Servers.generateKey(context) }
+                Helper(stringResource(R.string.keys_generate_helper), Modifier.padding(top = 8.dp))
+                Servers.keyError?.let { message ->
+                    Block(Modifier.padding(top = 14.dp), kind = BlockKind.Error) {
+                        Text(message, color = c.error, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    }
                 }
             }
         }
+        KnownServers()
     }
 }
 
@@ -450,11 +575,9 @@ fun ConnectScreen() {
         filter.isBlank() || it.name.contains(filter.trim(), true) || it.host.contains(filter.trim(), true)
     }
 
-    fun open(session: Session?) {
-        picked = null
-        if (session == null) return
+    val opener = rememberServerOpener {
         Nav.pop()
-        Nav.swap(session)
+        Nav.swap(it)
     }
 
     TopBar(stringResource(R.string.connect_title), onBack = { Nav.pop() })
@@ -473,37 +596,20 @@ fun ConnectScreen() {
         } else if (shown.isEmpty()) {
             EmptyState(stringResource(R.string.srv_no_match))
         }
-        shown.forEachIndexed { index, server ->
-            ListRow(
-                server.name,
-                subtitle = server.address,
-                subtitleMono = true,
-                meta = stateLabel(server),
-                divider = index < shown.size - 1,
-                leading = { StatusDot(stateColor(server)) },
-                badge = if (server.production) {
-                    { Chip(stringResource(R.string.srv_prod), color = c.error) }
-                } else {
-                    null
-                },
-            ) { picked = server }
-        }
+        ServerRows(shown) { picked = it }
         Spacer(Modifier.height(28.dp))
     }
 
     picked?.let { server ->
-        val claudeTitle = stringResource(R.string.srv_claude_title, server.name)
         Sheet(server.name, onDismiss = { picked = null }) {
             MenuRow(stringResource(R.string.srv_connect)) {
-                host.withNetwork(server.host) {
-                    host.askForNotifications()
-                    open(Sessions.openServer(context, server, null, server.name))
-                }
+                picked = null
+                opener.open(server)
             }
-            MenuRow(stringResource(R.string.srv_claude)) {
-                host.withNetwork(server.host) {
-                    host.askForNotifications()
-                    open(Sessions.openServer(context, server, "claude", claudeTitle))
+            Cli.entries.forEach { cli ->
+                MenuRow(stringResource(R.string.srv_run_cli, cli.label)) {
+                    picked = null
+                    opener.open(server, cli)
                 }
             }
         }

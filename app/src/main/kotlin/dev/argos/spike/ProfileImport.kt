@@ -20,7 +20,15 @@ import java.util.zip.GZIPInputStream
  */
 object ProfileImport {
     /** What a file holds, read and waiting for a yes. */
-    class Found(val servers: List<Server>, val skipped: Int, val mode: String?, val palette: String?, val compact: Boolean?) {
+    class Found(
+        val servers: List<Server>,
+        val logins: List<SharedLogin>,
+        val groups: List<ServerGroup>,
+        val skipped: Int,
+        val mode: String?,
+        val palette: String?,
+        val compact: Boolean?,
+    ) {
         val appearance: Boolean get() = mode != null || palette != null || compact != null
     }
 
@@ -94,33 +102,15 @@ object ProfileImport {
     }
 
     private fun pick(profile: JSONObject): Found {
-        val servers = mutableListOf<Server>()
-        var skipped = 0
-        val hosts = profile.optJSONArray("sshHosts")
-        for (i in 0 until (hosts?.length() ?: 0)) {
-            val o = hosts?.optJSONObject(i) ?: continue
-            val host = o.optString("host").trim()
-            val user = o.optString("username").trim()
-            val port = o.optInt("port", 22)
-            val id = o.optString("id")
-            // A server that takes its login from a shared credential has no user name of its own.
-            if (id.isBlank() || !Servers.validHost(host) || !Servers.validUser(user) || port !in 1..65535) {
-                skipped++
-                continue
-            }
-            servers += Server(
-                id, o.optString("name").trim().take(80).ifBlank { host }, host, port, user,
-                useKey = o.optString("authType") != "password",
-                favourite = o.optBoolean("favorite"),
-                production = o.optBoolean("production"),
-                notes = o.optString("notes").take(2000),
-                elevation = Elevation.byId(o.optString("elevation")),
-                elevateCommand = Servers.elevateCommand(o.optString("elevateCommand")),
-            )
-        }
-        val ui = profile.optJSONObject("json")?.optJSONObject("config.json")?.optJSONObject("ui")
+        val hosts = ServerText.objects(profile.optJSONArray("sshHosts"))
+        val servers = hosts.mapNotNull(ServerText::desktopServer).distinctBy { it.id }
+        val logins = ServerText.objects(profile.optJSONArray("sshCredentials")).mapNotNull(ServerText::desktopLogin).distinctBy { it.id }
+        val files = profile.optJSONObject("json")
+        val groups = ServerText.objects(files?.optJSONObject("ssh-groups.json")?.optJSONArray("groups"))
+            .mapNotNull(ServerText::desktopGroup).distinctBy { it.id }
+        val ui = files?.optJSONObject("config.json")?.optJSONObject("ui")
         return Found(
-            servers, skipped,
+            servers, logins, groups, hosts.size - servers.size,
             mode = ui?.optString("mode")?.takeIf { it in setOf("system", "light", "dark") },
             palette = ui?.optString("palette")?.takeIf { id -> Palettes.all.any { it.id == id } },
             compact = ui?.optString("density")?.takeIf { it.isNotEmpty() }?.let { it == "compact" },
@@ -129,15 +119,24 @@ object ProfileImport {
 
     /** Adds the servers, replacing the ones a previous import brought, and the appearance if asked. */
     fun apply(ctx: Context, what: Found, appearance: Boolean) {
-        what.servers.forEach { server ->
-            // What was set on the phone stays: only the address and the name follow the desktop.
-            val mine = Servers.byId(server.id)
-            Servers.save(ctx, if (mine == null) server else server.copy(
+        val servers = what.servers.map { server ->
+            // What was set on the phone stays: the rest follows the desktop.
+            val mine = Servers.byId(server.id) ?: return@map server
+            server.copy(
                 useKey = mine.useKey, favourite = mine.favourite,
                 elevation = mine.elevation ?: server.elevation,
                 elevateCommand = if (mine.elevation != null) mine.elevateCommand else server.elevateCommand,
-            ))
+                folder = mine.folder.ifBlank { server.folder },
+                clis = server.clis + mine.clis,
+                services = mine.services.ifEmpty { server.services },
+                forwards = mine.forwards.ifEmpty { server.forwards },
+            )
         }
+        val logins = what.logins.map { login ->
+            val mine = Servers.logins.firstOrNull { it.id == login.id } ?: return@map login
+            login.copy(useKey = mine.useKey, elevation = mine.elevation ?: login.elevation)
+        }
+        Servers.bringIn(ctx, servers, logins, what.groups)
         if (appearance) {
             what.mode?.let { Settings.themeMode.value = it }
             what.palette?.let { Settings.palette.value = it }

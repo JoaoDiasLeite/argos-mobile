@@ -67,6 +67,10 @@ sealed interface Route {
     data class ServerEdit(val serverId: String?) : Route
     data object SshKeys : Route
 
+    /** The servers' groups and shared logins. */
+    data object Logins : Route
+    data class LoginEdit(val loginId: String?) : Route
+
     /** A folder of a project; [sub] is the way down from the project's own folder, "" or "/a/b". */
     data class Files(val projectId: String, val sub: String = "") : Route
 
@@ -167,6 +171,8 @@ fun ArgosApp() {
         }
         is Route.ServerEdit -> Overlay { ServerEditScreen(Servers.byId(route.serverId)) }
         Route.SshKeys -> Overlay { SshKeysScreen() }
+        Route.Logins -> Overlay { LoginsScreen() }
+        is Route.LoginEdit -> Overlay { LoginEditScreen(Servers.logins.firstOrNull { it.id == route.loginId }) }
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }
         Route.Connect -> Overlay { ConnectScreen() }
         Route.AccountList -> Overlay { AccountsScreen() }

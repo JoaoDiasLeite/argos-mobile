@@ -12,7 +12,7 @@ object SecretPrompt {
     enum class Kind { Login, Sudo }
 
     /** [ambiguous]: a bare "Password:", which says neither who asks nor for what. */
-    class Match(val kind: Kind, val ambiguous: Boolean)
+    class Match(val kind: Kind, val ambiguous: Boolean, val gateway: Boolean = false)
 
     /** How much of the output is kept. A prompt is one short line. */
     const val TAIL_MAX = 300
@@ -179,8 +179,14 @@ class SecretResponder(
     private val write: (String) -> Unit,
     private val onHint: (SecretPrompt.Kind?) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    /** The server this one is reached through, which may ask for a password of its own first. */
+    private val gateway: Gateway? = null,
 ) {
     enum class Outcome { Sent, NoSecret, NoPrompt, Ignored }
+
+    class Gateway(val user: String, val host: String, val login: () -> String?)
+
+    private var gatewaySpent = false
 
     private val startedAt = now()
     private var tail = ""
@@ -198,8 +204,16 @@ class SecretResponder(
     private var held = ""
     private var heldAt = 0L
 
+    private fun matched(): SecretPrompt.Match? = SecretPrompt.match(tail, user, host)
+        ?: gateway?.let { SecretPrompt.match(tail, it.user, it.host) }
+            ?.takeIf { it.kind == SecretPrompt.Kind.Login }
+            ?.let { SecretPrompt.Match(it.kind, it.ambiguous, gateway = true) }
+
+    /** The login password [match] asks for: the gateway's never goes to the server, nor the other way round. */
+    private fun loginFor(match: SecretPrompt.Match): String? = if (match.gateway) gateway?.login?.invoke() else source.login()
+
     private fun current(): SecretPrompt.Match? =
-        SecretPrompt.match(tail, user, host)?.takeIf { held.isEmpty() || now() - heldAt < HOLD_MS }?.takeIf { !loginOnly || it.kind == SecretPrompt.Kind.Login }
+        matched()?.takeIf { held.isEmpty() || now() - heldAt < HOLD_MS }?.takeIf { !loginOnly || it.kind == SecretPrompt.Kind.Login }
 
     @Synchronized
     fun output(text: String) {
@@ -238,10 +252,11 @@ class SecretResponder(
         }
         if (!loginSpent && tail.contains("Permanently added")) newHost = true
         val match = current()
-        if (match?.kind == SecretPrompt.Kind.Login && !loginSpent && !newHost && now() - startedAt <= LOGIN_WINDOW_MS) {
-            val secret = source.login()
+        val spent = if (match?.gateway == true) gatewaySpent else loginSpent
+        if (match?.kind == SecretPrompt.Kind.Login && !spent && !newHost && now() - startedAt <= LOGIN_WINDOW_MS) {
+            val secret = loginFor(match)
             if (secret != null) {
-                loginSpent = true
+                if (match.gateway) gatewaySpent = true else loginSpent = true
                 return put(secret + "\r", saved = true)
             }
         }
@@ -264,7 +279,7 @@ class SecretResponder(
         val match = current()
         if (match != null && !match.ambiguous) {
             if (savedTyped && SecretPrompt.refused(tail)) return Outcome.NoSecret
-            val secret = (if (match.kind == SecretPrompt.Kind.Login) source.login() else source.elevation())
+            val secret = (if (match.kind == SecretPrompt.Kind.Login) loginFor(match) else source.elevation())
                 ?: return Outcome.NoSecret
             put(secret + "\r", saved = true)
             return Outcome.Sent
@@ -292,6 +307,10 @@ class SecretResponder(
     @Synchronized
     fun asking(): SecretPrompt.Kind? = current()?.takeIf { !it.ambiguous }?.kind
 
+    /** Whether it is the gateway that asks, and not the server. */
+    @Synchronized
+    fun gatewayAsks(): Boolean = current()?.gateway == true
+
     /** The Elevate button: types the server's command and answers the prompt it brings. */
     @Synchronized
     fun elevate(): Outcome {
@@ -306,6 +325,7 @@ class SecretResponder(
     @Synchronized
     fun userTyped() {
         loginSpent = true
+        gatewaySpent = true
         elevateUntil = 0
     }
 
