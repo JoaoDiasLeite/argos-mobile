@@ -649,4 +649,8 @@
     <string name="rules_rule_helper">Uma ferramenta e, entre parênteses, o que dela: Bash(npm test *), Edit(src/**), WebFetch(domain:example.com).</string>
     <string name="rules_remove_mine">O Claude Code volta ao que a conversa disser para isto.</string>
     <string name="rules_remove_shared">Esta regra está no settings.json, que vai com o repositório: tirá-la altera esse ficheiro.</string>
+    <string name="widget_about">As conversas que precisam de ti, uma nova e a próxima tarefa</string>
+    <string name="widget_waiting">Precisam de ti: %1$d</string>
+    <string name="widget_running">Em curso: %1$d</string>
+    <string name="widget_quiet">Nada em curso</string>
 </resources>

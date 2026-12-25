@@ -181,6 +181,7 @@ object KeepAlive {
         stirredAt = SystemClock.elapsedRealtime()
         Setup.due(ctx)
         Interrupted.note(ctx)
+        HomeWidget.update(ctx)
         val service = KeepAliveService.instance
         if (service != null) {
             service.refresh()

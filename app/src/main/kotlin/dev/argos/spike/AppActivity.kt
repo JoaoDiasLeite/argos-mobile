@@ -95,6 +95,7 @@ class AppActivity : ComponentActivity() {
         Attention.front = false
         Lock.leave()
         Shortcuts.update(this)
+        HomeWidget.update(this)
         super.onPause()
     }
 

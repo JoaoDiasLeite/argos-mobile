@@ -114,7 +114,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Codex in a conversation**: off until Settings turns it on. Unlike Claude Code it cannot ask
   there before it acts, so it only reads unless the conversation is set to let it do anything.
 - **Around the phone**: the projects are a place in the phone's own file picker (not while the
-  lock is on), "New chat" can go among the quick settings, and a page served inside the phone
+  lock is on), "New chat" can go among the quick settings, a widget on the home screen shows the
+  chats that wait, run or were left last and the next task (with the lock on, only how many), and a page served inside the phone
   opens from its project. When Android ends the app with chats running, Home says which.
 - **Tasks**: what to do, with a reminder when the day or the hour is written with it, in
   Portuguese or English ("call Ana tomorrow at 9:30", "todos os dias às 9h"). A task can repeat, and
