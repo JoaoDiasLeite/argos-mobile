@@ -102,7 +102,7 @@ class BackupLists(
 
 /** Makes a backup file and puts one back. See [BackupFile] for the file itself. */
 object Backup {
-    class Found(val uri: Uri, val lists: BackupLists)
+    class Found(val uri: Uri, val lists: BackupLists, val passphrase: String? = null)
 
     /** How the last one ended, for one message. */
     sealed interface End {
@@ -123,7 +123,16 @@ object Backup {
     /** Asked for in the sheet, before the phone asks where to save. */
     var withFiles = true
 
-    fun fileName(): String = "argos-" + java.time.LocalDate.now() + ".tar.gz"
+    /** What to close the next backup with; null leaves it open to anyone who has the file. */
+    var passphrase: String? = null
+
+    /** A file closed with a passphrase, waiting for it. */
+    var closed by mutableStateOf<Uri?>(null)
+
+    /** The passphrase given last did not open it. */
+    var wrong by mutableStateOf(false)
+
+    fun fileName(): String = "argos-" + java.time.LocalDate.now() + if (passphrase == null) ".tar.gz" else ".tar.gz.sealed"
 
     /** One thing at a time, off the main thread, with the app kept alive until it ends. */
     private fun work(app: Context, failed: End, block: () -> End?) {
@@ -152,11 +161,13 @@ object Backup {
         val chats = History.list.filter { it.chat }
         val lists = BackupLists(Projects.list.toList(), chats, Servers.list.toList(), Servers.logins.toList(), Servers.groups.toList(), Tasks.list.toList())
         val folders = if (withFiles) lists.projects.map { it.path } else emptyList()
+        val secret = passphrase
+        passphrase = null
         work(app, End.NotMade) {
             val copies = chats.map { File(Chats.folder(app), "${it.id}.json") }.filter { it.isFile }
             try {
                 val out = app.contentResolver.openOutputStream(target) ?: throw java.io.IOException("no output")
-                val written = BackupFile.write(out, lists.write(), copies, Guest(app).rootfs, folders)
+                val written = BackupFile.write(if (secret == null) out else SealedFile.writer(out, secret), lists.write(), copies, Guest(app).rootfs, folders)
                 End.Made(written.files, written.unread)
             } catch (e: Exception) {
                 // Half a backup must not be taken for one.
@@ -169,14 +180,34 @@ object Backup {
         }
     }
 
-    private fun open(app: Context, source: Uri): InputStream =
-        app.contentResolver.openInputStream(source) ?: throw java.io.IOException("no input")
+    private fun open(app: Context, source: Uri, passphrase: String? = null): InputStream {
+        val input = app.contentResolver.openInputStream(source) ?: throw java.io.IOException("no input")
+        return try {
+            if (passphrase == null) input else SealedFile.reader(input, passphrase)
+        } catch (e: Exception) {
+            input.close()
+            throw e
+        }
+    }
 
-    fun look(ctx: Context, source: Uri) {
+    fun look(ctx: Context, source: Uri, passphrase: String? = null) {
         val app = ctx.applicationContext
+        wrong = false
         work(app, End.NoBackup) {
-            val lists = open(app, source).use { BackupFile.lists(it) }?.let(BackupLists::read)
-            if (lists != null) Background.main { found = Found(source, lists) }
+            if (passphrase == null && open(app, source).use { SealedFile.marked(SealedFile.head(it)) }) {
+                Background.main { closed = source }
+                return@work null
+            }
+            val lists = try {
+                // One byte first: the passphrase is told from a file that is no backup.
+                if (passphrase != null) open(app, source, passphrase).use { it.read() }
+                open(app, source, passphrase).use { BackupFile.lists(it) }?.let(BackupLists::read)
+            } catch (_: SealedFile.WrongPassphrase) {
+                Background.main { wrong = true }
+                return@work null
+            }
+            if (lists != null) Background.main { found = Found(source, lists, passphrase) }
+            Background.main { closed = null }
             if (lists == null) End.NoBackup else null
         }
     }
@@ -198,7 +229,7 @@ object Backup {
         lists.tasks.filter { task -> Tasks.list.none { it.id == task.id } }.forEach { Tasks.put(app, it) }
         val chats = History.restore(app, lists.chats.map { it.copy(projectId = projects.getValue(it.projectId).id) })
         work(app, End.NotPutBack) {
-            val done = open(app, what.uri).use {
+            val done = open(app, what.uri, what.passphrase).use {
                 BackupFile.restore(it, Chats.folder(app), chats, Guest(app).rootfs, lists.projects.map { project -> project.path })
             }
             End.PutBack(done.chats, done.files, done.left)

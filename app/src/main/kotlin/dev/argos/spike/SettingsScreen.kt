@@ -476,10 +476,18 @@ private fun BackupGroup() {
 
     if (asking) {
         var files by remember { mutableStateOf(true) }
+        var secret by remember { mutableStateOf("") }
+        KeepPrivate()
         Sheet(stringResource(R.string.backup_make), onDismiss = { asking = false }) {
             Helper(stringResource(R.string.backup_left_out), Modifier.padding(horizontal = 16.dp))
             SettingRow(stringResource(R.string.backup_files), hint = stringResource(R.string.backup_files_hint)) {
                 Toggle(files, stringResource(R.string.backup_files)) { files = it }
+            }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                Field(stringResource(R.string.backup_secret), helper = stringResource(R.string.backup_secret_helper)) {
+                    // Shown as written: a slip here would close the backup for good.
+                    TextInput(secret, { secret = it }, "", Modifier.fillMaxWidth(), capitalize = false)
+                }
             }
             PrimaryButton(
                 stringResource(R.string.backup_where),
@@ -487,7 +495,22 @@ private fun BackupGroup() {
             ) {
                 asking = false
                 Backup.withFiles = files
+                Backup.passphrase = secret.ifEmpty { null }
                 host.makeBackup()
+            }
+        }
+    }
+    Backup.closed?.let { source ->
+        var secret by remember { mutableStateOf("") }
+        Sheet(stringResource(R.string.backup_restore), onDismiss = { Backup.closed = null }) {
+            KeepPrivate()
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Field(stringResource(R.string.backup_secret), helper = stringResource(if (Backup.wrong) R.string.backup_wrong else R.string.backup_closed)) {
+                    TextInput(secret, { secret = it }, "", Modifier.fillMaxWidth(), capitalize = false)
+                }
+                PrimaryButton(stringResource(R.string.backup_open), Modifier.fillMaxWidth(), enabled = secret.isNotEmpty() && !Backup.busy) {
+                    Backup.look(context, source, secret)
+                }
             }
         }
     }
