@@ -1,0 +1,56 @@
+package dev.argos.spike
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+/** Against the git of the machine that runs the tests, whose words are the ones to read. */
+class ChangesTest {
+    private fun sh(folder: File, command: String): String {
+        val process = ProcessBuilder("sh", "-c", command).directory(folder).start()
+        val text = process.inputStream.bufferedReader().readText()
+        process.waitFor()
+        return text
+    }
+
+    @Test
+    fun readsWhatGitSays() {
+        val root = Files.createTempDirectory("changes").toFile()
+        try {
+            val git = "git -c user.name=t -c user.email=t@example.com"
+            sh(root, "git init -q -b main . && printf 'one\\ntwo\\n' > 'a b.txt' && echo x > gone && seq 40 > old && mkdir sub")
+            // Before the first commit there is nothing to compare with.
+            var report = Changes.read(sh(root, Changes.statusCommand(root.path)))
+            assertEquals("main", report.branch)
+            assertEquals(listOf("a b.txt", "gone", "old"), report.files.map { it.path })
+            sh(root, "$git add -A && $git commit -qm first && printf 'one\\n2\\n' > 'a b.txt' && rm gone && git mv old 'sub/new name' && echo é > 'sub/é.txt'")
+
+            // From a folder inside the repository, as a project may be.
+            val folder = File(root, "sub").path
+            report = Changes.read(sh(root, Changes.statusCommand(folder)))
+            val by = report.files.associateBy { it.path }
+            assertEquals(Changes.Kind.Changed, by["a b.txt"]?.kind)
+            assertEquals(Changes.Kind.Deleted, by["gone"]?.kind)
+            assertEquals(Changes.Entry("sub/new name", Changes.Kind.Renamed, "old"), by["sub/new name"])
+            assertEquals(Changes.Kind.New, by["sub/é.txt"]?.kind)
+            assertEquals(4, report.files.size)
+
+            fun diff(path: String) = Changes.body(sh(root, Changes.diffCommand(folder, by[path]!!)))
+            assertEquals(listOf("@@ -1,2 +1,2 @@", " one", "-two", "+2"), diff("a b.txt"))
+            assertEquals(listOf("@@ -0,0 +1 @@", "+é"), diff("sub/é.txt"))
+            assertTrue(diff("sub/new name").any { it == "rename from old" })
+            assertTrue("-x" in diff("gone"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readsHowFarTheBranchIs() {
+        val report = Changes.read("# branch.oid abc\u0000# branch.head x\u0000# branch.upstream origin/x\u0000# branch.ab +2 -3\u0000u UU N... 1 1 1 1 a b c my file\u0000")
+        assertEquals(2 to 3, report.ahead to report.behind)
+        assertEquals(listOf(Changes.Entry("my file", Changes.Kind.Conflict)), report.files)
+    }
+}

@@ -452,4 +452,23 @@
     <string name="ssh_too_old">O servidor só fala formas de SSH demasiado antigas para serem aceites.</string>
     <string name="ssh_no_cli">O programa não foi encontrado no servidor. Se estiver instalado, escreve onde nas definições do servidor.</string>
     <string name="ssh_gateway">O gateway não deixa passar ligações para este servidor.</string>
+    <string name="set_security">Segurança</string>
+    <string name="lock_setting">Bloquear o Argos</string>
+    <string name="lock_setting_hint">Pede o dedo, a cara ou o código do telemóvel depois de um minuto fora. O que está a correr continua a correr.</string>
+    <string name="lock_closed">O Argos está bloqueado</string>
+    <string name="lock_open">Desbloquear</string>
+    <string name="lock_none">Este telemóvel não tem bloqueio. Define um primeiro no Android.</string>
+    <string name="notif_reply">Responder</string>
+    <string name="notif_reply_hint">Mensagem</string>
+    <string name="changes_title">Alterações</string>
+    <string name="changes_looking">A ver…</string>
+    <string name="changes_no_repository">Esta pasta não está num repositório Git.</string>
+    <string name="changes_none">Nada mudou desde o último commit.</string>
+    <string name="changes_detached">Em nenhum ramo</string>
+    <string name="changes_ahead">%1$d por enviar</string>
+    <string name="changes_behind">%1$d por receber</string>
+    <string name="changes_helper">Desde o último commit. Para fazer commit ou push, pede numa conversa.</string>
+    <string name="files_gone">Este ficheiro já não se consegue ler aqui.</string>
+    <string name="action_refresh">Ver de novo</string>
+    <string name="action_copy">Copiar</string>
 </resources>
