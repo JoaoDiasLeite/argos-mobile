@@ -121,7 +121,7 @@ internal fun styled(text: String): AnnotatedString {
                 if (link == null) {
                     withStyle(look) { append(span.text) }
                 } else {
-                    val styles = TextLinkStyles(SpanStyle(color = c.accent, textDecoration = TextDecoration.Underline))
+                    val styles = TextLinkStyles(SpanStyle(color = c.accentText, textDecoration = TextDecoration.Underline))
                     withLink(LinkAnnotation.Url(link, styles) { host.openUrl(link) }) {
                         withStyle(look) { append(span.text) }
                     }

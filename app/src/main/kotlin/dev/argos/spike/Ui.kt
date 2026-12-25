@@ -15,13 +15,18 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +63,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -180,6 +189,7 @@ fun TextInput(
     secret: Boolean = false,
 ) {
     val c = LocalArgos.current
+    val label = LocalFieldLabel.current
     val style = TextStyle(
         color = c.text0,
         fontSize = 15.sp,
@@ -190,6 +200,7 @@ fun TextInput(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
+            .semantics { if (label != null) contentDescription = label }
             .heightIn(min = minHeight, max = maxHeight)
             .background(c.bg1, SurfaceShape)
             .border(1.dp, c.border, SurfaceShape),
@@ -270,7 +281,7 @@ fun Toggle(checked: Boolean, label: String, enabled: Boolean = true, onChange: (
         Modifier
             .size(width = 52.dp, height = 44.dp)
             .clip(ControlShape)
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .alpha(if (enabled) 1f else 0.5f)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -305,7 +316,7 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
                     .heightIn(min = 34.dp)
                     .clip(shape)
                     .background(if (active) c.bg2 else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(index) }
+                    .selectable(selected = active, role = Role.Tab) { onSelect(index) }
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -333,7 +344,7 @@ fun SegTabs(options: List<String>, selected: Int, modifier: Modifier = Modifier,
                     .heightIn(min = 36.dp)
                     .clip(ControlShape)
                     .background(if (active) c.bg2 else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(index) }
+                    .selectable(selected = active, role = Role.Tab) { onSelect(index) }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -368,9 +379,20 @@ fun Chip(text: String, mono: Boolean = false, color: Color? = null, modifier: Mo
     )
 }
 
+/** What its colour says is also said in words, for who cannot see it. */
 @Composable
 fun StatusDot(color: Color, modifier: Modifier = Modifier) {
-    Box(modifier.size(8.dp).background(color, CircleShape))
+    val c = LocalArgos.current
+    val said = when (color) {
+        c.success -> stringResource(R.string.a11y_active)
+        c.warn -> stringResource(R.string.a11y_attention)
+        c.error -> stringResource(R.string.a11y_problem)
+        else -> null
+    }
+    Box(
+        modifier.size(8.dp).background(color, CircleShape)
+            .then(if (said != null) Modifier.semantics { contentDescription = said } else Modifier),
+    )
 }
 
 /** The small uppercase heading over a group of rows. */
@@ -383,7 +405,13 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, count: Int? = null) {
         fontSize = 11.5.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.12.em,
-        modifier = modifier.padding(start = LocalMetrics.current.gutter, end = LocalMetrics.current.gutter, bottom = 6.dp),
+        modifier = modifier
+            .padding(start = LocalMetrics.current.gutter, end = LocalMetrics.current.gutter, bottom = 6.dp)
+            .semantics {
+                heading()
+                // As it was written: words in capitals may be spelled out.
+                contentDescription = if (count == null) text else "$text, $count"
+            },
     )
 }
 
@@ -411,6 +439,7 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
 ) {
     val c = LocalArgos.current
+    val actions = LocalRowActions.current
     val m = LocalMetrics.current
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -421,6 +450,20 @@ fun ListRow(
                         onClick == null -> Modifier
                         onHold == null -> Modifier.clickable(onClick = onClick)
                         else -> Modifier.combinedClickable(onLongClickLabel = onHold.label, onLongClick = onHold.onAct, onClick = onClick)
+                    },
+                )
+                .then(
+                    if (onClick == null || actions.isEmpty()) {
+                        Modifier
+                    } else {
+                        Modifier.semantics {
+                            customActions = actions.map { action ->
+                                CustomAccessibilityAction(action.label) {
+                                    action.onAct()
+                                    true
+                                }
+                            }
+                        }
                     },
                 )
                 .heightIn(min = if (subtitle != null) m.row + 8.dp else m.row)
@@ -550,7 +593,10 @@ fun PageHeader(title: String, subtitle: String?, actions: @Composable RowScope.(
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = c.text0, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = Bold, letterSpacing = (-0.01).em)
+            Text(
+                title, color = c.text0, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = Bold, letterSpacing = (-0.01).em,
+                modifier = Modifier.semantics { heading() },
+            )
             if (subtitle != null) {
                 Text(subtitle, color = c.text1, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
             }
@@ -582,7 +628,7 @@ fun TopBar(
                     fontWeight = Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
                 if (chip != null) {
                     Spacer(Modifier.width(8.dp))
@@ -595,13 +641,16 @@ fun TopBar(
     }
 }
 
+/** What the field around says it is, for the text input inside it: read out, since only the eye joins the two. */
+private val LocalFieldLabel = compositionLocalOf<String?> { null }
+
 /** A field with its label above, for forms. */
 @Composable
 fun Field(label: String, modifier: Modifier = Modifier, helper: String? = null, content: @Composable () -> Unit) {
     val c = LocalArgos.current
     Column(modifier.fillMaxWidth()) {
         Text(label, color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 6.dp))
-        content()
+        CompositionLocalProvider(LocalFieldLabel provides label, content = content)
         if (helper != null) Helper(helper, Modifier.padding(top = 6.dp))
     }
 }
@@ -625,7 +674,8 @@ fun Sheet(
             Modifier
                 .fillMaxSize()
                 .imePadding()
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                // Not a button: Back closes the sheet for who goes by what is read aloud.
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
             contentAlignment = Alignment.BottomCenter,
         ) {
             Column(
@@ -634,7 +684,8 @@ fun Sheet(
                     .clip(SheetShape)
                     .background(c.bg1)
                     .border(1.dp, c.border, SheetShape)
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    .semantics { paneTitle = title }
                     .navigationBarsPadding()
                     .padding(bottom = 16.dp),
             ) {
@@ -645,7 +696,7 @@ fun Sheet(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, color = c.text0, fontSize = 16.sp, fontWeight = Bold)
+                    Text(title, color = c.text0, fontSize = 16.sp, fontWeight = Bold, modifier = Modifier.semantics { heading() })
                     if (badge != null) {
                         Spacer(Modifier.width(10.dp))
                         badge()
@@ -678,7 +729,13 @@ fun OptionSheet(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable { onPick(option.id) }
+                    .then(
+                        if (selected == null) {
+                            Modifier.clickable(role = Role.Button) { onPick(option.id) }
+                        } else {
+                            Modifier.selectable(selected = option.id == selected, role = Role.RadioButton) { onPick(option.id) }
+                        },
+                    )
                     .heightIn(min = 52.dp)
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -736,7 +793,7 @@ fun Stepper(value: Int, range: IntRange, label: String, onChange: (Int) -> Unit)
         Modifier.border(1.dp, c.border, ControlShape).semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBtn(Icons.Minus, "−", Modifier.size(40.dp)) { if (value > range.first) onChange(value - 1) }
+        IconBtn(Icons.Minus, stringResource(R.string.a11y_less), Modifier.size(40.dp)) { if (value > range.first) onChange(value - 1) }
         Text(
             value.toString(),
             color = c.text0,
@@ -745,7 +802,7 @@ fun Stepper(value: Int, range: IntRange, label: String, onChange: (Int) -> Unit)
             modifier = Modifier.widthIn(min = 24.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        IconBtn(Icons.Plus, "+", Modifier.size(40.dp)) { if (value < range.last) onChange(value + 1) }
+        IconBtn(Icons.Plus, stringResource(R.string.a11y_more), Modifier.size(40.dp)) { if (value < range.last) onChange(value + 1) }
     }
 }
 
@@ -759,6 +816,14 @@ class RowAction(val icon: ImageVector, val label: String, val onAct: () -> Unit)
  */
 @Composable
 fun SwipeAction(end: RowAction, start: RowAction? = null, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalRowActions provides listOfNotNull(start, end)) { Swiped(end, start, content) }
+}
+
+/** What sliding a row offers, for its [ListRow] to offer in the menu of a screen reader too. */
+private val LocalRowActions = compositionLocalOf<List<RowAction>> { emptyList() }
+
+@Composable
+private fun Swiped(end: RowAction, start: RowAction?, content: @Composable () -> Unit) {
     val c = LocalArgos.current
     val reveal = with(LocalDensity.current) { 76.dp.toPx() }
     val most = if (start != null) reveal else 0f
@@ -766,7 +831,8 @@ fun SwipeAction(end: RowAction, start: RowAction? = null, content: @Composable (
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxWidth().clipToBounds()) {
         val shown = if (offset.value > 0f && start != null) start else end
-        Box(
+        // Only while it shows: behind the row, a screen reader would still read it out.
+        if (offset.value != 0f) Box(
             Modifier.matchParentSize().background(if (shown === end) c.error else c.accent),
             contentAlignment = if (shown === end) Alignment.CenterEnd else Alignment.CenterStart,
         ) {

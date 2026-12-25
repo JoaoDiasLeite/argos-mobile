@@ -590,4 +590,9 @@
     <string name="peek_terminal">Uma conversa no terminal: o que foi dito está guardado pelo respetivo CLI.</string>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_hint">Etiquetas novas, separadas por vírgulas</string>
+    <string name="a11y_active">Ativo</string>
+    <string name="a11y_attention">Precisa de atenção</string>
+    <string name="a11y_problem">Problema</string>
+    <string name="a11y_less">Menos</string>
+    <string name="a11y_more">Mais</string>
 </resources>

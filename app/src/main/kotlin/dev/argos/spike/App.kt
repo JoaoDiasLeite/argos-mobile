@@ -2,7 +2,7 @@ package dev.argos.spike
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -270,7 +270,7 @@ private fun androidx.compose.foundation.layout.RowScope.BarItem(
 ) {
     val c = LocalArgos.current
     val active = Nav.tab == id
-    val tint = if (active) c.accent else c.text2
+    val tint = if (active) c.accentText else c.text2
     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
         Column(
             Modifier
@@ -279,7 +279,7 @@ private fun androidx.compose.foundation.layout.RowScope.BarItem(
                 .height(50.dp)
                 .clip(ControlShape)
                 .background(if (active) c.bg2 else Color.Transparent)
-                .clickable(role = Role.Tab) { Nav.go(id) },
+                .selectable(selected = active, role = Role.Tab) { Nav.go(id) },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

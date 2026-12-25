@@ -115,6 +115,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
   a warning from 85%. A page tells what Argos takes of the phone and clears what can go. The
   CLIs' updates wait for the chats to end; one that does not run is undone, and Claude Code can
   go back a version. Large downloads wait for Wi-Fi unless Settings says otherwise.
+- **For who does not see the screen well**: switches, tabs and choices say their state to a
+  screen reader, coloured dots say what the colour means, headings can be jumped between, and
+  what sliding a row does is also in the row's actions. The text of every palette is checked
+  for contrast (WCAG AA) by a test. The terminal's own screen is not covered by this.
 - **Lock**: Settings can put the app behind the phone's own lock (finger, face or code), asked
   for after a minute away. What runs goes on running. The forms with passwords are never in a
   screenshot or among the recent apps.

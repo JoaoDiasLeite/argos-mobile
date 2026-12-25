@@ -590,4 +590,9 @@
     <string name="peek_terminal">A chat in the terminal: what was said is kept by its CLI.</string>
     <string name="tags_title">Tags</string>
     <string name="tags_hint">New tags, separated by commas</string>
+    <string name="a11y_active">Active</string>
+    <string name="a11y_attention">Needs attention</string>
+    <string name="a11y_problem">Problem</string>
+    <string name="a11y_less">Less</string>
+    <string name="a11y_more">More</string>
 </resources>
