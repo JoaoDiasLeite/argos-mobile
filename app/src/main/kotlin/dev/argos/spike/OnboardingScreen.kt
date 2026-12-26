@@ -125,6 +125,7 @@ fun OnboardingScreen() {
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.padding(top = 6.dp),
                     )
+                    GhostButton(stringResource(R.string.report_title), Modifier.padding(top = 10.dp)) { Report.open = true }
                 }
             }
         }

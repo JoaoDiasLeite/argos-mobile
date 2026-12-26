@@ -563,7 +563,6 @@
     <string name="import_passphrase">Passphrase of the file</string>
     <string name="import_passphrase_helper">Empty brings the servers without their passwords.</string>
     <string name="import_wrong">This is not the file\'s passphrase. Nothing was brought in.</string>
-    <string name="set_failed_copy">Copy the report</string>
     <string name="cut_body">The phone ended Argos while this was running: %1$s. The conversations are kept and can be opened again. To keep it from happening, let Argos use the battery without restriction; on a Samsung, also take it off the apps that sleep.</string>
     <string name="cut_battery">Battery settings</string>
     <string name="cut_ok">Close</string>
@@ -653,4 +652,14 @@
     <string name="widget_waiting">Need you: %1$d</string>
     <string name="widget_running">Running: %1$d</string>
     <string name="widget_quiet">Nothing running</string>
+    <string name="set_help">Help</string>
+    <string name="report_title">Report a problem</string>
+    <string name="report_hint">You see everything before it is sent.</string>
+    <string name="report_what">What happened?</string>
+    <string name="report_what_hint">What you did, and what you expected</string>
+    <string name="report_details">What goes with it</string>
+    <string name="report_details_helper">The app\'s version, the phone and the last error. What looks like a key, an address or a project\'s name is taken out, but read it first: you can change it.</string>
+    <string name="report_github">Open it on GitHub</string>
+    <string name="report_public">Anyone can read what is on GitHub, and it asks for an account there. Nothing is sent until you confirm on that page. To send it another way, share or copy it.</string>
+    <string name="report_crashed">Argos closed because of an error the last time.</string>
 </resources>

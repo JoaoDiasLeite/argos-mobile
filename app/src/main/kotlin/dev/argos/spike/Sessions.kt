@@ -275,7 +275,7 @@ object Sessions {
                 },
             )
         } catch (e: Throwable) {
-            SpikeApp.recordFailure(app, "Could not start '$command'", e)
+            SpikeApp.recordFailure(app, "Could not start '${command.substringBefore(' ')}'", e)
             Setup.failure = e.toString()
             null
         }

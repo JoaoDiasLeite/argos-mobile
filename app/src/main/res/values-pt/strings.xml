@@ -563,7 +563,6 @@
     <string name="import_passphrase">Frase-chave do ficheiro</string>
     <string name="import_passphrase_helper">Vazia traz os servidores sem as palavras-passe.</string>
     <string name="import_wrong">Esta não é a frase do ficheiro. Nada foi trazido.</string>
-    <string name="set_failed_copy">Copiar o relatório</string>
     <string name="cut_body">O telemóvel fechou o Argos enquanto isto corria: %1$s. As conversas estão guardadas e podem ser abertas outra vez. Para não voltar a acontecer, deixa o Argos usar a bateria sem restrições; num Samsung, tira-o também das aplicações em suspensão.</string>
     <string name="cut_battery">Definições de bateria</string>
     <string name="cut_ok">Fechar</string>
@@ -653,4 +652,14 @@
     <string name="widget_waiting">Precisam de ti: %1$d</string>
     <string name="widget_running">Em curso: %1$d</string>
     <string name="widget_quiet">Nada em curso</string>
+    <string name="set_help">Ajuda</string>
+    <string name="report_title">Comunicar um problema</string>
+    <string name="report_hint">Vês tudo antes de enviar.</string>
+    <string name="report_what">O que aconteceu?</string>
+    <string name="report_what_hint">O que fizeste e o que esperavas</string>
+    <string name="report_details">O que vai junto</string>
+    <string name="report_details_helper">A versão da app, o telemóvel e o último erro. O que parece uma chave, um endereço ou o nome de um projeto é retirado, mas lê primeiro: podes alterar.</string>
+    <string name="report_github">Abrir no GitHub</string>
+    <string name="report_public">O que está no GitHub pode ser lido por qualquer pessoa, e é preciso ter lá conta. Nada é enviado até confirmares nessa página. Para enviar de outra forma, partilha ou copia.</string>
+    <string name="report_crashed">Da última vez, o Argos fechou por causa de um erro.</string>
 </resources>

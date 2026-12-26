@@ -226,7 +226,10 @@ private fun GeneralSection() {
             Block(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), kind = BlockKind.Error) {
                 Text(stringResource(R.string.set_failed), color = LocalArgos.current.error, fontSize = 14.sp)
                 val host = LocalHost.current
-                GhostButton(stringResource(R.string.set_failed_copy), Modifier.padding(top = 8.dp), icon = Icons.Copy) { host.copy(failure) }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(stringResource(R.string.report_title)) { Report.open = true }
+                    GhostButton(stringResource(R.string.action_copy), icon = Icons.Copy) { host.copy(failure) }
+                }
                 if (Settings.devMode.value) {
                     Text(
                         failure.takeLast(900),
@@ -479,6 +482,9 @@ private fun SystemSection() {
             }
         }
     }
+
+    GroupTitle(stringResource(R.string.set_help))
+    SettingRow(stringResource(R.string.report_title), hint = stringResource(R.string.report_hint), onClick = { Report.open = true }) {}
 
     if (Settings.devMode.value && (Settings.alphaShell.value || Settings.alphaDiagnostics.value)) {
         GroupTitle(stringResource(R.string.set_developer))
