@@ -112,10 +112,13 @@ object Metered {
     /** Whether a large download may start now. When not, the user is told why. */
     fun allows(ctx: Context): Boolean {
         if (!Settings.wifiOnly.value) return true
-        val metered = ctx.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+        val metered = now(ctx)
         if (metered) Toast.makeText(ctx, R.string.metered_blocked, Toast.LENGTH_LONG).show()
         return !metered
     }
+
+    /** Whether the network in use is one of those. */
+    fun now(ctx: Context): Boolean = ctx.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
 }
 
 fun megabytes(bytes: Long): String = when {
