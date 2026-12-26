@@ -273,6 +273,13 @@ tablet, and keeps a picture of every screen (`scripts/screens.py`). With an emul
 running: `./gradlew -Pargos.emulator assembleDebug`, then
 `scripts/screens.py app/build/outputs/apk/debug/app-debug.apk pictures`.
 
+## See that the CLIs still install
+
+The **clis** workflow installs Claude Code, Codex and Antigravity every day on 64-bit ARM, in the
+app's own Alpine and under its own proot, and sees that each starts and answers in the shapes the
+app reads (`scripts/check-cli.sh`). When one stops working it opens an issue, and closes it when
+it works again. Nobody signs in there, so a chat is not tried.
+
 ## Conventions
 
 Same as Argos: Conventional Commits in English, every commit signed off

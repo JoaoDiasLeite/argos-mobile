@@ -1,0 +1,84 @@
+name: clis
+
+# Installs each CLI on a machine like the phones', every day, as the app does. The
+# vendors publish when they like, and what they change can stop one from starting:
+# an issue says so before a user does. GitHub turns the schedule off after 60 days
+# without a commit; the workflow's page turns it on again.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/clis.yml"
+      - "scripts/check-cli.sh"
+      - "scripts/report-clis.py"
+      - "scripts/build-proot.sh"
+      - "app/src/main/assets/*.mjs"
+      - "app/src/main/kotlin/dev/argos/spike/Cli.kt"
+      - "app/src/main/kotlin/dev/argos/spike/BaseSystem.kt"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        cli: [claude, codex, gemini]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build proot from pinned source
+        run: HOST_BUILD=1 scripts/build-proot.sh
+
+      - name: Install it and see that it starts
+        id: check
+        run: |
+          scripts/check-cli.sh ${{ matrix.cli }} && exit 0
+          echo "Once more, in case a download failed."
+          sleep 60
+          scripts/check-cli.sh ${{ matrix.cli }}
+
+      - name: Keep what came of it
+        if: always() && steps.check.outcome != 'skipped'
+        run: |
+          mkdir -p "result/${{ matrix.cli }}"
+          echo "${{ steps.check.outcome }}" > "result/${{ matrix.cli }}/outcome.txt"
+          cp check-result.txt "result/${{ matrix.cli }}/"
+          { echo "**${{ matrix.cli }}**: ${{ steps.check.outcome }}"; echo; echo '```'; cat check-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.check.outcome != 'skipped'
+        with:
+          name: cli-${{ matrix.cli }}
+          path: result/
+
+  # Apart from the check, so that what a vendor's installer runs never has a token that can write.
+  report:
+    needs: check
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          for cli in claude codex gemini; do
+            gh run download "$GITHUB_RUN_ID" --name "cli-$cli" --dir results || echo "no result for $cli"
+          done
+          python3 scripts/report-clis.py results

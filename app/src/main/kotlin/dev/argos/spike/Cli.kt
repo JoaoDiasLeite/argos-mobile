@@ -32,7 +32,7 @@ enum class Cli(
     GEMINI("gemini", "Antigravity", "agy", null, 340, null, "agy usage --json", null, null),
     ;
 
-    /** How it is installed. Claude Code has steps of its own in [Setup]; [script] is there when this runs. */
+    /** How it is installed. Claude Code has steps of its own in [Setup]; [script] is there when this runs. scripts/check-cli.sh tries the same every day. */
     val installer: String?
         get() = when (this) {
             CLAUDE -> null
