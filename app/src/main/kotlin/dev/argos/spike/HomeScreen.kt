@@ -60,6 +60,8 @@ class ChatTarget(project: Project? = null) {
 /** Starts the chat and opens it. The first message, if any, becomes its name, or [named] does. */
 fun startChat(ctx: Context, host: Host, target: ChatTarget, prompt: String, untitled: String, named: String = prompt) {
     val account = target.account ?: return
+    // The first steps end with a chat that can be answered.
+    if (Accounts.auth[account.id] is AuthState.SignedIn) Settings.guide.value = false
     val title = named.trim().lineSequence().firstOrNull().orEmpty().take(48).ifBlank { untitled }
     host.askForNotifications()
     if (Settings.chatForm.value && Chats.supports(account.cli)) {
@@ -217,7 +219,8 @@ fun HomeScreen() {
     }
     val signedIn = Accounts.list.count { Accounts.auth[it.id] is AuthState.SignedIn }
     val needs = Accounts.list.filter {
-        Settings.enabled(it.cli) && Setup.versions[it.cli] != null &&
+        // The first steps ask for it already.
+        !Settings.guide.value && Settings.enabled(it.cli) && Setup.versions[it.cli] != null &&
             Accounts.auth[it.id] == AuthState.SignedOut && Settings.defaultAccount(it.cli) == it
     }
     val waiting = Attention.items
@@ -238,6 +241,14 @@ fun HomeScreen() {
 
         CrashNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))
         InterruptedNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))
+        Guide(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp)) { example ->
+            // With the account that is signed in, whichever CLI it is of.
+            Accounts.list.firstOrNull { Accounts.auth[it.id] is AuthState.SignedIn && it.cli in ChatTarget.available() }?.let {
+                target.cli = it.cli
+                target.account = it
+            }
+            prompt = example
+        }
         Column(
             Modifier
                 .padding(horizontal = m.gutter)

@@ -86,14 +86,15 @@ object Settings {
     /** Updates and CLIs are not downloaded over a network paid by the megabyte. */
     val wifiOnly = Pref("wifiOnly", true)
 
-    val onboarded = Pref("onboarded", false)
+    /** The first steps are on Home: from the first installation until the first chat. */
+    val guide = Pref("guide", false)
     val devMode = Pref("devMode", false)
     val alphaShell = Pref("alphaShell", false)
     val alphaDiagnostics = Pref("alphaDiagnostics", false)
 
     private val all: List<Pref<*>> = listOf(
         themeMode, palette, compact, terminalTextSize, terminalSuggestions, terminalKeyboardRoom, terminalTheme, openOn, lastTab, disabledClis, defaultAccounts, chatForm, codexTalk, talkModel, talkEffort, idleSleep, appLock, wifiOnly,
-        onboarded, devMode, alphaShell, alphaDiagnostics,
+        guide, devMode, alphaShell, alphaDiagnostics,
     )
 
     fun load(ctx: Context) {

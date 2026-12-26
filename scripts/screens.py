@@ -161,6 +161,9 @@ adb("shell", "settings put global window_animation_scale 0; settings put global 
 adb("logcat", "-b", "crash", "-c")
 start()
 check("onboarding")
+expect("the welcome", "Nothing goes through Argos", "Get started")
+if look("needs about 1 GB") is not None:
+    problems.append("the welcome says there is little room")
 adb("shell", "am", "force-stop", PACKAGE)
 
 now = int(time.time() * 1000)
@@ -179,7 +182,6 @@ prefs("history", chats=[
 ])
 prefs("servers", servers=[dict(id=SERVER, name="Web", host="example.com", port=22, user="deploy", useKey=False, favourite=True, notes="Behind the proxy.")])
 prefs("tasks", list=[dict(id="t1", text="Call Ana", due=now + 7200000, repeat="None", done=0), dict(id="t2", text="Read the logs", due=0, repeat="None", done=0)])
-prefs("settings", onboarded=True)
 put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messages=[
     dict(r="User", t="Why does the login fail?"),
     dict(r="Tool", t="Read src/login.ts"),
@@ -323,6 +325,20 @@ fresh()
 if tap("Settings", 0) and tap("System", 0) and tap("Report a problem", 6):
     check("report-settings")
 
+# The first steps, as they are after the first installation.
+adb("shell", "am", "force-stop", PACKAGE)
+prefs("settings", guide=True)
+start()
+time.sleep(4)  # who is signed in is asked first
+check("guide")
+expect("the first steps", "First steps", "With your Claude account", "With your ChatGPT account", "about 420 MB")
+if look("Sign in to Claude Code") is not None:
+    problems.append("Home asks twice for the sign-in")
+if tap("Skip", 0):
+    if look("First steps") is not None:
+        problems.append("the first steps do not go away")
+    expect("home without the first steps", "Sign in to Claude Code")
+
 adb("shell", "settings put system font_scale 1.6")
 fresh()
 walk("large-")
@@ -336,6 +352,54 @@ if tap("Fix the login page", 0):
     expect("tablet-conversation", "Something failed", "Update the server", "Settings")
 
 adb("shell", "wm size reset; wm density reset")
+
+# The pictures of the page and of the README (docs/pictures), with content made up for them.
+adb("shell", "am", "force-stop", PACKAGE)
+now = int(time.time() * 1000)
+prefs("settings", guide=True, themeMode="dark")
+prefs("projects", projects=[
+    dict(id="general", name="General", path="/root/work", lastUsed=now - 90000000),
+    dict(id=PROJECT, name="Recipes", path="/root/projects/shop", lastUsed=now),
+])
+prefs("history", chats=[
+    dict(id=CHAT, title="Search misses words with accents", cli="claude", account="default", project=PROJECT, lastUsed=now - 60000, chat=True, tags=["website"]),
+    dict(id=CHAT.replace("2", "4"), title="Dinner for four", cli="claude", account="default", project="general", lastUsed=now - 9000000, chat=True),
+    dict(id=CHAT.replace("2", "6"), title="Why is the backup slow?", cli="codex", account="default-codex", project="general", lastUsed=now - 90000000),
+])
+prefs("servers", servers=[
+    dict(id=SERVER, name="Website", host="web.example.com", port=22, user="deploy", useKey=True, favourite=True, notes=""),
+    dict(id=SERVER.replace("3", "7"), name="Database", host="db.example.com", port=22, user="ops", useKey=True, notes=""),
+    dict(id=SERVER.replace("3", "8"), name="Home backup", host="192.0.2.20", port=22, user="me", useKey=False, notes=""),
+])
+prefs("tasks", list=[
+    dict(id="t1", text="Call Ana about the photos", due=now + 7200000, repeat="None", done=0),
+    dict(id="t2", text="Renew the domain", due=now + 180000000, repeat="None", done=0),
+    dict(id="t3", text="Water the plants", due=now + 90000000, repeat="Weekly", done=0),
+    dict(id="t4", text="Add a page for desserts", due=0, repeat="None", done=0),
+])
+put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messages=[
+    dict(r="User", t="The search on the recipes page misses words with accents. Can you fix it?"),
+    dict(r="Tool", t="Read src/search.js"),
+    dict(r="Tool", t="Edit src/search.js"),
+    dict(r="Assistant", t="It compared the letters as they were typed, so **acucar** never found **açúcar**. Both sides now lose their accents first:\n\n```js\nconst plain = (text) => text\n  .normalize('NFD')\n  .replace(/\\p{M}/gu, '')\n  .toLowerCase()\n```\n\nI tried it on your 12 recipes, and each is found with and without accents."),
+    dict(r="User", t="Great. Is there a test for it?"),
+    dict(r="Tool", t="Write test/search.test.js"),
+    dict(r="Assistant", t="There is now, in `test/search.test.js`: three words with accents and one without. All four pass."),
+])))
+adb("shell", "settings put global sysui_demo_allowed 1")
+for what in ("enter", "clock -e hhmm 0930", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4", "network -e mobile hide", "notifications -e visible false"):
+    adb("shell", f"am broadcast -a com.android.systemui.demo -e command {what}", check=False)
+start()
+time.sleep(4)
+check("page-guide")
+for tab in ("Tasks", "Servers"):
+    if tap(tab, 0):
+        check("page-" + tab.lower())
+if tap("Chat", 0):
+    check("page-chats")
+    if tap("Search misses words", 0):
+        check("page-chat")
+adb("shell", "am broadcast -a com.android.systemui.demo -e command exit", check=False)
 print("without a name for a screen reader:", *sorted(unnamed), sep="\n  ")
 if problems:
     raise SystemExit("\n".join(["problems:"] + problems))

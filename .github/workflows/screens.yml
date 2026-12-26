@@ -63,6 +63,18 @@ jobs:
           done
           python3 scripts/screens.py app/build/outputs/apk/debug/app-debug.apk pictures
 
+      # The log can be read where the artifact cannot: from a session that writes the page.
+      - name: Put the pictures of the page in the log
+        if: github.ref != 'refs/heads/main'
+        run: |
+          sudo apt-get install -y -q webp > /dev/null
+          for picture in pictures/page-*.png; do
+            cwebp -quiet -q 82 -resize 640 0 "$picture" -o page.webp
+            echo "PICTURE $(basename "$picture" .png) $(sha256sum page.webp | cut -c1-64)"
+            base64 -w 4000 page.webp
+            echo "PICTURE END"
+          done
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -12,6 +12,11 @@ It is an early development build.
 A phone port of the desktop [Argos](https://github.com/JoaoDiasLeite/argos): the same
 colours and palettes, type scale and components, with the rail along the bottom edge.
 
+- **First use**: the welcome says what the app needs before anything is downloaded, warns when the
+  phone is short of room and asks first on a network paid by the megabyte. An installation that
+  stops for want of network or room says so in plain words. Then Home has the first steps on top:
+  sign in with one of the accounts (Codex and Antigravity can be installed from there), and three
+  examples to start with. They go away with the first chat, or with Skip.
 - **Home**: write what to do, pick the project, the CLI and the account, and start.
   Files of the phone go along with the clip, and what another app shares with Argos (text,
   links, images, files) waits there for you to pick where it goes.
