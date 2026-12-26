@@ -236,6 +236,7 @@ fun HomeScreen() {
             },
         )
 
+        CrashNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))
         InterruptedNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))
         Column(
             Modifier

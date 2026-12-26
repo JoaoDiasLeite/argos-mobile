@@ -103,7 +103,10 @@ class AppActivity : ComponentActivity() {
         super.onResume()
         Lock.arrive(this)
         Attention.front = true
-        SpikeApp.takeFailure(this)?.let { Setup.failure = it }
+        SpikeApp.takeFailure(this)?.let {
+            // A crash is told on Home; what else failed, where the installations are.
+            if (it.startsWith(SpikeApp.CRASH) && Setup.claudeVersion != null) Report.crashed = true else Setup.failure = it
+        }
         Setup.refresh(this)
         if (Setup.ready) Accounts.refreshAll(this)
         Updater.check(this, manual = false)

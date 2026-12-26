@@ -191,6 +191,7 @@ private fun Screens() {
         }
     }
 
+    if (Report.open) ReportSheet { Report.open = false }
     if (Setup.claudeVersion == null) {
         OnboardingScreen()
         return

@@ -310,6 +310,19 @@ if tap("Settings", 0) and tap("System", 0) and tap("Automatic backup") and tap("
             if "argos-auto-" not in made:
                 problems.append("no automatic backup was made")
 
+# After a crash: Home tells of it, and the report has no key and no address in it.
+put("files/last-failure.txt", "Crash on thread main\njava.lang.IllegalStateException: ana@example.com sk-ant-0123456789abcdef0123\n")
+fresh()
+expect("home after a crash", "Argos closed because of an error")
+if tap("Report a problem", 0):
+    check("report")
+    expect("the report", "IllegalStateException", "[address]", "Android 14")
+    if look("ana@example") is not None or look("sk-ant") is not None:
+        problems.append("the report shows a key or an address")
+fresh()
+if tap("Settings", 0) and tap("System", 0) and tap("Report a problem", 6):
+    check("report-settings")
+
 adb("shell", "settings put system font_scale 1.6")
 fresh()
 walk("large-")
