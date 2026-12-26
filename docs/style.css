@@ -1,0 +1,70 @@
+/* The colours are those of the app: Warm Rust, light and dark. */
+:root {
+  color-scheme: light dark;
+  --bg0: light-dark(#f7f5f1, #141312);
+  --bg1: light-dark(#eae6de, #1c1b19);
+  --line: light-dark(#cec7ba, #48423a);
+  --text0: light-dark(#2a2622, #efece8);
+  --text1: light-dark(#5d574f, #b3ada4);
+  --rust: light-dark(#ba5b42, #df7a52);
+  --on-rust: light-dark(#ffffff, #141312);
+}
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg0); color: var(--text0); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
+a { color: inherit; text-underline-offset: 3px }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px }
+img { display: block; max-width: 100%; height: auto }
+h1, h2, h3 { line-height: 1.1; letter-spacing: -.02em; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(36px, 5.4vw, 64px) }
+h2 { font-size: clamp(28px, 3.6vw, 42px) }
+h3 { font-size: 21px; letter-spacing: -.01em }
+p { margin: 0; max-width: 62ch; color: var(--text1) }
+
+header, main > section, footer { padding-inline: max(5vw, 20px, calc((100vw - 1160px) / 2)) }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding-block: 18px; font-size: 16px }
+nav a { text-decoration: none; padding-block: 8px }
+nav a:hover { text-decoration: underline }
+nav .name { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; margin-right: auto }
+nav svg { width: 32px; height: 32px; fill: var(--rust) }
+
+.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center; padding-top: 28px }
+.hero p { font-size: 20px; margin-block: 22px 30px }
+.hero small { display: block; margin-top: 16px; font-size: 15px; color: var(--text1) }
+.button { display: inline-block; background: var(--rust); color: var(--on-rust); font-weight: 650; text-decoration: none; padding: 14px 24px; border-radius: 8px }
+.button:hover { filter: brightness(1.07) }
+.phones { position: relative; height: 610px; overflow: hidden }
+.phone { border: 7px solid #0b0a0a; border-radius: 34px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; background: #141312 }
+.phones .phone { position: absolute; width: 300px }
+.phones .phone:first-child { right: 0; top: 74px }
+.phones .phone:last-child { left: 0; top: 10px }
+
+.field { background: var(--bg1) }
+main > section:not(.hero) { padding-block: clamp(52px, 7vw, 92px) }
+.show { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 44px }
+.show .phone { height: 420px; margin-bottom: 20px; border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: none; border-color: light-dark(#2a2622, #302d29) }
+.show p, .facts p { margin-top: 8px }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 36px; margin-top: 52px; padding-top: 40px; border-top: 1px solid var(--line) }
+.steps { display: grid; grid-template-columns: 1fr 1.4fr; gap: 28px 64px }
+ol { margin: 0; padding: 0; list-style: none; counter-reset: n }
+ol li { counter-increment: n; position: relative; padding: 0 0 26px 58px }
+ol li::before { content: counter(n); position: absolute; left: 0; top: -2px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--rust); color: var(--on-rust); font-weight: 700 }
+ol li:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 42px; bottom: 8px; width: 2px; background: var(--line) }
+.steps .need { margin-top: 18px }
+.rust { background: var(--rust); color: var(--on-rust) }
+.rust p { color: inherit; font-size: 19px; margin-top: 18px }
+details { border-top: 1px solid var(--line); padding-block: 16px }
+details:last-of-type { border-bottom: 1px solid var(--line) }
+summary { cursor: pointer; font-size: 19px; font-weight: 600 }
+details p { margin-top: 10px }
+.questions { margin-top: 32px }
+footer { padding-block: 40px 56px; font-size: 15px }
+footer p + p { margin-top: 12px }
+
+@media (max-width: 860px) {
+  .hero, .steps { grid-template-columns: 1fr }
+  .show, .facts { grid-template-columns: 1fr }
+  .phones { height: 500px; max-width: 470px }
+  .phones .phone { width: 62% }
+  .show .phone { max-width: 340px; height: 360px }
+}

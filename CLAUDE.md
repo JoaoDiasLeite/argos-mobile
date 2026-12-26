@@ -13,6 +13,11 @@ the ones actually followed; where a step cannot be done from a cloud session, it
   the app with a made-up installation, goes through its screens and fails when one crashes.
   Its log says what each screen showed; the pictures are its `screens` artifact. There is no
   proot for the emulator, so no chat, terminal or connection is tried there.
+- **The CLIs are installed and started every day** on 64-bit ARM: the **clis** workflow
+  (`scripts/check-cli.sh`) opens an issue when one stops working. Nobody signs in there.
+- **The page and the README have pictures** in `docs/pictures`, made by the screens workflow
+  (`page-*`). On a branch it also writes them in its log, in base64, because a cloud session cannot
+  download artifacts.
 - **Nothing is run on a phone** unless the user does it. The debug APK of a commit is the
   `argos-dev-apk` artifact of its build run; it installs next to the released app.
 - Say so plainly in every report and pull request: "Checked by the CI build only. Nothing
@@ -38,7 +43,8 @@ Conventional Commits, in English:
 1. Start the working branch from the latest `main`
    (`git fetch origin main && git checkout -B <branch> origin/main`). After a pull request
    is merged, the branch is started again from `main` under the same name.
-2. Make the change, update `README.md` where it describes what changed, add both
+2. Make the change, update `docs/FEATURES.md` where it describes what changed (and `README.md`,
+   `PRIVACY.md` or the page in `docs/` when what they say is no longer so), add both
    `values/strings.xml` and `values-pt/strings.xml` for any new text.
 3. Commit and push the branch. Wait for the **build** run of that commit and read its
    result: on a failure, the compiler's lines are in the job's log (`e: file://…`).
