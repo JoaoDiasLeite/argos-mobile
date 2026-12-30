@@ -188,6 +188,7 @@ private fun Screens() {
             if (talk != null && talk.asks.isNotEmpty()) {
                 Background.main { if (talk.asks.isNotEmpty()) Attention.raise(context, talk.id, talk.title, talk.detail, Attention.Why.Asking) }
             }
+            if (shown != null && talk == null) Background.main { Sessions.left(context.applicationContext, shown) }
         }
     }
 

@@ -47,6 +47,30 @@ class TerminalSignalsTest {
         assertEquals(emptyList<Signal>(), read(title("a") + "\u001BPx\u0007y\u001B\\" + "\u001B]9;4;1\u0007", bell = true))
     }
 
+    private fun report(text: String) = "\u001B]7501;$text\u0007"
+
+    @Test
+    fun readsWhatAntigravityReports() {
+        // The first one as recorded from 1.6.6.
+        assertEquals(
+            listOf(Signal.Waiting),
+            read(report("state=blocked:kind=auth:app=antigravity:msg=U2lnbiBpbiByZXF1aXJlZA=="), bell = true),
+        )
+        val turn = report("state=idle:app=antigravity") + report("state=working:app=antigravity") +
+            report("state=working:app=antigravity:title=YQ==") + report("state=blocked:kind=question:msg=YQ==") + "\u0007" +
+            report("state=blocked:kind=question:msg=YQ==:title=Yg==") + report("state=blocked:kind=question:msg=Yg==") +
+            report("state=working") + report("state=blocked:kind=permission:msg=YQ==") + report("state=working") +
+            title("⠋ a") + title("a") + report("state=done:id=a/b") + report("state=done:msg=YQ==") + report("state=idle") +
+            report("state=working") + report("state=error")
+        val told = listOf(
+            Signal.Idle, Signal.Working, Signal.Question, Signal.Question, Signal.Working, Signal.Permission, Signal.Working,
+            Signal.Done, Signal.Idle, Signal.Working, Signal.Failed,
+        )
+        for (piece in listOf(1, 5, Int.MAX_VALUE)) assertEquals(told, read(turn, bell = true, piece = piece))
+        // Longer than what is kept of a command: the state comes first.
+        assertEquals(listOf(Signal.Question), read(report("state=blocked:kind=question:msg=" + "YWFh".repeat(600))))
+    }
+
     @Test
     fun leavesOtherTextAlone() {
         assertEquals(emptyList<Signal>(), read("◐ working ✳ \u001B[0m]0;◐ a\r\n" + title("") + title("vim ◐")))
@@ -62,5 +86,7 @@ class TerminalSignalsTest {
         assertEquals(true, still(title("◐ a") + title("✳ a")))
         assertEquals(false, still(title("a") + title("")))
         assertEquals(false, still(title("a"), bell = true))
+        assertEquals(true, still(report("state=working") + report("state=done"), bell = true))
+        assertEquals(false, still(report("state=done") + report("state=working"), bell = true))
     }
 }

@@ -14,7 +14,9 @@ colours and palettes, type scale and components, with the rail along the bottom 
   Below it: what needs you, what is running, where you left off. A chat that ends its turn
   while you are elsewhere is there, and in a notification with its name and why, until
   you open it. In a terminal this is read off the title the CLI gives it, which Claude Code
-  and Codex change when they stop, to ask something or because they are done.
+  and Codex change when they stop, to ask something or because they are done. Antigravity
+  reports it outright, so its notification says which: a question, a permission, the answer
+  ready or an error. Its question left unanswered on the screen notifies when you leave the chat.
   A conversation can be answered from its notification, and a command it asks to run allowed
   or refused there when it is short enough to be read whole; a locked phone asks for its lock
   first, and with the app's own lock on none of this is offered.
