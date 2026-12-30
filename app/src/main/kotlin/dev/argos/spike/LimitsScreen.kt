@@ -180,7 +180,7 @@ private fun AccountLimits(reading: Limits.Reading, named: Boolean, now: Long) {
     val foot = when {
         Usage.reading(account) || auth == AuthState.Checking && read == null -> stringResource(R.string.limits_reading)
         read != null && account.cli == Cli.CLAUDE -> stringResource(R.string.limits_from_answer, ago(read))
-        read != null && Usage.failed(account) -> stringResource(R.string.limits_failed_kept, ago(read))
+        read != null && !reading.signedOut && Usage.failed(account) -> stringResource(R.string.limits_failed_kept, ago(read))
         read != null -> stringResource(R.string.limits_read, ago(read))
         reading.signedOut -> return
         account.cli == Cli.CLAUDE -> stringResource(R.string.limits_claude_none)
