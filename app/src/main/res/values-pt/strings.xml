@@ -523,8 +523,10 @@
     <string name="rs_helper">Lido agora por SSH. Nada é alterado nem instalado no servidor.</string>
     <string name="ct_title">Contentores</string>
     <string name="ct_none">Não há contentores.</string>
-    <string name="ct_no_program">Este servidor não tem Docker nem Podman.</string>
+    <string name="ct_no_program">Este servidor não tem Docker nem Podman, e não é um nó Proxmox.</string>
     <string name="ct_refused">Este utilizador não pode falar com o %1$s:</string>
+    <string name="ct_pct_refused">Este nó Proxmox não listou os contentores. É preciso ser root: entra como root, ou deixa este utilizador correr %1$s com sudo e sem palavra-passe.</string>
+    <string name="ct_lxc">Contentores do Proxmox (LXC)</string>
     <string name="ct_shell">Abrir um terminal nele</string>
     <string name="ct_logs">Seguir o registo</string>
     <string name="ct_start">Iniciar</string>

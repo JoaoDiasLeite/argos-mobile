@@ -523,8 +523,10 @@
     <string name="rs_helper">Read over SSH just now. Nothing is changed or installed on the server.</string>
     <string name="ct_title">Containers</string>
     <string name="ct_none">No containers.</string>
-    <string name="ct_no_program">Neither Docker nor Podman is on this server.</string>
+    <string name="ct_no_program">This server has neither Docker nor Podman, and is not a Proxmox node.</string>
     <string name="ct_refused">This user may not speak to %1$s:</string>
+    <string name="ct_pct_refused">This Proxmox node did not list its containers. That takes root: sign in as root, or let this user run %1$s with sudo and no password.</string>
+    <string name="ct_lxc">Proxmox containers (LXC)</string>
     <string name="ct_shell">Open a terminal in it</string>
     <string name="ct_logs">Follow the log</string>
     <string name="ct_start">Start</string>

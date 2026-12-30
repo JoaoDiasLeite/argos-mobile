@@ -142,65 +142,82 @@ fun ContainersScreen(server: Server) {
         failed?.let { why ->
             Block(Modifier.padding(m.gutter), kind = BlockKind.Error) { Text(why, color = c.text1, fontSize = 13.sp, lineHeight = 18.sp) }
         }
-        when (listing) {
-            null -> EmptyState(stringResource(R.string.rs_no_answer))
-            RemoteText.Listing.None -> EmptyState(stringResource(R.string.ct_no_program))
-            is RemoteText.Listing.Failed -> Block(Modifier.padding(m.gutter), kind = BlockKind.Warn) {
-                Text(stringResource(R.string.ct_refused, listing.program) + "\n" + listing.why.take(400), color = c.text1, fontSize = 13.sp, lineHeight = 18.sp)
+        if (listing == null) {
+            EmptyState(stringResource(R.string.rs_no_answer))
+            return@Asked
+        }
+        // One that refuses does not hide what the other one listed.
+        listing.refused.forEach { refusal ->
+            val what = if (refusal.program == RemoteText.PCT) stringResource(R.string.ct_pct_refused, RemoteText.PCT) else stringResource(R.string.ct_refused, refusal.program)
+            Block(Modifier.padding(m.gutter), kind = BlockKind.Warn) {
+                Text((what + "\n" + refusal.why.take(400)).trim(), color = c.text1, fontSize = 13.sp, lineHeight = 18.sp)
             }
-            is RemoteText.Listing.Found -> {
-                if (listing.containers.isEmpty()) EmptyState(stringResource(R.string.ct_none))
-                listing.containers.forEachIndexed { index, container ->
-                    ListRow(
-                        container.name,
-                        subtitle = listOf(container.project, container.image, container.ports.joinToString(" ")).filter { it.isNotEmpty() }.joinToString(" · "),
-                        meta = container.status.substringBefore(" ("),
-                        divider = index < listing.containers.size - 1,
-                        leading = { StatusDot(if (container.running) c.success else c.text2) },
-                    ) { picked = container }
+        }
+        val containers = listing.containers
+        if (containers == null) {
+            if (listing.refused.isEmpty()) EmptyState(stringResource(R.string.ct_no_program))
+            return@Asked
+        }
+        if (containers.isEmpty()) EmptyState(stringResource(R.string.ct_none))
+        val (lxc, others) = containers.partition { it.lxc }
+        listOf(others, lxc).forEach { group ->
+            if (group.isNotEmpty() && group === lxc) {
+                Eyebrow(stringResource(R.string.ct_lxc), Modifier.padding(top = if (others.isEmpty()) 0.dp else m.sectionGap), count = lxc.size)
+            }
+            group.forEachIndexed { index, container ->
+                ListRow(
+                    container.name,
+                    subtitle = listOf(container.project, container.image, container.ports.joinToString(" ")).filter { it.isNotEmpty() }.joinToString(" · "),
+                    meta = container.status.substringBefore(" ("),
+                    divider = index < group.size - 1,
+                    leading = { StatusDot(if (container.running) c.success else c.text2) },
+                ) { picked = container }
+            }
+        }
+        picked?.let { container ->
+            Sheet(container.name, onDismiss = { picked = null }) {
+                if (container.running) {
+                    MenuRow(stringResource(R.string.ct_shell)) {
+                        picked = null
+                        Sessions.openRemote(context, server, RemoteText.shell(container), container.name)?.let { Nav.open(it) }
+                    }
                 }
-                picked?.let { container ->
-                    Sheet(container.name, onDismiss = { picked = null }) {
-                        if (container.running) {
-                            MenuRow(stringResource(R.string.ct_shell)) {
-                                picked = null
-                                Sessions.openRemote(context, server, RemoteText.shell(listing, container), container.name)?.let { Nav.open(it) }
-                            }
-                        }
-                        MenuRow(stringResource(R.string.ct_logs)) {
+                RemoteText.logs(container)?.let { logs ->
+                    MenuRow(stringResource(R.string.ct_logs)) {
+                        picked = null
+                        Sessions.openRemote(context, server, logs, container.name)?.let { Nav.open(it) }
+                    }
+                }
+                val acts = if (container.running) listOf(RemoteText.Act.Restart, RemoteText.Act.Stop) else listOf(RemoteText.Act.Start)
+                if (!working) {
+                    acts.forEach { act ->
+                        MenuRow(stringResource(act.label), danger = act == RemoteText.Act.Stop) {
                             picked = null
-                            Sessions.openRemote(context, server, RemoteText.logs(listing, container), container.name)?.let { Nav.open(it) }
-                        }
-                        val acts = if (container.running) listOf(RemoteText.Act.Restart, RemoteText.Act.Stop) else listOf(RemoteText.Act.Start)
-                        if (!working) {
-                            acts.forEach { act ->
-                                MenuRow(stringResource(act.label), danger = act == RemoteText.Act.Stop) {
-                                    picked = null
-                                    acting = container to act
-                                }
-                            }
+                            acting = container to act
                         }
                     }
                 }
-                acting?.let { (container, act) ->
-                    ConfirmSheet(
-                        stringResource(act.label) + " · " + container.name,
-                        if (server.production) stringResource(R.string.prod_title, server.name) else stringResource(R.string.ct_act_body, server.name),
-                        stringResource(act.label), onDismiss = { acting = null },
-                    ) {
-                        acting = null
-                        working = true
-                        failed = null
-                        val line = Servers.sshQuiet(server, RemoteText.act(listing, container, act) + " 2>&1")
-                        Background.net.execute {
-                            val end = runCatching { RemoteRun.run(context.applicationContext, server, line!!, timeoutSec = 90) }.getOrNull()
-                            Background.main {
-                                working = false
-                                val said = end as? RemoteRun.End.Said
-                                if (said?.status != 0) failed = said?.text?.trim()?.take(400).orEmpty().ifEmpty { context.getString(R.string.rs_no_answer) }
-                                changed++
-                            }
-                        }
+            }
+        }
+        acting?.let { (container, act) ->
+            ConfirmSheet(
+                stringResource(act.label) + " · " + container.name,
+                if (server.production) stringResource(R.string.prod_title, server.name) else stringResource(R.string.ct_act_body, server.name),
+                stringResource(act.label), onDismiss = { acting = null },
+            ) {
+                acting = null
+                working = true
+                failed = null
+                val line = Servers.sshQuiet(server, RemoteText.act(container, act) + " 2>&1")
+                Background.net.execute {
+                    val end = runCatching {
+                        RemoteRun.run(context.applicationContext, server, line!!, timeoutSec = RemoteText.actSeconds(container, act))
+                    }.getOrNull()
+                    Background.main {
+                        working = false
+                        val said = end as? RemoteRun.End.Said
+                        if (said?.status != 0) failed = said?.text?.trim()?.take(400).orEmpty().ifEmpty { context.getString(R.string.rs_no_answer) }
+                        changed++
                     }
                 }
             }
