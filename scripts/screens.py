@@ -264,6 +264,37 @@ def pick(*steps):
     return True
 
 
+# The limits of the plans: what each CLI last said, with the other two made up as installed for this alone.
+def limit(minutes, used, left, group="", at=0):
+    return dict(minutes=minutes, used=used, resetsAt=now + left * 60000, group=group, at=at)
+
+
+adb("shell", "am", "force-stop", PACKAGE)
+now = int(time.time() * 1000)
+inside("cd files/rootfs/opt/argos/cli && mkdir -p codex/bin gemini/.local/bin && touch codex/bin/codex gemini/.local/bin/agy")
+put("files/rootfs/opt/argos/cli/codex/lib/node_modules/@openai/codex/package.json", json.dumps(dict(version="9.9.9")))
+prefs("usage", **{
+    "default": dict(at=now - 1800000, windows=[limit(300, 62, 170), limit(10080, 41, 4000)]),
+    "default-codex": dict(at=now - 60000, windows=[limit(300, 18, 105), limit(10080, 93, 2000)]),
+    "default-gemini": dict(at=now - 60000, windows=[
+        limit(300, 35, -20, "Gemini Models"), limit(10080, 12, 5000, "Gemini Models"),
+        limit(300, 0, 300, "Claude and GPT models"), limit(10080, 0, 10080, "Claude and GPT models")]),
+})
+start()
+if tap("Limits", 0):
+    check("page-limits")  # by this name the log has its picture too
+    expect("the limits", "Codex: at this pace, the week runs out", "Claude Code", "62%", "At this pace, it runs out", "Lasts until it renews")
+    for turn in range(3):
+        adb("shell", "input swipe 500 1700 500 500 300")
+        time.sleep(0.8)
+    check("page-limits-end")
+    expect("the end of the limits", "Antigravity", "It has renewed since", "Not used yet", "The line on each bar")
+    back()
+if tap("Settings", 0) and tap("General", 0):
+    expect("the settings", "Limits", "Codex: at this pace")
+adb("shell", "am", "force-stop", PACKAGE)
+inside("rm -rf files/rootfs/opt/argos/cli/codex files/rootfs/opt/argos/cli/gemini shared_prefs/usage.xml")
+
 # A file of the desktop, with one conversation: brought in by the phone's file picker, as a person would.
 SESSION = "55555555-5555-4555-8555-555555555555"
 said = [

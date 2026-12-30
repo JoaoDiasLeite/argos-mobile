@@ -126,9 +126,14 @@ colours and palettes, type scale and components, with the rail along the bottom 
   Portuguese or English ("call Ana tomorrow at 9:30", "todos os dias às 9h"). A task can repeat, and
   be taken to a new chat. A reminder may come a few minutes late: Android decides, when the
   phone sleeps.
-- **Limits, storage and updates**: how much of each account's plan is used, as its CLI says it
-  (Claude Code says it along with an answer, so its number is from the last conversation), with
-  a warning from 85%. A page tells what Argos takes of the phone and clears what can go. The
+- **Limits**: one page, opened from the dial on Home or from Settings, has the limits of Claude Code,
+  Codex and Antigravity together, for every account: how much of each is used, when it renews, and
+  whether it lasts until then at the pace so far. On top is the one that needs attention, and
+  which of the others have room. The dial takes the colour of what is close. Each number is what the
+  CLI itself says. Codex and Antigravity are asked, which spends nothing; Claude Code says it only
+  along with an answer in a conversation, so its number is from the last one and says how old it is.
+  Home and a conversation warn from 85%.
+- **Storage and updates**: a page tells what Argos takes of the phone and clears what can go. The
   CLIs' updates wait for the chats to end; one that does not run is undone, and Claude Code can
   go back a version. Large downloads wait for Wi-Fi unless Settings says otherwise.
 - **For who does not see the screen well**: switches, tabs and choices say their state to a

@@ -44,7 +44,7 @@ signed with the same key as the app you have.
 - **Projects**, from a folder or a Git repository, with their files and what changed since the last commit.
 - **Servers** over SSH, with a terminal, their status, their containers and tunnels.
 - **Tasks** with reminders, written as you would say them.
-- **Several accounts** per tool, side by side, with how much of each plan is used.
+- **Several accounts** per tool, side by side, and one page with how much of each plan is used and whether it lasts until it renews.
 - **Backups**, by hand or automatic, closed with a passphrase if you want.
 - In **English and Portuguese**, light and dark, on phones and tablets.
 
