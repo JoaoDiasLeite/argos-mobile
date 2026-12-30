@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dev build reads apart from the released app, as on the desktop (build/icon-dev.png):
+         the mark in the accent, here on bg-0 because a launcher icon cannot be transparent. -->
+    <color name="ic_launcher_background">#141312</color>
+    <color name="ic_launcher_mark">#DF7A52</color>
+</resources>
