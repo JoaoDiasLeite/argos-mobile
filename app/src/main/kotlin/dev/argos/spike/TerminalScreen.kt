@@ -329,6 +329,15 @@ fun SessionScreen(session: Session) {
             Settings.terminalKeyboardRoom.value = keyboardNow
         }
     }
+    // Leaving the app sends the keyboard away, which looks like the user putting it away; the
+    // system then brings it back by itself on the return. With the bars left on the bottom edge
+    // they would be behind it. One on its way down is gone before this is over.
+    val covering = keyboardNow > bars && typing && lowered && !panel && !sheet
+    LaunchedEffect(covering) {
+        if (!covering) return@LaunchedEffect
+        delay(600)
+        lowered = false
+    }
     val reserve = maxOf(room, keyboardNow, bars)
     val keyboardMode = pty.exitStatus == null && direct
     // What is under the bars now: the keyboard, or the system's own bar.
