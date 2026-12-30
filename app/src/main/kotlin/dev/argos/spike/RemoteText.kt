@@ -102,9 +102,13 @@ object RemoteText {
     private val DISK = Regex("^\\S+\\s+(\\d+)\\s+\\d+\\s+\\d+\\s+(\\d+)%\\s+(.+)$")
     private val UNIT = Regex("[A-Za-z0-9_][A-Za-z0-9_.@:\\\\-]+")
 
-    // Containers.
+    // Containers: Docker's or Podman's, and beside them a Proxmox node's own (LXC).
+
+    /** What answers for a container, and whether it did so only through sudo. */
+    data class Program(val name: String, val sudo: Boolean)
 
     data class Container(
+        val program: Program,
         val id: String,
         val name: String,
         val image: String,
@@ -112,61 +116,93 @@ object RemoteText {
         val project: String = "",
         val ports: List<String> = emptyList(),
     ) {
-        val running: Boolean get() = status.startsWith("Up", ignoreCase = true)
+        val lxc: Boolean get() = program.name == PCT
+        val running: Boolean get() = status.startsWith(if (lxc) "running" else "Up", ignoreCase = true)
     }
 
-    sealed interface Listing {
-        class Found(val program: String, val sudo: Boolean, val containers: List<Container>) : Listing
+    /** A program that is there and would not list its containers. */
+    data class Refusal(val program: String, val why: String)
 
-        /** Neither Docker nor Podman is there. */
-        data object None : Listing
-        class Failed(val program: String, val why: String) : Listing
-    }
+    /** [containers] is null when nothing listed any: with no [refused] either, the server has no program for them. */
+    class Listing(val containers: List<Container>?, val refused: List<Refusal>)
+
+    /** By its path: it is often missing from the PATH of a user who is not root, and a rule of sudo names it so. */
+    const val PCT = "/usr/sbin/pct"
 
     private const val FULL = "{{.ID}}|{{.Names}}|{{.Image}}|{{.Ports}}|{{.Label \"com.docker.compose.project\"}}|{{.Status}}"
     private const val BASIC = "{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}"
 
-    /** Where the user may not speak to Docker, sudo is tried in the form that never asks. */
+    /** Where the user may not speak to Docker, or to pct, sudo is tried in the form that never asks. */
     fun containersCommand(): String = "sh -c " + Guest.quote(
         listOf(
             "echo", "F=${Guest.quote(FULL)}", "B=${Guest.quote(BASIC)}",
+            "engines() {",
             "for p in docker podman; do",
             "  command -v \$p >/dev/null 2>&1 || continue",
-            "  if o=\$(\$p ps -a --format \"\$F\" 2>&1) || o=\$(\$p ps -a --format \"\$B\" 2>&1); then echo \"$MARK list \$p\"; echo \"\$o\"; exit 0; fi",
-            "  if s=\$(sudo -n \$p ps -a --format \"\$F\" 2>/dev/null) || s=\$(sudo -n \$p ps -a --format \"\$B\" 2>/dev/null); then echo \"$MARK sudo \$p\"; echo \"\$s\"; exit 0; fi",
-            "  echo \"$MARK failed \$p\"; echo \"\$o\" | head -n 3; exit 0",
+            "  if o=\$(\$p ps -a --format \"\$F\" 2>&1) || o=\$(\$p ps -a --format \"\$B\" 2>&1); then echo \"$MARK list \$p\"; echo \"\$o\"; return; fi",
+            "  if s=\$(sudo -n \$p ps -a --format \"\$F\" 2>/dev/null) || s=\$(sudo -n \$p ps -a --format \"\$B\" 2>/dev/null); then echo \"$MARK sudo \$p\"; echo \"\$s\"; return; fi",
+            "  echo \"$MARK failed \$p\"; echo \"\$o\" | head -n 3; return",
             "done",
             "echo '$MARK none'",
+            "}",
+            "engines",
+            "if [ -x $PCT ]; then",
+            // It can hang, on a cluster that is stuck, and Docker's answer must not be lost with it.
+            "  T=''; command -v timeout >/dev/null 2>&1 && T='timeout 10'",
+            "  if o=\$(\$T $PCT list 2>&1); then echo '$MARK list $PCT'; echo \"\$o\"",
+            "  elif s=\$(\$T sudo -n $PCT list 2>/dev/null); then echo '$MARK sudo $PCT'; echo \"\$s\"",
+            // Without root these lines come before the one that says so.
+            "  else echo '$MARK failed $PCT'; echo \"\$o\" | grep -v '^ipcc_send_rec' | head -n 3; fi",
+            "fi",
         ).joinToString("\n"),
     )
 
+    /** Null when the answer is none at all. */
     fun containers(text: String): Listing? {
         val lines = text.replace("\r", "").lines()
-        val at = lines.indexOfFirst { it.startsWith("$MARK ") }
-        if (at < 0) return null
-        val head = lines[at].split(' ')
-        val rest = lines.drop(at + 1)
-        val program = head.getOrNull(2)?.takeIf { it == "docker" || it == "podman" }
-        return when (head[1]) {
-            "none" -> Listing.None
-            "failed" -> Listing.Failed(program ?: return null, rest.filter { it.isNotBlank() }.joinToString("\n"))
-            else -> Listing.Found(
-                program ?: return null, head[1] == "sudo",
-                rest.mapNotNull(::container).sortedWith(compareBy({ !it.running }, { it.project }, { it.name })),
-            )
+        var found: List<Container>? = null
+        val refused = mutableListOf<Refusal>()
+        var answered = false
+        lines.forEachIndexed { at, line ->
+            if (!line.startsWith("$MARK ")) return@forEachIndexed
+            val head = line.trim().split(' ')
+            if (head[1] == "none") answered = true
+            val name = head.getOrNull(2)?.takeIf { it == "docker" || it == "podman" || it == PCT } ?: return@forEachIndexed
+            val rest = lines.drop(at + 1).takeWhile { !it.startsWith("$MARK ") }
+            answered = true
+            if (head[1] == "failed") {
+                refused += Refusal(name, rest.filter { it.isNotBlank() }.joinToString("\n"))
+            } else {
+                val program = Program(name, head[1] == "sudo")
+                found = found.orEmpty() + rest.mapNotNull { if (name == PCT) lxc(program, it) else container(program, it) }
+                    .sortedWith(compareBy({ !it.running }, { it.project }, { it.name }))
+            }
         }
+        return if (answered) Listing(found, refused) else null
     }
 
     private val ID = Regex("^[0-9a-f]{12,64}$")
     private val PORT = Regex("(\\d+(?:-\\d+)?)->(\\d+(?:-\\d+)?)/(\\w+)")
 
-    private fun container(line: String): Container? {
+    /** A Proxmox id goes from 100 to 999999999. */
+    private val VMID = Regex("^[1-9]\\d{2,8}$")
+
+    /** `VMID Status Lock Name`, with nothing under Lock most of the time. */
+    private val LXC = Regex("^(\\d+)\\s+(\\S+)\\s+(?:(\\S+)\\s+)?(\\S+)$")
+
+    private fun lxc(program: Program, line: String): Container? {
+        val (id, status, lock, name) = LXC.find(line.trim())?.destructured ?: return null
+        if (!VMID.matches(id)) return null
+        return Container(program, id, name, "LXC $id", if (lock.isEmpty()) status else "$status · $lock")
+    }
+
+    private fun container(program: Program, line: String): Container? {
         val parts = line.trim().split('|')
         if (parts.size < 4 || !ID.matches(parts[0])) return null
-        if (parts.size < 6) return Container(parts[0], parts[1], parts[2], parts.drop(3).joinToString("|"))
+        if (parts.size < 6) return Container(program, parts[0], parts[1], parts[2], parts.drop(3).joinToString("|"))
         val ports = PORT.findAll(parts[3]).map { it.groupValues[1] + "→" + it.groupValues[2] + if (it.groupValues[3] == "tcp") "" else "/" + it.groupValues[3] }
         return Container(
-            parts[0], parts[1], parts[2], parts.drop(5).joinToString("|"),
+            program, parts[0], parts[1], parts[2], parts.drop(5).joinToString("|"),
             parts[4].takeIf { it != "<no value>" }.orEmpty(), ports.distinct().toList(),
         )
     }
@@ -174,15 +210,27 @@ object RemoteText {
     enum class Act(val word: String) { Start("start"), Stop("stop"), Restart("restart") }
 
     /** Only the id goes in a command, and only one that is one: names are whatever the server says. */
-    private fun on(found: Listing.Found, container: Container, ask: Boolean): String {
-        require(ID.matches(container.id))
-        return if (!found.sudo) found.program else if (ask) "sudo ${found.program}" else "sudo -n ${found.program}"
+    private fun on(container: Container, ask: Boolean): String {
+        require((if (container.lxc) VMID else ID).matches(container.id))
+        val program = container.program
+        return if (!program.sudo) program.name else if (ask) "sudo ${program.name}" else "sudo -n ${program.name}"
     }
 
-    fun shell(found: Listing.Found, container: Container): String =
-        "${on(found, container, true)} exec -it ${container.id} sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'"
+    fun shell(container: Container): String =
+        if (container.lxc) "${on(container, true)} enter ${container.id}"
+        else "${on(container, true)} exec -it ${container.id} sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'"
 
-    fun logs(found: Listing.Found, container: Container): String = "${on(found, container, true)} logs --tail 200 -f ${container.id}"
+    /** Null for a Proxmox container: pct keeps no log of one. */
+    fun logs(container: Container): String? =
+        if (container.lxc) null else "${on(container, true)} logs --tail 200 -f ${container.id}"
 
-    fun act(found: Listing.Found, container: Container, act: Act): String = "${on(found, container, false)} ${act.word} ${container.id}"
+    /** A Proxmox container is asked to shut down, and pct says so when it does not: its `stop` pulls the plug. */
+    fun act(container: Container, act: Act): String = on(container, false) + if (!container.lxc) " ${act.word} ${container.id}" else when (act) {
+        Act.Start -> " start ${container.id}"
+        Act.Stop -> " shutdown ${container.id} --timeout 60"
+        Act.Restart -> " reboot ${container.id} --timeout 60"
+    }
+
+    /** Longer than what is asked takes to give up by itself, so that its own reason is the one shown. */
+    fun actSeconds(container: Container, act: Act): Long = if (container.lxc && act == Act.Restart) 120 else 90
 }
