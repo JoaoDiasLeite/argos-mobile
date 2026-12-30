@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- bg-0 of the default palette. -->
-    <color name="ic_launcher_background">#141312</color>
+    <!-- The launcher icon of the released app, as the desktop app's build/icon.png: the mark in
+         white on the accent. The dev build has its own two colours in src/debug. -->
+    <color name="ic_launcher_background">#DF7A52</color>
+    <color name="ic_launcher_mark">#FFFFFF</color>
 </resources>
