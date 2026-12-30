@@ -364,6 +364,7 @@
     <string name="term_keyboard_words">Sugestões</string>
     <string name="net_local">Este servidor está na tua rede local, que o Android veda ao Argos até a permitires. Se o Android já não perguntar, permite-a nas definições do telemóvel, nas permissões do Argos.</string>
     <string name="attn_asking">Pede a tua autorização</string>
+    <string name="attn_question">Tem uma pergunta para ti</string>
     <string name="action_refuse">Recusar</string>
     <string name="action_answer">Responder</string>
     <string name="ask_command">Correr este comando?</string>

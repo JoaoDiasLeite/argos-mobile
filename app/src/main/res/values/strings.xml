@@ -364,6 +364,7 @@
     <string name="term_keyboard_words">Suggestions</string>
     <string name="net_local">This server is on your local network, which Android keeps from Argos until you allow it. If Android no longer asks, allow it in the phone\'s settings, under the permissions of Argos.</string>
     <string name="attn_asking">Asks for your permission</string>
+    <string name="attn_question">Has a question for you</string>
     <string name="action_refuse">Refuse</string>
     <string name="action_answer">Answer</string>
     <string name="ask_command">Run this command?</string>
