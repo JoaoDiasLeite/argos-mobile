@@ -97,6 +97,16 @@
     <string name="key_more">Mais teclas</string>
     <string name="key_keyboard">Teclado</string>
     <string name="key_lower">Baixar o teclado</string>
+    <string name="key_enter">Enter</string>
+    <string name="agent_send_now">enviar já</string>
+    <string name="agent_queue">em fila</string>
+    <string name="agent_mode">modo</string>
+    <string name="agent_details">detalhes</string>
+    <string name="agent_review">rever</string>
+    <string name="agent_history">histórico</string>
+    <string name="agent_edit_queued">editar fila</string>
+    <string name="agent_background">2.º plano</string>
+    <string name="agent_model">modelo</string>
     <string name="touch_copy">Copiar</string>
     <string name="touch_paste">Colar</string>
     <string name="touch_select">Selecionar</string>
