@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +61,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.ceil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
@@ -137,6 +140,25 @@ fun SessionScreen(session: Session) {
         if (asked) panel = false else unasked = false
     }
     val name = session.cli?.label ?: session.server?.name ?: session.title
+    // Whose keys the row shows. A chat is one CLI from start to end; in a shell of this phone
+    // one may be started by hand at any time, so there it is looked for.
+    var found by remember(pty) { mutableStateOf<Cli?>(null) }
+    val agent = when (session.kind) {
+        SessionKind.Chat -> session.cli
+        SessionKind.Ssh -> session.remoteCli
+        SessionKind.Shell -> found
+        SessionKind.SignIn -> null
+    }
+    LaunchedEffect(pty, exit) {
+        if (session.kind != SessionKind.Shell) return@LaunchedEffect
+        while (exit == null) {
+            found = withContext(Dispatchers.IO) { pty.agentInFront() }
+            delay(1000)
+            // No frame comes while the app is out of sight, and nothing is looked for then.
+            withFrameNanos {}
+        }
+        found = null
+    }
     val shellTitle = stringResource(R.string.alpha_shell)
     val untitledChat = stringResource(R.string.chat_untitled)
 
@@ -195,6 +217,25 @@ fun SessionScreen(session: Session) {
         line.setLength(0)
         pty.secrets?.userTyped()
         if (pty.usable) pty.emulator.dispatchCharacter(MODIFIER_CTRL, letter.code)
+        release()
+    }
+
+    /** A shortcut of the CLI, whatever the ctrl and alt keys of the row say. */
+    fun act(action: RowKey.Action) {
+        if (!pty.usable) return
+        touched++
+        pty.secrets?.userTyped()
+        if (action.sends) {
+            nameFrom(line.toString())
+            line.setLength(0)
+        }
+        action.strokes.forEach { stroke ->
+            if (stroke.char != null) {
+                pty.emulator.dispatchCharacter(stroke.modifiers, stroke.char.code)
+            } else {
+                pty.emulator.dispatchKey(stroke.modifiers, stroke.key)
+            }
+        }
         release()
     }
 
@@ -287,6 +328,15 @@ fun SessionScreen(session: Session) {
             room = keyboardNow
             Settings.terminalKeyboardRoom.value = keyboardNow
         }
+    }
+    // Leaving the app sends the keyboard away, which looks like the user putting it away; the
+    // system then brings it back by itself on the return. With the bars left on the bottom edge
+    // they would be behind it. One on its way down is gone before this is over.
+    val covering = keyboardNow > bars && typing && lowered && !panel && !sheet
+    LaunchedEffect(covering) {
+        if (!covering) return@LaunchedEffect
+        delay(600)
+        lowered = false
     }
     val reserve = maxOf(room, keyboardNow, bars)
     val keyboardMode = pty.exitStatus == null && direct
@@ -554,45 +604,87 @@ fun SessionScreen(session: Session) {
                     },
                 )
             } else if (!passwordBar) {
-                // What a phone keyboard lacks, in one row that scrolls sideways.
+                // What a phone keyboard lacks, in one row: the keys of the CLI in the terminal,
+                // or those of a shell. What does not fit scrolls sideways.
                 val pasteLabel = stringResource(R.string.key_paste)
                 val snippetsLabel = stringResource(R.string.panel_snippets)
                 fun tmux(key: Char) {
                     control('b')
                     type(key)
                 }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FlatIcon(Icons.Braces, snippetsLabel) {
-                        panelTab = 1
-                        panel = true
-                        lowered = false
-                    }
-                    FlatIcon(Icons.Paste, pasteLabel) { pasteClipboard() }
-                    // A file of the phone, an image above all, for a program that runs on the phone.
-                    if (!session.isConnection || session.kind == SessionKind.Shell) {
-                        FlatIcon(Icons.Clip, stringResource(R.string.key_attach)) {
-                            picking = true
-                            picker.launch("*/*")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Another CLI in the terminal starts its keys from the first one.
+                    key(agent) {
+                        Row(
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (agent != null) {
+                                AgentKeys.of(agent).forEach { rowKey ->
+                                    when (rowKey) {
+                                        is RowKey.Action -> {
+                                            val name = stringResource(rowKey.name)
+                                            FlatKey(name, "$name, ${rowKey.shortcut}") { act(rowKey) }
+                                        }
+                                        is RowKey.Symbol -> FlatKey(rowKey.char.toString()) { type(rowKey.char) }
+                                        RowKey.Ctrl -> FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
+                                        RowKey.Alt -> FlatKey("alt", active = alt) { alt = !alt }
+                                        RowKey.Esc -> FlatKey("esc") { press(VTermKey.ESCAPE) }
+                                        RowKey.Tab -> FlatKey("tab") { press(VTermKey.TAB) }
+                                        RowKey.Paste -> FlatIcon(Icons.Paste, pasteLabel) { pasteClipboard() }
+                                        // A file of the phone is of no use to a program on a server.
+                                        RowKey.Attach -> if (!session.isConnection || session.kind == SessionKind.Shell) {
+                                            FlatIcon(Icons.Clip, stringResource(R.string.key_attach)) {
+                                                picking = true
+                                                picker.launch("*/*")
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                FlatIcon(Icons.Braces, snippetsLabel) {
+                                    panelTab = 1
+                                    panel = true
+                                    lowered = false
+                                }
+                                FlatIcon(Icons.Paste, pasteLabel) { pasteClipboard() }
+                                // A file of the phone, an image above all, for a program that runs on the phone.
+                                if (!session.isConnection || session.kind == SessionKind.Shell) {
+                                    FlatIcon(Icons.Clip, stringResource(R.string.key_attach)) {
+                                        picking = true
+                                        picker.launch("*/*")
+                                    }
+                                }
+                                FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
+                                FlatKey("esc") { press(VTermKey.ESCAPE) }
+                                FlatKey("-") { type('-') }
+                                FlatKey("/") { type('/') }
+                                FlatIcon(Icons.ArrowLeft, stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
+                                FlatIcon(Icons.ArrowUp, stringResource(R.string.key_up)) { press(VTermKey.UP) }
+                                FlatIcon(Icons.ArrowDown, stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
+                                FlatIcon(Icons.ArrowRight, stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
+                                FlatKey("ctrl+B, %") { tmux('%') }
+                                FlatKey("ctrl+B, \"") { tmux('"') }
+                                FlatKey("ctrl+B, O") { tmux('o') }
+                                FlatKey("ctrl+B, X") { tmux('x') }
+                                FlatKey("tab") { press(VTermKey.TAB) }
+                                FlatKey("|") { type('|') }
+                                FlatKey("~") { type('~') }
+                            }
                         }
                     }
-                    FlatKey("ctrl", active = ctrl) { ctrl = !ctrl }
-                    FlatKey("esc") { press(VTermKey.ESCAPE) }
-                    FlatKey("-") { type('-') }
-                    FlatKey("/") { type('/') }
-                    FlatIcon(Icons.ArrowLeft, stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
-                    FlatIcon(Icons.ArrowUp, stringResource(R.string.key_up)) { press(VTermKey.UP) }
-                    FlatIcon(Icons.ArrowDown, stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
-                    FlatIcon(Icons.ArrowRight, stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
-                    FlatKey("ctrl+B, %") { tmux('%') }
-                    FlatKey("ctrl+B, \"") { tmux('"') }
-                    FlatKey("ctrl+B, O") { tmux('o') }
-                    FlatKey("ctrl+B, X") { tmux('x') }
-                    FlatKey("tab") { press(VTermKey.TAB) }
-                    FlatKey("|") { type('|') }
-                    FlatKey("~") { type('~') }
+                    // Beside the keys of a CLI the arrows never scroll away: they pick the answers to its questions.
+                    if (agent != null) {
+                        Box(Modifier.width(1.dp).height(22.dp).background(c.border))
+                        FlatIcon(Icons.ArrowLeft, stringResource(R.string.key_left)) { press(VTermKey.LEFT) }
+                        FlatIcon(Icons.ArrowUp, stringResource(R.string.key_up)) { press(VTermKey.UP) }
+                        FlatIcon(Icons.ArrowDown, stringResource(R.string.key_down)) { press(VTermKey.DOWN) }
+                        FlatIcon(Icons.ArrowRight, stringResource(R.string.key_right)) { press(VTermKey.RIGHT) }
+                    }
+                    // The keyboard has an enter of its own. A server's shell keeps the row as it was.
+                    if (typing && lowered && (agent != null || session.kind != SessionKind.Ssh)) {
+                        EnterKey { press(VTermKey.ENTER) }
+                    }
                 }
             }
 
@@ -889,6 +981,25 @@ private fun FlatIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** The enter of the row, there while the keyboard is away. */
+@Composable
+private fun EnterKey(onClick: () -> Unit) {
+    val c = LocalArgos.current
+    val label = stringResource(R.string.key_enter)
+    Box(
+        Modifier
+            .padding(horizontal = 4.dp)
+            .size(width = 46.dp, height = 40.dp)
+            .clip(ControlShape)
+            .background(c.accent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Enter, null, tint = c.onAccent, modifier = Modifier.size(20.dp))
     }
 }
 

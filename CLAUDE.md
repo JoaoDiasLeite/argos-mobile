@@ -104,6 +104,9 @@ commented where it lives, and each is a place to look first when something break
   made-up model, and Antigravity 1.6.6 signed out. An older version is followed by its title:
   a turning sign in front of it while it works. The same says whether a quiet chat may let
   the phone sleep: Claude Code keeps drawing while it waits (`KeepAlive.kt`).
+- The key row of a chat holds the CLI's own shortcuts (`AgentKeys.kt`), checked with Claude Code
+  2.1.358, Codex 0.180.0 and Antigravity 1.6.6. A CLI started by hand in a shell of the phone is
+  found by the group of processes in front on the terminal, in `/proc` (`RunningAgent.kt`).
 - A change of the terminal's size makes the program draw its whole screen again. The
   room under the terminal is therefore held steady while the keyboard is in use
   (`TerminalScreen.kt`).

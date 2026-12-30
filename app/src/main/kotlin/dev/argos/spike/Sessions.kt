@@ -60,6 +60,10 @@ class Session(
     /** When the program on the terminal now was started, on the clock that only runs forward. */
     internal var begunAt = SystemClock.elapsedRealtime()
 
+    /** The CLI that was asked for on the server; null for its shell. */
+    var remoteCli: Cli? = null
+        internal set
+
     var title by mutableStateOf(title)
     var pty by mutableStateOf(pty)
         internal set
@@ -200,7 +204,7 @@ object Sessions {
         return start(
             ctx, title, SessionKind.Ssh, null, null, null, null, server, server.host,
             mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command, serverCli = cli != null,
-        )
+        )?.also { it.remoteCli = cli }
     }
 
     /** A plain shell in the guest: no CLI, no account, nothing sent anywhere. */

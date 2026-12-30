@@ -282,6 +282,9 @@ class PtySession(
         }
     }
 
+    /** The CLI that has the terminal now, whoever started it. Reads files: not for the main thread. */
+    fun agentInFront(): Cli? = if (usable) RunningAgent.of(pid) else null
+
     @Volatile
     private var closed = false
 

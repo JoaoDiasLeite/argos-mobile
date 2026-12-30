@@ -97,6 +97,16 @@
     <string name="key_more">More keys</string>
     <string name="key_keyboard">Keyboard</string>
     <string name="key_lower">Put the keyboard away</string>
+    <string name="key_enter">Enter</string>
+    <string name="agent_send_now">send now</string>
+    <string name="agent_queue">queue</string>
+    <string name="agent_mode">mode</string>
+    <string name="agent_details">details</string>
+    <string name="agent_review">review</string>
+    <string name="agent_history">history</string>
+    <string name="agent_edit_queued">edit queued</string>
+    <string name="agent_background">background</string>
+    <string name="agent_model">model</string>
     <string name="touch_copy">Copy</string>
     <string name="touch_paste">Paste</string>
     <string name="touch_select">Select</string>

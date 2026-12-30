@@ -36,8 +36,12 @@ colours and palettes, type scale and components, with the rail along the bottom 
   one for the other CLIs, is the CLI's own screen in a real terminal
   ([termlib](https://github.com/connectbot/termlib)) with the phone keyboard typing
   straight into it. The terminal takes the whole screen; under it sit a bar with the
-  open terminals and one row of the keys a phone keyboard lacks (the saved commands,
-  paste, Ctrl, Esc, the arrows, the window keys of tmux). The last button of the bar
+  open terminals and one row of the keys a phone keyboard lacks. In a chat they are those of its
+  CLI, called by what they do (send now, change mode, show the details), then Ctrl, Alt, paste and
+  a file of the phone, with the arrows always in sight beside them. In a shell or on a server they
+  are the saved commands, paste, Ctrl, Esc, the arrows and the window keys of tmux; a CLI started by
+  hand in a shell of the phone is noticed, and the row changes to its keys until it ends. While the
+  keyboard is away the row has an Enter, except in a server's shell. The last button of the bar
   trades the keyboard for a panel with the rest of the keys, the commands you saved and
   the terminal's text size and colours; with the keyboard put away, from the panel or
   with Back, the bars rest on the bottom edge and the same button brings it back. The terminal
