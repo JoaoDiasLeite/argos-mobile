@@ -3,12 +3,12 @@ package dev.argos.spike
 /**
  * Reads off a program's output whether it is at work or waits for the user.
  *
- * Claude Code and Codex say so in the title they give the terminal: a turning sign in
- * front of it while they work, another sign or none once they stop, be it because
- * the turn is over, to ask for a permission or to ask a question. Antigravity reports its
- * state outright, with what it waits for ("OSC 7501", the program status protocol), once
- * told that the terminal takes such reports: see [Sessions.spawn]. A program that does
- * neither can still ring the bell. None of the CLIs' settings is touched. Used by one thread.
+ * The three CLIs report it outright, with what they wait for ("OSC 7501", the program
+ * status protocol). Codex does so by itself; Claude Code and Antigravity ask first whether
+ * the terminal takes such reports, and are told that it does through [answer]. A version too
+ * old for that is known by its title: Claude Code and Codex put a turning sign in front of it
+ * while they work, another or none once they stop. What does neither can still ring the bell.
+ * None of the CLIs' settings is touched. Used by one thread.
  */
 class TerminalSignals(private val bell: Boolean, private val on: (Signal) -> Unit) {
     enum class Signal {
@@ -28,6 +28,9 @@ class TerminalSignals(private val bell: Boolean, private val on: (Signal) -> Uni
     }
 
     private enum class State { Text, Escape, Command, CommandEscape, Other, OtherEscape }
+
+    /** Says something back to the program, as a terminal answers what it is asked. */
+    var answer: (String) -> Unit = {}
 
     private var state = State.Text
     private val command = java.io.ByteArrayOutputStream()
@@ -102,6 +105,7 @@ class TerminalSignals(private val bell: Boolean, private val on: (Signal) -> Uni
     /** "0;title" and "2;title" name the window; every other command is left alone. */
     private fun title() {
         val text = command.toString("UTF-8")
+        if (text == REPORT + "?") return answer(TAKES)
         if (text.startsWith(REPORT)) return report(text.drop(REPORT.length))
         if (reported != null) return
         if (!text.startsWith("0;") && !text.startsWith("2;")) return
@@ -143,6 +147,7 @@ class TerminalSignals(private val bell: Boolean, private val on: (Signal) -> Uni
 
     private companion object {
         const val REPORT = "7501;"
+        const val TAKES = "\u001B]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\u001B\\"
         const val ESC = 0x1B
         const val BEL = 0x07
         const val CAN = 0x18

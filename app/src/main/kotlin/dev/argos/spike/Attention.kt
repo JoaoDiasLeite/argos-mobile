@@ -27,7 +27,7 @@ object Attention {
         /** A conversation that wants to do something and stands still until it is answered. */
         Asking(R.string.attn_asking),
 
-        /** A CLI in its terminal that asks something and stands still until it is answered. */
+        /** A chat that asks something and stands still until it is answered. */
         Question(R.string.attn_question),
 
         /** A CLI in its terminal: it stopped, to ask or because it is done, and does not say which. */

@@ -263,16 +263,12 @@ object Sessions {
         val app = ctx.applicationContext
         return try {
             PtySession(
-                app, command,
-                // Antigravity asks the terminal whether it takes reports of its state, and termlib
-                // does not answer. This says yes, for this start only.
-                if (cli == Cli.GEMINI) env + ("AGY_CLI_OSC7501" to "on") else env,
-                folder, cwd,
+                app, command, env, folder, cwd,
                 TerminalColors.foreground, TerminalColors.background,
                 server, serverCli,
                 // A plain shell rings its bell at every turn, and so does what runs in it: only the
-                // CLIs are listened to. Of those, Antigravity is the one whose title does not tell: it
-                // reports instead, and one too old for that may still ring the bell.
+                // CLIs are listened to. Of those, Antigravity is the one whose title does not tell:
+                // one too old to report its state may still ring the bell.
                 signals = if (cli == null && !serverCli) {
                     null
                 } else {

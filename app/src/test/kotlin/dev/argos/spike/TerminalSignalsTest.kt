@@ -72,6 +72,34 @@ class TerminalSignalsTest {
     }
 
     @Test
+    fun readsWhatClaudeCodeReportsOnceAnswered() {
+        val said = mutableListOf<String>()
+        val told = mutableListOf<Signal>()
+        val signals = TerminalSignals(bell = false) { told += it }.apply { answer = { said += it } }
+        fun hear(text: String) = text.toByteArray().let { signals.output(it, it.size) }
+        // As recorded from 2.1.358: the title first, then the question whether reports are taken.
+        hear(title("Claude Code") + title("✳ Claude Code") + report("?"))
+        assertEquals(listOf("\u001B]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\u001B\\"), said)
+        assertEquals(emptyList<Signal>(), told)
+        hear(report("state=idle:app=claude-code") + title("Claude Code") + report("state=working:app=claude-code"))
+        hear(report("state=blocked:app=claude-code:kind=permission:msg=YXBwcm92ZSBCYXNoOiB0b3VjaCAvdG1wL3g="))
+        hear(report("state=working:app=claude-code") + report("state=done:app=claude-code"))
+        assertEquals(listOf(Signal.Idle, Signal.Working, Signal.Permission, Signal.Working, Signal.Done), told)
+        assertEquals(1, said.size)
+    }
+
+    @Test
+    fun readsWhatCodexReportsAmongItsTitles() {
+        // As recorded from 0.180.0, which goes on turning the title for a moment after it asks.
+        fun report(text: String) = "\u001B]7501;$text\u001B\\"
+        val turn = title("w") + report("state=idle:app=codex") + title("⠋ w") + title("w") +
+            report("state=working:app=codex") + title("⠦ w") + report("state=blocked:app=codex:kind=permission") +
+            title("⠧ w") + title("[ ! ] Action Required | w") + title("[ . ] Action Required | w") + title("⠴ w") +
+            report("state=working:app=codex") + title("w") + report("state=idle:app=codex")
+        assertEquals(listOf(Signal.Idle, Signal.Working, Signal.Permission, Signal.Working, Signal.Idle), read(turn))
+    }
+
+    @Test
     fun leavesOtherTextAlone() {
         assertEquals(emptyList<Signal>(), read("◐ working ✳ \u001B[0m]0;◐ a\r\n" + title("") + title("vim ◐")))
     }
