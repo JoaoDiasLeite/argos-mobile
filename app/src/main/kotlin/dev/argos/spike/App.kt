@@ -102,6 +102,9 @@ sealed interface Route {
     /** The servers to open in a new terminal, in place of the one on screen. */
     data object Connect : Route
     data object AccountList : Route
+
+    /** The limits of every account's plan. */
+    data object Limits : Route
 }
 
 /** Where the user is: a tab, and the screens opened on top of it. */
@@ -261,6 +264,7 @@ private fun Opened(route: Route) {
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }
         Route.Connect -> Overlay { ConnectScreen() }
         Route.AccountList -> Overlay { AccountsScreen() }
+        Route.Limits -> Overlay { LimitsScreen() }
     }
 }
 

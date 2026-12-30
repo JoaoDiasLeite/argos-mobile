@@ -175,6 +175,10 @@ private fun GeneralSection() {
     ) {
         GhostButton(stringResource(R.string.action_manage)) { Nav.push(Route.AccountList) }
     }
+    val now = System.currentTimeMillis()
+    SettingRow(stringResource(R.string.limits_title), hint = limitsLine(Limits.summarize(limitReadings(), now), now)) {
+        GhostButton(stringResource(R.string.action_open)) { Nav.push(Route.Limits) }
+    }
 
     GroupTitle(stringResource(R.string.set_clis))
     Cli.entries.forEach { cli ->

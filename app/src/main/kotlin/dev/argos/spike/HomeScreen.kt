@@ -237,7 +237,22 @@ fun HomeScreen() {
                 1 -> stringResource(R.string.home_subtitle_one)
                 else -> stringResource(R.string.home_subtitle, signedIn)
             },
-        )
+        ) {
+            val now = System.currentTimeMillis()
+            val limits = Limits.summarize(limitReadings(), now)
+            val level = (limits as? Limits.Summary.Alert)?.level
+            val label = stringResource(R.string.limits_title)
+            IconBtn(
+                Icons.Gauge,
+                // What the colour means, for who cannot see it.
+                if (level == null) label else label + ". " + limitsLine(limits, now),
+                tint = when (level) {
+                    Limits.Level.High -> c.error
+                    Limits.Level.Warn -> c.warn
+                    else -> c.text1
+                },
+            ) { Nav.push(Route.Limits) }
+        }
 
         CrashNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))
         InterruptedNotice(Modifier.padding(start = m.gutter, end = m.gutter, bottom = 14.dp))

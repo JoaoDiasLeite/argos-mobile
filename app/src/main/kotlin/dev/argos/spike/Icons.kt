@@ -48,6 +48,7 @@ object Icons {
     /** A shield with an arrow up: the way to root on a server. */
     val Elevate = stroke("M12 3l7 3v5c0 4.6-3 8-7 10c-4-2-7-5.4-7-10V6zM12 15.5V9M9 11.7l3-3 3 3")
     val Refresh = stroke("M20 5v5h-5M4 19v-5h5M19.4 10A8 8 0 0 0 5.2 7.5M4.6 14a8 8 0 0 0 14.2 2.5")
+    val Gauge = stroke("M4.5 18a9 9 0 1 1 15 0M12 13l3.5-4")
     val Copy = stroke("M10 8h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1")
     val Keyboard = stroke("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10")
     val KeyboardHide = stroke("M4 3h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 7h.01M10 7h.01M14 7h.01M18 7h.01M7 10.5h10M9 18l3 3 3-3")
