@@ -2,7 +2,8 @@
 
 ## Try a build before it is released
 
-1. Open the latest run of the **build** workflow under Actions and download the
+1. Open the run of the **build** workflow for the branch under Actions (it does not run on
+   `main`, but can be started there by hand) and download the
    `argos-dev-apk` artifact. It is a test build: it installs next to the released app,
    as a separate app with its own data, and does not update itself.
 2. Unzip it and install `app-debug.apk` on the phone (allow installs from the app you

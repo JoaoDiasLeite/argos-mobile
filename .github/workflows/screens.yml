@@ -2,9 +2,12 @@ name: screens
 
 # Opens the app's screens in an emulator and keeps a picture of each. The build
 # is for this alone: it has the emulator's processor among its own, and no proot.
+# On the branches only, so the run of a branch is the one check of its screens: it is
+# left to finish when the pull request is merged before it does.
 
 on:
   push:
+    branches-ignore: [main]
     paths:
       - "app/**"
       - "scripts/screens.py"
@@ -19,7 +22,36 @@ permissions:
   contents: read
 
 jobs:
+  # A new version number changes no screen. The whole branch is compared with main, not
+  # the last push alone, so a branch that changes anything else in the app is still opened.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      screens: ${{ steps.compare.outputs.screens }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: See whether more than the version changed
+        id: compare
+        run: |
+          gradle=app/build.gradle.kts
+          files=$(git diff --name-only origin/main...HEAD -- app scripts/screens.py .github/workflows/screens.yml)
+          lines=$(git diff -U0 origin/main...HEAD -- "$gradle" | sed '1,/^+++ /d' | grep '^[-+]' || true)
+          rest=$(grep -vE '^[-+] *version(Name|Code) = [^ ]+$' <<< "$lines" || true)
+          screens=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$files" = "$gradle" ] && [ -z "$rest" ]; then
+            echo "Only the version changed: no screen to open."
+            screens=false
+          fi
+          echo "screens=$screens" >> "$GITHUB_OUTPUT"
+
   screens:
+    needs: changes
+    if: needs.changes.outputs.screens == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
