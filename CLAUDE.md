@@ -6,11 +6,14 @@ the ones actually followed; where a step cannot be done from a cloud session, it
 ## What can be checked, and where
 
 - **There is no Android SDK in a cloud session.** Nothing is built or run locally. The
-  **build** workflow (`.github/workflows/build.yml`) runs on every push and is the only
-  compile check: it builds the debug APK and compiles the release Kotlin, in three to
-  five minutes.
+  **build** workflow (`.github/workflows/build.yml`) runs on every push to a branch and is
+  the only compile check: it builds the debug APK and compiles the release Kotlin, in three to
+  five minutes. A newer push cancels the run of the one before. It does not run on `main`, except
+  through the **cache** workflow when a Gradle file changes, to renew the cache the branches read.
 - **The screens open in an emulator**: the **screens** workflow (`scripts/screens.py`) starts
   the app with a made-up installation, goes through its screens and fails when one crashes.
+  It runs on branches only, and skips one that changes nothing in the app but its version. Nothing
+  checks the screens again after the merge, so read its result even when it ends after that.
   Its log says what each screen showed; the pictures are its `screens` artifact. There is no
   proot for the emulator, so no chat, terminal or connection is tried there.
 - **The CLIs are installed and started every day** on 64-bit ARM: the **clis** workflow

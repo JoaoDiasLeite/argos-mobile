@@ -1,0 +1,21 @@
+name: cache
+
+# A branch can read the cache of main and its own, never another branch's. Without a
+# build on main, every new branch would fetch Gradle, its plugins and every library anew.
+# These are the files the cache's key is made of (build.yml).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.gradle.kts"
+      - "gradle.properties"
+      - "gradle/wrapper/gradle-wrapper.properties"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/cache.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml

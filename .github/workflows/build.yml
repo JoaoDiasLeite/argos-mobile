@@ -1,8 +1,16 @@
 name: build
 
+# On the branches only: a merge to main brings what its branch has already built.
+# What main still needs is the cache the branches start from (cache.yml calls this).
 on:
   push:
+    branches-ignore: [main]
   workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
