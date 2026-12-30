@@ -97,10 +97,13 @@ commented where it lives, and each is a place to look first when something break
 - It does not say what a cell holds, which mouse modes the program asked for, or whether
   the program is on its other screen. Those are read from a patch of the window and off
   the program's output (`TerminalTouch.kt`, `PtySession.kt`).
-- Whether a CLI works or waits is read off the title it gives the terminal: a turning sign
-  in front of it while it works (`TerminalSignals.kt`). Checked with Claude Code 2.1.358; a
-  CLI that changes the sign no longer notifies. The same title says whether a quiet chat
-  may let the phone sleep: Claude Code keeps drawing while it waits (`KeepAlive.kt`).
+- Whether a CLI works, asks, is done or failed is what it reports itself (OSC 7501,
+  `TerminalSignals.kt`). Claude Code and Antigravity report only once the terminal says that
+  it takes this, which termlib does not: Argos answers, before the emulator answers anything
+  else (`PtySession.kt`). Checked with Claude Code 2.1.358 and Codex 0.180.0 against a
+  made-up model, and Antigravity 1.6.6 signed out. An older version is followed by its title:
+  a turning sign in front of it while it works. The same says whether a quiet chat may let
+  the phone sleep: Claude Code keeps drawing while it waits (`KeepAlive.kt`).
 - A change of the terminal's size makes the program draw its whole screen again. The
   room under the terminal is therefore held steady while the keyboard is in use
   (`TerminalScreen.kt`).

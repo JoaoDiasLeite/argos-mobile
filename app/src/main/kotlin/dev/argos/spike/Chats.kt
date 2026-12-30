@@ -42,6 +42,10 @@ class Talk(val id: String, title: String, val account: Account, val project: Pro
     /** What the CLI wants to do and waits to be told. The turn stands still until each is answered. */
     val asks = mutableStateListOf<TalkAsk>()
 
+    /** What it says in a notification while [asks] wait: only questions, or something to be allowed. */
+    val asking: Attention.Why
+        get() = if (asks.all { it.kind == TalkAsk.Kind.Question }) Attention.Why.Question else Attention.Why.Asking
+
     /** What the user said yes to for the whole conversation, while it is open. */
     internal val allowed = mutableSetOf<String>()
 
@@ -301,7 +305,7 @@ object Chats {
         }
         talk.asks += ask
         KeepAlive.update(app)
-        Attention.raise(app, talk.id, talk.title, talk.detail, Attention.Why.Asking)
+        Attention.raise(app, talk.id, talk.title, talk.detail, talk.asking)
     }
 
     /** The CLI no longer has a conversation the screen still shows: said, before it answers without it. */

@@ -113,6 +113,9 @@ class PtySession(
         foregroundNow = foreground.toArgb()
         backgroundNow = background.toArgb()
         emulator.setDefaultColors(foregroundNow, backgroundNow)
+        // On its way before the emulator answers what was asked after it: a CLI that hears
+        // those first takes it that nobody knows about this one.
+        signals?.answer = { text -> send(text.toByteArray()) }
         thread(name = "pty-reader") {
             val fromProgram = FileInputStream(master.fileDescriptor)
             val buffer = ByteArray(16 * 1024)

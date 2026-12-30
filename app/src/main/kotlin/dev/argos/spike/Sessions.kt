@@ -42,6 +42,9 @@ class Session(
     /** Counts what [Sessions.heard] is told, so that a wait that ended at once is not announced. */
     internal var signals = 0
 
+    /** What the CLI stands still for until it is answered, when it says so. */
+    internal var asking: Attention.Why? = null
+
     /** The CLI's own name for this chat's conversation, once known. */
     var conversation: String? = null
         private set
@@ -91,6 +94,7 @@ class Session(
         ) ?: return false
         begunAt = SystemClock.elapsedRealtime()
         returning = false
+        asking = null
         pty.close()
         pty = next
         return true
@@ -263,7 +267,8 @@ object Sessions {
                 TerminalColors.foreground, TerminalColors.background,
                 server, serverCli,
                 // A plain shell rings its bell at every turn, and so does what runs in it: only the
-                // CLIs are listened to. Of those, Antigravity is the one whose title is not known to tell.
+                // CLIs are listened to. Of those, Antigravity is the one whose title does not tell:
+                // one too old to report its state may still ring the bell.
                 signals = if (cli == null && !serverCli) {
                     null
                 } else {
@@ -339,16 +344,40 @@ object Sessions {
 
     /** The CLI in [session] set to work, or stopped and waits. */
     internal fun heard(app: Context, session: Session, signal: TerminalSignals.Signal) {
+        if (signal == TerminalSignals.Signal.Idle) {
+            // Comes after an answer too, which may not have been seen yet: only a question goes with it.
+            if (session.asking != null) {
+                session.signals++
+                session.asking = null
+                Attention.clear(app, Attention.keyOf(session))
+            }
+            return
+        }
         val now = ++session.signals
+        val why = when (signal) {
+            TerminalSignals.Signal.Permission -> Attention.Why.Asking
+            TerminalSignals.Signal.Question -> Attention.Why.Question
+            TerminalSignals.Signal.Done -> Attention.Why.Done
+            TerminalSignals.Signal.Failed -> Attention.Why.Failed
+            else -> Attention.Why.Waiting
+        }
+        session.asking = why.takeIf { it == Attention.Why.Asking || it == Attention.Why.Question }
         if (signal == TerminalSignals.Signal.Working) {
             Attention.clear(app, Attention.keyOf(session))
             return
         }
         Handler(Looper.getMainLooper()).postDelayed({
             if (session.signals == now && session in list && session.running) {
-                Attention.raise(app, Attention.keyOf(session), session.title, session.detail, Attention.Why.Waiting)
+                Attention.raise(app, Attention.keyOf(session), session.title, session.detail, why)
             }
         }, STILL_MS)
+    }
+
+    /** The chat [key] was left. One whose question was seen and not answered still waits for the answer. */
+    fun left(app: Context, key: String) {
+        val session = list.firstOrNull { Attention.keyOf(it) == key } ?: return
+        if (!session.running) return
+        session.asking?.let { Attention.raise(app, key, session.title, session.detail, it) }
     }
 
     /** Gives the open terminals the colours of the theme picked now. */
