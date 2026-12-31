@@ -536,6 +536,14 @@
     <string name="ct_start">Iniciar</string>
     <string name="ct_restart">Reiniciar</string>
     <string name="ct_act_body">Em %1$s, agora.</string>
+    <string name="ct_loose">Outros contentores</string>
+    <string name="ct_project_running">A correr: %1$d de %2$d</string>
+    <string name="ct_project_start">Iniciar o projeto</string>
+    <string name="ct_project_stop">Parar o projeto</string>
+    <string name="ct_project_restart">Reiniciar o projeto</string>
+    <string name="ct_project_body">Todos os contentores dele: %1$d.</string>
+    <string name="ct_cpu">CPU %1$s%%</string>
+    <string name="ct_usage_helper" formatted="false">CPU e memória, lidos de novo a cada poucos segundos enquanto vês. O CPU é uma parte de um processador, por isso pode passar dos 100%.</string>
     <string name="tn_title">Túneis</string>
     <string name="tn_new">Novo túnel</string>
     <string name="tn_helper">Traz uma porta do servidor para este telemóvel, e só para ele.</string>

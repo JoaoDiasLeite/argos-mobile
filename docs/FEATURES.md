@@ -91,7 +91,11 @@ colours and palettes, type scale and components, with the rail along the bottom 
   with a terminal or the log of each container, and holds tunnels that bring a port of the
   server to the phone alone. The containers are those of Docker or Podman and, on a Proxmox
   node, its own (LXC), which have a terminal and no log. Each can be started, stopped and
-  restarted; a Proxmox one is asked to shut down, never cut off. A user who is not root needs
+  restarted; a Proxmox one is asked to shut down, never cut off. Those of a Docker Compose
+  project are listed under it, and are started, stopped and restarted together: by Compose, in
+  its order, where the server has it. While the list is on screen, the CPU and the memory of each
+  running container of Docker or Podman are read again every few seconds, over one connection that
+  closes when you leave; those of a Proxmox container are not shown. A user who is not root needs
   sudo without a password for `/usr/sbin/pct`. Kept with tmux, a server's terminal is connected to again by
   itself when the network drops, with what ran in it.
   A server on the local network needs a permission from Android 17 on, asked for when connecting.

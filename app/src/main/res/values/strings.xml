@@ -536,6 +536,14 @@
     <string name="ct_start">Start</string>
     <string name="ct_restart">Restart</string>
     <string name="ct_act_body">On %1$s, now.</string>
+    <string name="ct_loose">Other containers</string>
+    <string name="ct_project_running">Running: %1$d of %2$d</string>
+    <string name="ct_project_start">Start the project</string>
+    <string name="ct_project_stop">Stop the project</string>
+    <string name="ct_project_restart">Restart the project</string>
+    <string name="ct_project_body">All of its containers: %1$d.</string>
+    <string name="ct_cpu">CPU %1$s%%</string>
+    <string name="ct_usage_helper" formatted="false">CPU and memory, read again every few seconds while you look. CPU is a share of one processor, so it can go past 100%.</string>
     <string name="tn_title">Tunnels</string>
     <string name="tn_new">New tunnel</string>
     <string name="tn_helper">Brings a port of the server to this phone, for this phone alone.</string>

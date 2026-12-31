@@ -150,6 +150,75 @@ class RemoteTextTest {
         }
     }
 
+    private val docker = RemoteText.Program("docker", false)
+    private fun container(id: String, project: String, status: String = "Up 1 hour", program: RemoteText.Program = docker) =
+        RemoteText.Container(program, id.repeat(12), id, "img", status, project)
+
+    @Test
+    fun putsContainersUnderTheirProject() {
+        val all = listOf(
+            container("a", "shop"), container("b", "blog", "Exited (0)"), container("c", ""), container("d", "shop", "Exited (1)"),
+            RemoteText.Container(RemoteText.Program(RemoteText.PCT, false), "102", "web", "LXC 102", "running"),
+        )
+        assertEquals(listOf("shop" to 1, "blog" to 0), RemoteText.projects(all).map { it.name to it.running })
+        assertEquals(listOf("a", "d"), RemoteText.projects(all).first().containers.map { it.name })
+    }
+
+    @Test
+    fun actsOnAWholeProject() {
+        val folder = java.nio.file.Files.createTempDirectory("compose").toFile()
+        val file = java.io.File(folder, "docker")
+        fun docker(compose: Boolean) = file.apply {
+            writeText("#!/bin/sh\n[ \"\$1 \$2\" = 'compose version' ] && exit ${if (compose) 0 else 1}\necho \"\$@\"\n")
+            setExecutable(true)
+        }
+        val shop = RemoteText.Project("shop", listOf(container("a", "shop"), container("b", "shop")))
+        val each = "stop aaaaaaaaaaaa bbbbbbbbbbbb"
+        try {
+            docker(compose = true)
+            assertEquals("compose -p shop stop", sh(RemoteText.act(shop, RemoteText.Act.Stop), folder.path).trim())
+            // A name that Compose would not give is never put in a command.
+            assertEquals("docker $each", RemoteText.act(shop.copy(name = "x; reboot"), RemoteText.Act.Stop))
+            docker(compose = false)
+            assertEquals(each, sh(RemoteText.act(shop, RemoteText.Act.Stop), folder.path).trim())
+        } finally {
+            folder.deleteRecursively()
+        }
+        val podman = RemoteText.Program("podman", true)
+        assertEquals("sudo -n podman $each", RemoteText.act(RemoteText.Project("shop", listOf(container("a", "shop", program = podman), container("b", "shop", program = podman))), RemoteText.Act.Stop))
+        assertThrows(IllegalArgumentException::class.java) { RemoteText.act(shop.copy(containers = listOf(container("a", "shop").copy(id = "a; reboot"))), RemoteText.Act.Stop) }
+    }
+
+    @Test
+    fun readsWhatContainersUseAsItComes() {
+        val feed = RemoteText.UsageFeed()
+        assertNull(feed.take("motd\r\n@@argos usage\r\naaaaaaaaaaaa|150.25%|245MiB / 7.6GiB|3.1"))
+        val first = feed.take("5%\r\nbbbbbbbbbbbb|--|-- / --|--\r\nx|1%|1MiB / 2MiB|1%\r\n@@argos end\r\n\r\n@@argos us")!!
+        assertEquals(RemoteText.Usage(150.25, "245MiB / 7.6GiB", 3.15), first["aaaaaaaaaaaa"])
+        assertEquals(RemoteText.Usage(null, null, null), first["bbbbbbbbbbbb"])
+        assertEquals(2, first.size)
+        // The next round, and one id cut short of the other.
+        val next = feed.take("age\naaaaaaaaaaaa|1%|1MiB / 2MiB|50%\n@@argos end\n")!!
+        assertEquals(1.0, RemoteText.usage(next, container("a", "").copy(id = "a".repeat(64)))!!.cpu!!, 0.0)
+        assertNull(RemoteText.usage(next, container("b", "")))
+        assertTrue(feed.take("@@argos usage\n\n@@argos end\n")!!.isEmpty())
+    }
+
+    @Test
+    fun theUsageScriptRunsUntilItIsRefused() {
+        val folder = java.nio.file.Files.createTempDirectory("stats").toFile()
+        try {
+            java.io.File(folder, "docker").apply {
+                writeText("#!/bin/sh\n[ -e '${folder.path}/asked' ] && exit 1\n: > '${folder.path}/asked'\necho 'aaaaaaaaaaaa|2.5%|1MiB / 2MiB|50%'\n")
+                setExecutable(true)
+            }
+            val answer = sh(RemoteText.usageCommand(docker).replace("sleep 3", "sleep 0"), folder.path)
+            assertEquals(2.5, RemoteText.UsageFeed().take(answer)!!.getValue("aaaaaaaaaaaa").cpu!!, 0.0)
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test
     fun tmuxIsAskedForOnlyWhereItIs() {
         assertEquals(

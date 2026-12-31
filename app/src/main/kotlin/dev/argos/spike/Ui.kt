@@ -429,6 +429,9 @@ fun ListRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     subtitleMono: Boolean = false,
+    /** A line of figures under the subtitle. */
+    figures: String? = null,
+    figuresTint: Color = LocalArgos.current.text2,
     meta: String? = null,
     divider: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
@@ -495,6 +498,17 @@ fun ListRow(
                         color = c.text2,
                         fontSize = if (subtitleMono) 12.sp else 13.sp,
                         fontFamily = if (subtitleMono) FontFamily.Monospace else FontFamily.Default,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (figures != null) {
+                    Text(
+                        figures,
+                        color = figuresTint,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
