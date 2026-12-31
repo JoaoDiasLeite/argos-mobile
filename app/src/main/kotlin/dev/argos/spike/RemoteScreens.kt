@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,10 +26,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /** Asks [server] for [remote] when shown and at each press of the arrows, and draws the answer or why there is none. */
 @Composable
-private fun Asked(server: Server, title: String, remote: () -> String, again: Int = 0, answer: @Composable ColumnScope.(String) -> Unit) {
+private fun Asked(server: Server, title: String, remote: () -> String, again: Int = 0, answer: @Composable ColumnScope.(RemoteRun.End.Said) -> Unit) {
     val c = LocalArgos.current
     val m = LocalMetrics.current
     val context = LocalContext.current
@@ -58,7 +61,7 @@ private fun Asked(server: Server, title: String, remote: () -> String, again: In
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         when (val got = end) {
             null -> EmptyState(stringResource(R.string.changes_looking))
-            is RemoteRun.End.Said -> answer(got.text)
+            is RemoteRun.End.Said -> answer(got)
             RemoteRun.End.InTerminal -> Block(Modifier.padding(m.gutter), kind = BlockKind.Warn) {
                 Text(stringResource(R.string.rs_terminal_first), color = c.text1, fontSize = 13.sp, lineHeight = 19.sp)
                 GhostButton(stringResource(R.string.srv_connect), Modifier.fillMaxWidth().padding(top = 10.dp)) { opener.open(server) }
@@ -75,8 +78,8 @@ private fun Asked(server: Server, title: String, remote: () -> String, again: In
 fun StatusScreen(server: Server) {
     val c = LocalArgos.current
     val m = LocalMetrics.current
-    Asked(server, stringResource(R.string.rs_title), { RemoteText.statusCommand(server.services) }) { text ->
-        val status = remember(text) { RemoteText.status(text, server.services) }
+    Asked(server, stringResource(R.string.rs_title), { RemoteText.statusCommand(server.services) }) { said ->
+        val status = remember(said) { RemoteText.status(said.text, server.services) }
         if (status == null) {
             EmptyState(stringResource(R.string.rs_no_answer))
             return@Asked
@@ -125,19 +128,77 @@ fun StatusScreen(server: Server) {
     }
 }
 
+/** Something to be done to a container or to a project, once it is confirmed. */
+private class Acting(val act: RemoteText.Act, val name: String, val command: String, val seconds: Long, /** Of a project. */ val count: Int? = null)
+
+/**
+ * What the containers of [listing] use, for as long as they are looked at: the connection is
+ * closed when the screen or the app is left. Without an answer there is nothing to show, and
+ * the arrows ask again.
+ */
+@Composable
+private fun usage(server: Server, said: RemoteRun.End.Said, listing: RemoteText.Listing?): Map<String, RemoteText.Usage> {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(emptyMap<String, RemoteText.Usage>()) }
+    LifecycleResumeEffect(said) {
+        val leash = RemoteRun.Leash()
+        var watching = true
+        val program = listing?.containers?.firstOrNull { it.running && !it.lxc }?.program
+        val line = program?.let { Servers.sshQuiet(server, RemoteText.usageCommand(it)) }
+        if (line != null) {
+            // A thread of its own: it would hold one of the few that the other questions wait for.
+            Thread {
+                val feed = RemoteText.UsageFeed()
+                runCatching {
+                    RemoteRun.run(context.applicationContext, server, line, RemoteText.USAGE_SECONDS, leash) { piece ->
+                        feed.take(piece)?.let { Background.main { if (watching) now = it } }
+                    }
+                }
+                // Old figures would pass for new ones.
+                Background.main { if (watching) now = emptyMap() }
+            }.start()
+        }
+        onPauseOrDispose {
+            watching = false
+            leash.cut()
+        }
+    }
+    return now
+}
+
+@Composable
+private fun ContainerRow(container: RemoteText.Container, usage: RemoteText.Usage?, divider: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = LocalArgos.current
+    val figures = usage?.takeIf { container.running }?.let { its ->
+        listOfNotNull(its.cpu?.let { stringResource(R.string.ct_cpu, "%.1f".format(it)) }, its.memory).joinToString(" · ").ifEmpty { null }
+    }
+    ListRow(
+        container.name, modifier,
+        subtitle = listOf(container.image, container.ports.joinToString(" ")).filter { it.isNotEmpty() }.joinToString(" · "),
+        figures = figures,
+        figuresTint = if (usage == null || usage.most <= RemoteText.USAGE_WARN) c.text2 else if (usage.most > RemoteText.USAGE_ALERT) c.error else c.warn,
+        meta = container.status.substringBefore(" ("),
+        divider = divider,
+        leading = { StatusDot(if (container.running) c.success else c.text2) },
+        onClick = onClick,
+    )
+}
+
 @Composable
 fun ContainersScreen(server: Server) {
     val c = LocalArgos.current
     val m = LocalMetrics.current
     val context = LocalContext.current
     var picked by remember { mutableStateOf<RemoteText.Container?>(null) }
-    var acting by remember { mutableStateOf<Pair<RemoteText.Container, RemoteText.Act>?>(null) }
+    var pickedProject by remember { mutableStateOf<RemoteText.Project?>(null) }
+    var acting by remember { mutableStateOf<Acting?>(null) }
     var changed by remember { mutableStateOf(0) }
     var working by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
 
-    Asked(server, stringResource(R.string.ct_title), { RemoteText.containersCommand() }, changed) { text ->
-        val listing = remember(text) { RemoteText.containers(text) }
+    Asked(server, stringResource(R.string.ct_title), { RemoteText.containersCommand() }, changed) { said ->
+        val listing = remember(said) { RemoteText.containers(said.text) }
+        val usage = usage(server, said, listing)
         if (working) Helper(stringResource(R.string.set_base_working), Modifier.padding(horizontal = m.gutter, vertical = 8.dp))
         failed?.let { why ->
             Block(Modifier.padding(m.gutter), kind = BlockKind.Error) { Text(why, color = c.text1, fontSize = 13.sp, lineHeight = 18.sp) }
@@ -159,19 +220,42 @@ fun ContainersScreen(server: Server) {
             return@Asked
         }
         if (containers.isEmpty()) EmptyState(stringResource(R.string.ct_none))
-        val (lxc, others) = containers.partition { it.lxc }
-        listOf(others, lxc).forEach { group ->
-            if (group.isNotEmpty() && group === lxc) {
-                Eyebrow(stringResource(R.string.ct_lxc), Modifier.padding(top = if (others.isEmpty()) 0.dp else m.sectionGap), count = lxc.size)
+        val projects = remember(said) { RemoteText.projects(containers) }
+        projects.forEachIndexed { index, project ->
+            val all = project.running == project.containers.size
+            ListRow(
+                project.name, Modifier.padding(top = if (index == 0) 0.dp else m.sectionGap),
+                subtitle = stringResource(R.string.ct_project_running, project.running, project.containers.size),
+                leading = { Icon(Icons.Grid, null, tint = if (all) c.success else if (project.running > 0) c.warn else c.text2, modifier = Modifier.size(16.dp)) },
+                trailing = { Icon(Icons.More, null, tint = c.text2, modifier = Modifier.size(18.dp)) },
+            ) { pickedProject = project }
+            project.containers.forEachIndexed { at, container ->
+                ContainerRow(container, RemoteText.usage(usage, container), at < project.containers.size - 1, Modifier.padding(start = 16.dp)) { picked = container }
+            }
+        }
+        val (lxc, loose) = containers.filter { it.lxc || it.project.isEmpty() }.partition { it.lxc }
+        listOf(loose to R.string.ct_loose, lxc to R.string.ct_lxc).forEach { (group, title) ->
+            val first = projects.isEmpty() && (group === loose || loose.isEmpty())
+            // Alone on the page, the usual ones need no name.
+            if (group.isNotEmpty() && !(first && group === loose)) {
+                Eyebrow(stringResource(title), Modifier.padding(top = if (first) 0.dp else m.sectionGap), count = group.size)
             }
             group.forEachIndexed { index, container ->
-                ListRow(
-                    container.name,
-                    subtitle = listOf(container.project, container.image, container.ports.joinToString(" ")).filter { it.isNotEmpty() }.joinToString(" · "),
-                    meta = container.status.substringBefore(" ("),
-                    divider = index < group.size - 1,
-                    leading = { StatusDot(if (container.running) c.success else c.text2) },
-                ) { picked = container }
+                ContainerRow(container, RemoteText.usage(usage, container), index < group.size - 1) { picked = container }
+            }
+        }
+        if (usage.isNotEmpty()) Helper(stringResource(R.string.ct_usage_helper), Modifier.padding(horizontal = m.gutter, vertical = 14.dp))
+        pickedProject?.let { project ->
+            Sheet(project.name, onDismiss = { pickedProject = null }) {
+                if (working) Helper(stringResource(R.string.set_base_working), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                RemoteText.Act.entries.filter { if (it == RemoteText.Act.Start) project.running < project.containers.size else project.running > 0 }.forEach { act ->
+                    if (!working) {
+                        MenuRow(stringResource(act.projectLabel), danger = act == RemoteText.Act.Stop) {
+                            pickedProject = null
+                            acting = Acting(act, project.name, RemoteText.act(project, act), RemoteText.actSeconds(project), project.containers.size)
+                        }
+                    }
+                }
             }
         }
         picked?.let { container ->
@@ -193,30 +277,35 @@ fun ContainersScreen(server: Server) {
                     acts.forEach { act ->
                         MenuRow(stringResource(act.label), danger = act == RemoteText.Act.Stop) {
                             picked = null
-                            acting = container to act
+                            acting = Acting(act, container.name, RemoteText.act(container, act), RemoteText.actSeconds(container, act))
                         }
                     }
                 }
             }
         }
-        acting?.let { (container, act) ->
+        acting?.let { asked ->
+            val label = stringResource(if (asked.count == null) asked.act.label else asked.act.projectLabel)
             ConfirmSheet(
-                stringResource(act.label) + " · " + container.name,
-                if (server.production) stringResource(R.string.prod_title, server.name) else stringResource(R.string.ct_act_body, server.name),
-                stringResource(act.label), onDismiss = { acting = null },
+                label + " · " + asked.name,
+                listOfNotNull(
+                    asked.count?.let { stringResource(R.string.ct_project_body, it) },
+                    if (server.production) stringResource(R.string.prod_title, server.name) else stringResource(R.string.ct_act_body, server.name),
+                ).joinToString("\n"),
+                label, onDismiss = { acting = null },
             ) {
                 acting = null
                 working = true
                 failed = null
-                val line = Servers.sshQuiet(server, RemoteText.act(container, act) + " 2>&1")
+                val line = Servers.sshQuiet(server, asked.command + " 2>&1")
                 Background.net.execute {
                     val end = runCatching {
-                        RemoteRun.run(context.applicationContext, server, line!!, timeoutSec = RemoteText.actSeconds(container, act))
+                        RemoteRun.run(context.applicationContext, server, line!!, timeoutSec = asked.seconds)
                     }.getOrNull()
                     Background.main {
                         working = false
                         val said = end as? RemoteRun.End.Said
-                        if (said?.status != 0) failed = said?.text?.trim()?.take(400).orEmpty().ifEmpty { context.getString(R.string.rs_no_answer) }
+                        // The end of it: Compose says what it is doing before what went wrong.
+                        if (said?.status != 0) failed = said?.text?.trim()?.takeLast(400).orEmpty().ifEmpty { context.getString(R.string.rs_no_answer) }
                         changed++
                     }
                 }
@@ -230,6 +319,13 @@ private val RemoteText.Act.label: Int
         RemoteText.Act.Start -> R.string.ct_start
         RemoteText.Act.Stop -> R.string.talk_stop
         RemoteText.Act.Restart -> R.string.ct_restart
+    }
+
+private val RemoteText.Act.projectLabel: Int
+    get() = when (this) {
+        RemoteText.Act.Start -> R.string.ct_project_start
+        RemoteText.Act.Stop -> R.string.ct_project_stop
+        RemoteText.Act.Restart -> R.string.ct_project_restart
     }
 
 /** The ports of the server's side brought to the phone, each opened and closed here. */

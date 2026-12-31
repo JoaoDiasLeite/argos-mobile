@@ -233,4 +233,89 @@ object RemoteText {
 
     /** Longer than what is asked takes to give up by itself, so that its own reason is the one shown. */
     fun actSeconds(container: Container, act: Act): Long = if (container.lxc && act == Act.Restart) 120 else 90
+
+    /** A project of Docker Compose, by the label its containers carry. */
+    data class Project(val name: String, val containers: List<Container>) {
+        val running: Int get() = containers.count { it.running }
+    }
+
+    /** Those with something running first, then by name. What is in none, and a Proxmox node's own, is left out. */
+    fun projects(containers: List<Container>): List<Project> =
+        containers.filter { !it.lxc && it.project.isNotEmpty() }.groupBy { it.project }.map { (name, its) -> Project(name, its) }
+            .sortedWith(compareBy({ it.running == 0 }, { it.name }))
+
+    /** What Compose lets a project be called. */
+    private val PROJECT = Regex("^[a-z0-9][a-z0-9_-]{0,63}$")
+
+    /**
+     * Compose knows which container waits for which, and finds the project by its labels, with no
+     * file. Without it, and with Podman, whose own needs the file, they are named one by one.
+     */
+    fun act(project: Project, act: Act): String {
+        require(project.containers.isNotEmpty() && project.containers.none { it.lxc })
+        val program = on(project.containers.first(), false)
+        val each = "$program ${act.word} " + project.containers.joinToString(" ") { it.id.also { id -> require(ID.matches(id)) } }
+        if (project.containers.first().program.name != "docker" || !PROJECT.matches(project.name)) return each
+        return "sh -c " + Guest.quote("if $program compose version >/dev/null 2>&1; then $program compose -p ${project.name} ${act.word}; else $each; fi")
+    }
+
+    /** One container after the other may take its time to stop. */
+    fun actSeconds(project: Project): Long = 90L * project.containers.size.coerceIn(1, 5)
+
+    /** What a running container uses. [cpu] is a share of one processor, and goes past 100 on several. Null is what was not said. */
+    data class Usage(val cpu: Double?, val memory: String?, val memoryPercent: Double?) {
+        val most: Double get() = maxOf(cpu ?: 0.0, memoryPercent ?: 0.0)
+    }
+
+    const val USAGE_WARN = 80
+    const val USAGE_ALERT = 95
+
+    /** How long [usageCommand] is listened to. It ends by itself before, should the server not see the phone go. */
+    const val USAGE_SECONDS = 3600L
+
+    /**
+     * What Docker's or Podman's running containers use, again and again over one connection: it is
+     * read by [UsageFeed]. Each round takes about two seconds, as the program itself measures.
+     */
+    fun usageCommand(program: Program): String {
+        require(program.name == "docker" || program.name == "podman")
+        val run = (if (program.sudo) "sudo -n " else "") + program.name
+        return "sh -c " + Guest.quote(
+            "n=0; while [ \$n -lt 600 ] && o=\$($run stats --no-stream --format '{{.ID}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}' 2>/dev/null); do " +
+                "echo; echo '$MARK usage'; echo \"\$o\"; echo '$MARK end' || break; n=\$((n+1)); sleep 3; done",
+        )
+    }
+
+    /** Puts the pieces of [usageCommand]'s answer together. */
+    class UsageFeed {
+        private val text = StringBuilder()
+
+        /** The newest whole round, by the id of the container, or null while there is none. */
+        fun take(piece: String): Map<String, Usage>? {
+            text.append(piece.replace("\r", ""))
+            val end = text.lastIndexOf("$MARK end\n")
+            if (end < 0) {
+                // Not an answer, whatever it is.
+                if (text.length > 256 * 1024) text.setLength(0)
+                return null
+            }
+            val round = text.substring(0, end).substringAfterLast("$MARK usage\n")
+            text.delete(0, end + "$MARK end\n".length)
+            return round.lines().mapNotNull(::usage).toMap()
+        }
+    }
+
+    private val PERCENT = Regex("^(\\d+(?:\\.\\d+)?)%$")
+    private val MEMORY_USE = Regex("^[0-9.]+ ?[A-Za-z]{1,3} / [0-9.]+ ?[A-Za-z]{1,3}$")
+
+    private fun usage(line: String): Pair<String, Usage>? {
+        val parts = line.split('|').map { it.trim() }
+        if (parts.size != 4 || !ID.matches(parts[0])) return null
+        fun percent(text: String) = PERCENT.find(text)?.groupValues?.get(1)?.toDoubleOrNull()
+        return parts[0] to Usage(percent(parts[1]), parts[2].takeIf { MEMORY_USE.matches(it) }, percent(parts[3]))
+    }
+
+    /** Either of the two lists may have cut the id short. */
+    fun usage(all: Map<String, Usage>, container: Container): Usage? =
+        if (container.lxc) null else all[container.id] ?: all.entries.firstOrNull { it.key.startsWith(container.id) || container.id.startsWith(it.key) }?.value
 }
