@@ -16,8 +16,8 @@ android {
         // The newest level on purpose: the spikes ask whether exec through
         // proot still works under the strictest rules the phone applies.
         targetSdk = 37
-        versionCode = 1200
-        versionName = "0.12.0"
+        versionCode = 1300
+        versionName = "0.13.0"
         ndk {
             abiFilters += "arm64-v8a"
             // The emulator of the screens workflow. There is no proot for it, so nothing can run there.
