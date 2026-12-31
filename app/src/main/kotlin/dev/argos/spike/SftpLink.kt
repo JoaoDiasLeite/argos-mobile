@@ -258,6 +258,8 @@ object SftpLinks {
         val way = way(ctx, server)
         threads.execute {
             val end = runCatching { use(way, again, what) }
+            // What has no words of its own is kept, to be read in a report.
+            end.exceptionOrNull()?.let { if (it !is Sftp.Refused && it !is SftpLink.Broken) SpikeApp.recordFailure(ctx, "Files of a server", it) }
             Background.main { then(end) }
         }
     }
