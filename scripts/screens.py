@@ -193,6 +193,8 @@ put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messag
 
 inside("mkdir -p files/rootfs/root/projects/shop/.git files/rootfs/root/work/.git")
 fresh()
+adb("shell", "input swipe 500 1500 500 700 300")  # the section is at the end of what fits
+time.sleep(0.6)
 expect("home", "Uncommitted changes", "3 files · main", "+12", "−4", "1 file")
 if tap("3 files · main"):
     check("home-changes")
