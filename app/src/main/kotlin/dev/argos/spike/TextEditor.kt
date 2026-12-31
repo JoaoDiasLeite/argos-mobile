@@ -89,7 +89,7 @@ class TextEdit(var source: TextSource) {
     private var stamp: String? = null
 
     /** What is being written; null while the file is only read. */
-    var field by mutableStateOf<TextFieldState?>(null)
+    var writing by mutableStateOf<TextFieldState?>(null)
         private set
     var saving by mutableStateOf(false)
         private set
@@ -103,7 +103,7 @@ class TextEdit(var source: TextSource) {
 
     val unsaved: Boolean
         get() {
-            val now = field ?: return false
+            val now = writing ?: return false
             return !now.text.contentEquals(file?.text)
         }
 
@@ -132,15 +132,15 @@ class TextEdit(var source: TextSource) {
     /** Begins at the line [line], from the file as it is now: it may have been open for long. */
     fun edit(line: Int) = load {
         val now = file
-        if (now != null && now.editable && field == null) {
-            field = TextFieldState(now.text, TextRange(PlainText.lineStart(now.text, line)))
+        if (now != null && now.editable && writing == null) {
+            writing = TextFieldState(now.text, TextRange(PlainText.lineStart(now.text, line)))
             open[source.id] = this
         }
     }
 
     fun save(anyway: Boolean = false, then: () -> Unit = {}) {
         val was = file ?: return
-        val now = field?.text?.toString() ?: return
+        val now = writing?.text?.toString() ?: return
         if (saving) return
         saving = true
         problem = null
@@ -164,7 +164,7 @@ class TextEdit(var source: TextSource) {
     /** Back to reading; what was not saved is gone. */
     fun close() {
         val lost = unsaved
-        field = null
+        writing = null
         problem = null
         open.remove(source.id)
         // It was not saved perhaps because the file is another by now.
@@ -196,9 +196,9 @@ fun TextScreen(source: TextSource, onShare: (() -> Unit)? = null) {
     val host = LocalHost.current
     val edit = remember(source.id) { TextEdit.of(source) }
     val colours = remember(source.name, c) { FileColours(CodeColours.language(source.name), c) }
-    LaunchedEffect(edit) { if (edit.field == null) edit.load() }
+    LaunchedEffect(edit) { if (edit.writing == null) edit.load() }
 
-    val field = edit.field
+    val field = edit.writing
     if (field != null) {
         Column { Writing(edit, field, colours) }
         return
