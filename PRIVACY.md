@@ -23,7 +23,7 @@ Removing the app removes all of it. Backups are files you make, where you choose
 | Alpine Linux and npm | On installation and updates | The Linux environment, Claude Code and Codex |
 | Google and Ubuntu | If you install Antigravity | The tool, and a system library it needs |
 | Cloudflare and Google (1.1.1.1 and 8.8.8.8) | Whenever a tool uses the network | They turn the names of servers into addresses for the Linux environment, so they see those names |
-| Your servers | When you connect to them | SSH, straight from the phone |
+| Your servers | When you connect to them | SSH, straight from the phone. An image or a file you paste or attach in a server's terminal is copied to that server |
 
 A tool can also open pages or run commands that use the network, as part of what you asked for.
 In a conversation, Claude Code asks before it runs a command, unless you allow it not to.

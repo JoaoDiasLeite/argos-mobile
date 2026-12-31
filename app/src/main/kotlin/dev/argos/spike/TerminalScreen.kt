@@ -2,6 +2,7 @@ package dev.argos.spike
 
 import android.net.Uri
 import android.text.TextPaint
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -197,10 +198,62 @@ fun SessionScreen(session: Session) {
         release()
     }
 
+    fun paste(text: String) {
+        if (pty.usable && text.isNotEmpty()) {
+            touched++
+            pty.secrets?.userTyped()
+            line.append(text)
+            pty.emulator.pasteText(text)
+        }
+    }
+
+    fun say(text: Int) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+    // A file brought in lands in a hidden folder of the session's project, or of the home
+    // folder on its server, and its path is written to the terminal: a CLI reads an image
+    // from its path.
+    fun attach(source: Uri) {
+        val server = session.server
+        if (server != null) {
+            say(R.string.attach_sending)
+            ServerFiles.send(context, server, source) { end ->
+                when (end) {
+                    is ServerFiles.End.There -> paste("${end.path} ")
+                    ServerFiles.End.Unreadable -> say(R.string.attach_unreadable)
+                    ServerFiles.End.InTerminal -> say(R.string.attach_no_password)
+                    ServerFiles.End.Failed -> say(R.string.attach_not_sent)
+                }
+            }
+            return
+        }
+        val folder = Attachments.folder(session.project?.path ?: "/root")
+        Background.io.execute {
+            val path = GuestFiles.bringIn(context.applicationContext, source, folder)
+            Background.main { if (path != null) paste("$path ") else say(R.string.attach_unreadable) }
+        }
+    }
+
+    /** An image or a file copied in another app, when the clipboard holds no text. */
+    fun clipboardFile(): Uri? {
+        if (!session.takesFiles) return null
+        val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip ?: return null
+        return if (clip.itemCount > 0) clip.getItemAt(0).uri else null
+    }
+
     fun typePoint(point: Int, modifier: Int = 0) {
         if (!pty.usable) return
-        pty.secrets?.userTyped()
         val mods = modifier or held()
+        // Ctrl+V is how a CLI is told to take an image from the clipboard, and it cannot reach the phone's.
+        if (agent != null && mods == MODIFIER_CTRL && (point == 'v'.code || point == 'V'.code)) {
+            val copied = if (clipboard.getText().isNullOrEmpty()) clipboardFile() else null
+            if (copied != null) {
+                touched++
+                release()
+                attach(copied)
+                return
+            }
+        }
+        pty.secrets?.userTyped()
         // Ctrl and a letter is an order to the program, and ends the line being written.
         if (mods == 0) line.appendCodePoint(point) else line.setLength(0)
         pty.emulator.dispatchCharacter(mods, point)
@@ -213,6 +266,12 @@ fun SessionScreen(session: Session) {
     }
 
     fun control(letter: Char) {
+        if (letter == 'v') {
+            release()
+            typePoint(letter.code, MODIFIER_CTRL)
+            touched++
+            return
+        }
         touched++
         line.setLength(0)
         pty.secrets?.userTyped()
@@ -239,15 +298,6 @@ fun SessionScreen(session: Session) {
         release()
     }
 
-    fun paste(text: String) {
-        if (pty.usable && text.isNotEmpty()) {
-            touched++
-            pty.secrets?.userTyped()
-            line.append(text)
-            pty.emulator.pasteText(text)
-        }
-    }
-
     /** Sends the password: the saved one at once, or a sheet to write it in. */
     fun password(force: Boolean = false) {
         if (!pty.usable) return
@@ -269,25 +319,9 @@ fun SessionScreen(session: Session) {
         pty.secrets?.elevate()
     }
 
-    // A file brought in lands in a hidden folder of the session's project, and its
-    // path is written to the terminal: a CLI reads an image from its path.
-    fun attach(source: Uri) {
-        val folder = Attachments.folder(session.project?.path ?: "/root")
-        Background.io.execute {
-            val path = GuestFiles.bringIn(context.applicationContext, source, folder)
-            Background.main { if (path != null) paste("$path ") }
-        }
-    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
         picking = false
         if (picked != null) attach(picked)
-    }
-
-    /** An image or a file copied in another app, when the clipboard holds no text. */
-    fun clipboardFile(): Uri? {
-        if (session.isConnection && session.kind != SessionKind.Shell) return null
-        val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip ?: return null
-        return if (clip.itemCount > 0) clip.getItemAt(0).uri else null
     }
 
     fun pasteClipboard() {
@@ -632,8 +666,7 @@ fun SessionScreen(session: Session) {
                                         RowKey.Esc -> FlatKey("esc") { press(VTermKey.ESCAPE) }
                                         RowKey.Tab -> FlatKey("tab") { press(VTermKey.TAB) }
                                         RowKey.Paste -> FlatIcon(Icons.Paste, pasteLabel) { pasteClipboard() }
-                                        // A file of the phone is of no use to a program on a server.
-                                        RowKey.Attach -> if (!session.isConnection || session.kind == SessionKind.Shell) {
+                                        RowKey.Attach -> if (session.takesFiles) {
                                             FlatIcon(Icons.Clip, stringResource(R.string.key_attach)) {
                                                 picking = true
                                                 picker.launch("*/*")
@@ -648,8 +681,8 @@ fun SessionScreen(session: Session) {
                                     lowered = false
                                 }
                                 FlatIcon(Icons.Paste, pasteLabel) { pasteClipboard() }
-                                // A file of the phone, an image above all, for a program that runs on the phone.
-                                if (!session.isConnection || session.kind == SessionKind.Shell) {
+                                // A file of the phone, an image above all, for a program to read.
+                                if (session.takesFiles) {
                                     FlatIcon(Icons.Clip, stringResource(R.string.key_attach)) {
                                         picking = true
                                         picker.launch("*/*")

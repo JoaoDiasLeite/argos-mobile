@@ -86,6 +86,13 @@ class Session(
     var returning by mutableStateOf(false)
         internal set
 
+    /** In a container of the server: a file put on the server is not there. */
+    var inContainer = false
+        internal set
+
+    /** Whether a file of the phone can be brought to where the program runs. */
+    val takesFiles: Boolean get() = server == null || (!inContainer && tunnel == null)
+
     /** The port of the phone this holds open towards the server, when it is a tunnel. */
     var tunnel: Forward? = null
         internal set
@@ -296,7 +303,7 @@ object Sessions {
         return start(
             ctx, title, SessionKind.Ssh, null, null, null, null, server, server.host,
             mapOf("SHELL" to "/bin/bash"), "/root/.ssh", "/root", command, command,
-        )
+        )?.also { it.inContainer = true }
     }
 
     /** The open tunnel of [forward], if there is one. */

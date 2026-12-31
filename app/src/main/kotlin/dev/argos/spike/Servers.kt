@@ -253,14 +253,19 @@ object Servers {
     }
 
     /** [remote] run there behind the screen; see [RemoteRun]. */
-    fun sshQuiet(server: Server, remote: String): String? {
+    fun sshQuiet(server: Server, remote: String): String? = quiet(server, remote, "-n")
+
+    /** The same, with the file [from] of the guest as what [remote] reads. A password is asked on the terminal, not there. */
+    fun sshTake(server: Server, remote: String, from: String): String? = quiet(server, remote, "-T")?.let { "$it < ${Guest.quote(from)}" }
+
+    private fun quiet(server: Server, remote: String, extra: String): String? {
         if (!ready(server)) return null
         val book = book
         val to = book.effective(server) ?: return null
         val through = book.gateway(server)?.let(book::effective)
         // With a password somewhere on the way ssh must be let ask for it, to be answered.
         val keys = to.useKey && through?.useKey != false
-        return "{ $NEED_SSH; } && ${SshLine.to(to, through, "-n", batch = true, keys = keys)} ${Guest.quote(remote)}"
+        return "{ $NEED_SSH; } && ${SshLine.to(to, through, extra, batch = true, keys = keys)} ${Guest.quote(remote)}"
     }
 
     /** Holds [forward] open, on the phone's own address alone. */
