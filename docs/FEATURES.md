@@ -103,6 +103,14 @@ colours and palettes, type scale and components, with the rail along the bottom 
   closes when you leave; those of a Proxmox container are not shown. A user who is not root needs
   sudo without a password for `/usr/sbin/pct`. Kept with tmux, a server's terminal is connected to again by
   itself when the network drops, with what ran in it.
+  Its page also opens its files, over SFTP: go through the folders, send files of the phone there,
+  save them on the phone or open them in another app, make, rename and remove, open a terminal in
+  a folder, and edit a text in the same editor as a project's. What is sent takes the place of what
+  was there only once it is whole, keeps its permissions, and is asked about first; a text is written
+  in its own place, unless it changed on the server meanwhile, which is asked about too. Transfers go
+  one after the other and carry on when the page is left. A folder is removed only when empty. It is
+  all done as the user who signs in: there is no sudo here, and like the status it needs the phone's
+  key or a saved password.
   A server on the local network needs a permission from Android 17 on, asked for when connecting.
   While a server asks for a password, a bar over the open terminals sends it;
   for a prompt the app does not recognise, the menu on the tab's name sends it too. The

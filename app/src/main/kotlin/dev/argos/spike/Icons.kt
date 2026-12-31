@@ -71,6 +71,7 @@ object Icons {
     )
     val Sliders = stroke("M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4")
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM13 7l4 4")
+    val File = stroke("M6 3h8l4 4v14H6zM14 3v4h4")
     val Undo = stroke("M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3")
     val Redo = stroke("M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3")
     val Tab = stroke("M3 12h13M11 7l5 5-5 5M20 6v12")

@@ -51,14 +51,25 @@ object RemoteRun {
 
     private const val MOST = 512 * 1024
 
+    /** Types the saved passwords where ssh asks for them; [onStuck] when it asks for what is not saved. */
+    fun responder(ctx: Context, server: Server, write: (String) -> Unit, onStuck: () -> Unit): SecretResponder {
+        val book = Servers.book
+        val through = book.gateway(server)
+        return SecretResponder(
+            book.effective(server)?.user.orEmpty(), server.host, true, Servers.secrets(ctx, server.id),
+            write = write,
+            // It lights when something is asked that is not answered here.
+            onHint = { if (it != null) onStuck() },
+            gateway = through?.let(book::effective)?.let { g -> SecretResponder.Gateway(g.user, g.host) { Servers.secrets(ctx, through.id).login() } },
+        )
+    }
+
     /**
      * Off the main thread, which [server]'s line was made on. With [onText] the answer is handed
      * over as it comes, on this thread, and is not kept for the end.
      */
     fun run(ctx: Context, server: Server, line: String, timeoutSec: Long = 40, leash: Leash? = null, onText: ((String) -> Unit)? = null): End {
         val guest = Guest(ctx)
-        val book = Servers.book
-        val through = book.gateway(server)
         val watch = SshWatch()
         val text = StringBuilder()
         var stuck = false
@@ -69,18 +80,10 @@ object RemoteRun {
         leash?.hold(pid)
         ParcelFileDescriptor.adoptFd(started[0]).use { master ->
             val out = FileOutputStream(master.fileDescriptor)
-            val responder = SecretResponder(
-                book.effective(server)?.user.orEmpty(), server.host, true, Servers.secrets(ctx, server.id),
-                write = { out.write(it.toByteArray()) },
-                // It lights when something is asked that is not answered here.
-                onHint = {
-                    if (it != null) {
-                        stuck = true
-                        android.os.Process.killProcess(pid)
-                    }
-                },
-                gateway = through?.let(book::effective)?.let { g -> SecretResponder.Gateway(g.user, g.host) { Servers.secrets(ctx, through.id).login() } },
-            )
+            val responder = responder(ctx, server, { out.write(it.toByteArray()) }) {
+                stuck = true
+                android.os.Process.killProcess(pid)
+            }
             val late = clock.schedule({ android.os.Process.killProcess(pid) }, timeoutSec, TimeUnit.SECONDS)
             val buffer = ByteArray(16 * 1024)
             val input = FileInputStream(master.fileDescriptor)

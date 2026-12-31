@@ -207,7 +207,10 @@ fun ServerScreen(server: Server) {
         ) { choosing = true }
         Helper(stringResource(R.string.srv_claude_helper), Modifier.padding(top = 8.dp))
 
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GhostButton(stringResource(R.string.files_title), Modifier.fillMaxWidth().padding(top = 16.dp), icon = Icons.Projects) {
+            Nav.push(Route.ServerFolder(server.id))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostButton(stringResource(R.string.rs_title), Modifier.weight(1f)) { Nav.push(Route.ServerStatus(server.id)) }
             GhostButton(stringResource(R.string.ct_title), Modifier.weight(1f)) { Nav.push(Route.Containers(server.id)) }
         }
