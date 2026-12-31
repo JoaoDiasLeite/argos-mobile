@@ -90,6 +90,10 @@
     <string name="attach_remove">Leave out %1$s</string>
     <string name="attach_copying">Copying the files…</string>
     <string name="attach_failed">Files that could not be read: %1$d. Leave them out or pick them again.</string>
+    <string name="attach_sending">Sending the file to the server…</string>
+    <string name="attach_unreadable">The file could not be read.</string>
+    <string name="attach_no_password">Not sent: a file goes over a connection of its own, and this server\'s password is not saved. Save it in the server\'s details.</string>
+    <string name="attach_not_sent">The file did not reach the server.</string>
     <string name="files_title">Files</string>
     <string name="files_none">This folder is empty.</string>
     <string name="files_no_app">No app on this phone opens %1$s.</string>

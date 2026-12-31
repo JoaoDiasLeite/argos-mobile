@@ -39,7 +39,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   open terminals and one row of the keys a phone keyboard lacks. In a chat they are those of its
   CLI, called by what they do (send now, change mode, show the details), then Ctrl, Alt, paste and
   a file of the phone, with the arrows always in sight beside them. In a shell or on a server they
-  are the saved commands, paste, Ctrl, Esc, the arrows and the window keys of tmux; a CLI started by
+  are the saved commands, paste, a file of the phone, Ctrl, Esc, the arrows and the window keys of tmux; a CLI started by
   hand in a shell of the phone is noticed, and the row changes to its keys until it ends. While the
   keyboard is away the row has an Enter, except in a server's shell. The last button of the bar
   trades the keyboard for a panel with the rest of the keys, the commands you saved and
@@ -72,7 +72,11 @@ colours and palettes, type scale and components, with the rail along the bottom 
   it in a chat. A project's menu also lists the MCP servers Claude Code has there, adds and removes
   them by its own commands, and edits what it may do in that project without asking, or not at
   all (the rules in the project's `.claude` folder). In a terminal, the clip of the key row brings a
-  file of the phone in, an image above all, and writes its path for the CLI to read.
+  file of the phone in, an image above all, and writes its path for the CLI to read. Paste does the
+  same with an image copied in another app, and so does Ctrl+V while a CLI is in the terminal. On a
+  server the file is sent there first, over a connection of its own, to `~/.argos/attachments`, where
+  only that user can read it and where it stays until you delete it. That needs the phone's key or a
+  saved password, and does not reach inside a container.
 - **Servers**: SSH servers, opened in a terminal, with or without a CLI on the far
   side. The terminals open on servers are listed here and have a bar of their own,
   apart from the chats. The phone has one ed25519 key. For a server that takes a password,
