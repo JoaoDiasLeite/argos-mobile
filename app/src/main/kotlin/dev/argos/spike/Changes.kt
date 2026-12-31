@@ -61,6 +61,10 @@ object Changes {
         return "${into}B=\$(git rev-parse -q --verify HEAD || echo $EMPTY); $show -M \$B -- $paths"
     }
 
+    /** The lines added to and taken from each file git knows, in the whole repository of the current folder. */
+    internal fun countCommand() =
+        "B=\$(git rev-parse -q --verify HEAD || echo $EMPTY); $GIT diff --numstat -z --no-relative --no-ext-diff --no-textconv -M \$B --"
+
     /** Reads `git status --porcelain=v2 --branch -z`. */
     internal fun read(text: String): Report {
         var branch: String? = null

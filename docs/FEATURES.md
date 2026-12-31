@@ -11,8 +11,10 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Home**: write what to do, pick the project, the CLI and the account, and start.
   Files of the phone go along with the clip, and what another app shares with Argos (text,
   links, images, files) waits there for you to pick where it goes.
-  Below it: what needs you, what is running, where you left off. A chat that ends its turn
-  while you are elsewhere is there, and in a notification with its name and why, until
+  Below it: what needs you, what is running, which projects have changes to commit, where you left
+  off. The changes are those of the twelve projects used last, each with its files, its lines and its
+  branch, and a tap lists them. Git is asked when Home opens and each minute while a chat works.
+  A chat that ends its turn while you are elsewhere is there, and in a notification with its name and why, until
   you open it: a question, a permission, the answer ready or an error. In a terminal the
   three CLIs report this themselves; an older version of Claude Code or Codex is followed by
   its title, and the notification then only says that it waits. A question left unanswered

@@ -41,7 +41,7 @@ signed with the same key as the app you have.
 - **Conversations** with Claude Code, as in a chat app: it asks before it runs a command or
   changes a file, and shows it whole. Or the tool's own screen, in a real terminal.
 - **Goes on in the background**, and a notification says when it ends or waits for you. You can answer from there.
-- **Projects**, from a folder or a Git repository, with their files and what changed since the last commit.
+- **Projects**, from a folder or a Git repository, with their files and what changed since the last commit. Home says which have work to commit.
 - **Servers** over SSH, with a terminal, their status, their containers and tunnels.
 - **Tasks** with reminders, written as you would say them.
 - **Several accounts** per tool, side by side, and one page with how much of each plan is used and whether it lasts until it renews.

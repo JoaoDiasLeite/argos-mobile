@@ -48,6 +48,31 @@ class ChangesTest {
     }
 
     @Test
+    fun countsWhatHomeShows() {
+        val root = Files.createTempDirectory("counts").toFile()
+        try {
+            val git = "git -c user.name=t -c user.email=t@example.com"
+            val shop = File(root, "root/shop").apply { mkdirs() }
+            fun work(folder: File) = Uncommitted.read(sh(root, Uncommitted.command(folder.path)), Uncommitted.repository(root, "root/shop/sub")!!)
+
+            assertEquals(null, Uncommitted.repository(root, "root/shop"))
+            sh(shop, "git init -q -b main . && printf 'one\\ntwo\\n' > 'a b' && seq 40 > old && mkdir sub && echo x > sub/in && git add old")
+            assertEquals(shop, Uncommitted.repository(root, "root/shop"))
+            // Before the first commit: what git was told of, and what it was not.
+            assertEquals(Uncommitted.Work("main", 3, 43 to 0), work(shop))
+
+            sh(shop, "$git add -A && $git commit -qm first")
+            assertEquals(Uncommitted.Work("main", 0, 0 to 0), work(shop))
+
+            sh(shop, "printf 'one\\n2\\n3\\n' > 'a b' && git mv old 'new name' && echo 41 >> 'new name' && printf 'x\\ny' > new && printf 'a\\0b\\n' > image && ln -s /etc/passwd link")
+            // From a folder inside it, the whole repository: 2 + 1 + 2 lines more and 1 less, in five files.
+            assertEquals(Uncommitted.Work("main", 5, 5 to 1), work(File(shop, "sub")))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun readsHowFarTheBranchIs() {
         val report = Changes.read("# branch.oid abc\u0000# branch.head x\u0000# branch.upstream origin/x\u0000# branch.ab +2 -3\u0000u UU N... 1 1 1 1 a b c my file\u0000")
         assertEquals(2 to 3, report.ahead to report.behind)

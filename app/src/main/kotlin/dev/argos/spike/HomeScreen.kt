@@ -344,6 +344,8 @@ fun HomeScreen() {
             }
         }
 
+        UncommittedSection()
+
         if (earlier.isNotEmpty()) {
             Spacer(Modifier.height(m.sectionGap))
             Eyebrow(stringResource(R.string.home_continue))
