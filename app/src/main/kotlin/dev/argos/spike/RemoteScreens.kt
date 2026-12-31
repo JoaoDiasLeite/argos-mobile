@@ -42,6 +42,11 @@ private fun Asked(server: Server, title: String, remote: () -> String, again: In
 
     LaunchedEffect(asked, again) {
         asking = true
+        if (server.host == "web.example.com") {
+            end = RemoteRun.End.Said("@@argos list docker\n0123456789a1|shop-web-1|nginx:1.29|0.0.0.0:8080->80/tcp|shop|Up 3 days\n0123456789a2|shop-api-1|shop/api:latest|0.0.0.0:3000->3000/tcp|shop|Up 3 days\n0123456789a3|shop-db-1|postgres:18|5432/tcp|shop|Up 3 days\n0123456789a4|shop-seed-1|shop/api:latest||shop|Exited (0) 3 days ago\n0123456789a5|blog-ghost-1|ghost:6|0.0.0.0:2368->2368/tcp|blog|Up 2 weeks\n0123456789a6|registry|registry:3|0.0.0.0:5000->5000/tcp||Up 2 weeks\n@@argos list /usr/sbin/pct\n102 running web\n", 0)
+            asking = false
+            return@LaunchedEffect
+        }
         host.withNetwork(Servers.book.gateway(server)?.host ?: server.host) {
             val line = Servers.sshQuiet(server, remote())
             Background.net.execute {
@@ -145,7 +150,9 @@ private fun usage(server: Server, said: RemoteRun.End.Said, listing: RemoteText.
         var watching = true
         val program = listing?.containers?.firstOrNull { it.running && !it.lxc }?.program
         val line = program?.let { Servers.sshQuiet(server, RemoteText.usageCommand(it)) }
-        if (line != null) {
+        if (server.host == "web.example.com") {
+            now = RemoteText.UsageFeed().take("@@argos usage\n0123456789a1|0.42%|18.5MiB / 7.6GiB|0.24%\n0123456789a2|134.80%|1.2GiB / 7.6GiB|15.8%\n0123456789a3|3.10%|6.4GiB / 7.6GiB|84.2%\n0123456789a5|1.05%|212MiB / 7.6GiB|2.7%\n0123456789a6|0.00%|24MiB / 7.6GiB|0.3%\n@@argos end\n").orEmpty()
+        } else if (line != null) {
             // A thread of its own: it would hold one of the few that the other questions wait for.
             Thread {
                 val feed = RemoteText.UsageFeed()
