@@ -40,6 +40,11 @@
     <string name="home_needs_sign_in">Inicia sessão no %1$s</string>
     <string name="home_running">Em execução</string>
     <string name="home_running_none">Nada em execução.</string>
+    <string name="home_changes">Alterações por commitar</string>
+    <string name="home_changes_file">1 ficheiro</string>
+    <string name="home_changes_files">%1$d ficheiros</string>
+    <string name="home_changes_failed">O Git não conseguiu dizer o que mudou</string>
+    <string name="home_changes_more">Mostrar mais %1$d</string>
     <string name="home_continue">Continua onde paraste</string>
     <string name="home_projects">Projetos recentes</string>
     <string name="pick_cli">CLI</string>

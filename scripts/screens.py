@@ -180,6 +180,8 @@ prefs("history", chats=[
     dict(id=CHAT, title="Fix the login page", cli="claude", account="default", project=PROJECT, lastUsed=now - 60000, chat=True, tags=["work"]),
     dict(id=CHAT.replace("2", "4"), title="Update the server", cli="claude", account="default", project="general", lastUsed=now - 9000000, chat=True),
 ])
+# There is no git here to ask, so what Home shows is what was seen the last time.
+prefs("uncommitted", projects={PROJECT: dict(branch="main", files=3, added=12, deleted=4), "general": dict(files=1)})
 prefs("servers", servers=[dict(id=SERVER, name="Web", host="example.com", port=22, user="deploy", useKey=False, favourite=True, notes="Behind the proxy.")])
 prefs("tasks", list=[dict(id="t1", text="Call Ana", due=now + 7200000, repeat="None", done=0), dict(id="t2", text="Read the logs", due=0, repeat="None", done=0)])
 put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messages=[
@@ -189,7 +191,13 @@ put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messag
     dict(r="Error", t="Something failed"),
 ])))
 
+inside("mkdir -p files/rootfs/root/projects/shop/.git files/rootfs/root/work/.git")
 fresh()
+expect("home", "Uncommitted changes", "3 files · main", "+12", "−4", "1 file")
+if tap("3 files · main"):
+    check("home-changes")
+    expect("the changes opened from Home", "Changes", "Shop")
+    back()
 walk()
 tap("Chat", 0)
 if hold("Fix the login page"):
