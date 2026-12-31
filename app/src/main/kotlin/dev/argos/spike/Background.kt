@@ -10,6 +10,9 @@ object Background {
     /** Short guest commands (account checks). One at a time. */
     val io: ExecutorService = Executors.newSingleThreadExecutor()
 
+    /** Reading and writing a file of the phone, which must not wait for a guest command. */
+    val files: ExecutorService = Executors.newSingleThreadExecutor()
+
     /** The installation, which can take minutes and must not hold up [io]. */
     val setup: ExecutorService = Executors.newSingleThreadExecutor()
 

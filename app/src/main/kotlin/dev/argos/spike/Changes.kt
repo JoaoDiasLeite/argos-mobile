@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -192,11 +195,17 @@ fun ChangeScreen(project: Project, entry: Changes.Entry) {
 
 /** Lines of a file or of a diff, each drawn only when it is on screen: a file may have many. */
 @Composable
-fun TextLines(lines: List<String>, diff: Boolean) {
+fun TextLines(
+    lines: List<String>,
+    diff: Boolean,
+    state: LazyListState = rememberLazyListState(),
+    /** A line with its colours, by its number, when it has any. */
+    coloured: ((Int) -> AnnotatedString)? = null,
+) {
     val c = LocalArgos.current
     SelectionContainer {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-            itemsIndexed(lines) { _, line ->
+        LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(vertical = 8.dp)) {
+            itemsIndexed(lines) { index, line ->
                 val color: Color = when {
                     !diff -> c.text0
                     line.startsWith("+") -> c.success
@@ -207,7 +216,8 @@ fun TextLines(lines: List<String>, diff: Boolean) {
                 val back = if (diff && (line.startsWith("+") || line.startsWith("-"))) color.copy(alpha = 0.10f) else Color.Transparent
                 Box(Modifier.fillMaxWidth().background(back).padding(horizontal = 12.dp)) {
                     // A line without end, as of a file made by a program, is not laid out whole.
-                    Text(line.take(2000).ifEmpty { " " }, color = color, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
+                    val shown = if (coloured == null || line.isEmpty()) AnnotatedString(line.take(2000).ifEmpty { " " }) else coloured(index)
+                    Text(shown.subSequence(0, minOf(shown.length, 2000)), color = color, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
                 }
             }
         }

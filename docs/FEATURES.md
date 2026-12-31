@@ -64,19 +64,22 @@ colours and palettes, type scale and components, with the rail along the bottom 
   A search over the lists looks at the chats' names, at their tags and at what was said in
   conversations. Holding a chat down shows where it was left without opening it, and gives it
   tags, which then stand over the lists to pick by.
-- **Projects**: one folder per project in the Linux environment, optionally cloned from
-  a Git repository. A chat starts in its project's folder. A project's files are listed
-  on a page of their own, reached from the project and from a chat's options; a text is read
-  there, and any other file opens in the phone's own apps or is shared. Next to it, the
-  changes since the last commit, by file and line, to look at: a commit is made by asking for
-  it in a chat. A project's menu also lists the MCP servers Claude Code has there, adds and removes
-  them by its own commands, and edits what it may do in that project without asking, or not at
-  all (the rules in the project's `.claude` folder). In a terminal, the clip of the key row brings a
-  file of the phone in, an image above all, and writes its path for the CLI to read. Paste does the
-  same with an image copied in another app, and so does Ctrl+V while a CLI is in the terminal. On a
-  server the file is sent there first, over a connection of its own, to `~/.argos/attachments`, where
-  only that user can read it and where it stays until you delete it. That needs the phone's key or a
-  saved password, and does not reach inside a container.
+- **Projects**: one folder per project in the Linux environment, optionally cloned from a Git
+  repository. A chat starts in its project's folder. A project's files are listed on a page of
+  their own, reached from the project and from a chat's options; a text is read there and edited
+  (undo, find, the colours of the code), and any other file opens in the phone's own apps or is
+  shared. Saving keeps the file's line ends and asks first when something else, a chat perhaps,
+  wrote to it after it was opened. A long text (over 100,000 characters or 4,000 lines) and one
+  that is not in UTF-8 are only read. Next to it, the changes since the last commit, by file and
+  line, to look at: a commit is made by asking for it in a chat. A project's menu also lists the
+  MCP servers Claude Code has there, adds and removes them by its own commands, and edits what it
+  may do in that project without asking, or not at all (the rules in the project's `.claude`
+  folder). In a terminal, the clip of the key row brings a file of the phone in, an image above
+  all, and writes its path for the CLI to read. Paste does the same with an image copied in
+  another app, and so does Ctrl+V while a CLI is in the terminal. On a server the file is sent
+  there first, over a connection of its own, to `~/.argos/attachments`, where only that user can
+  read it and where it stays until you delete it. That needs the phone's key or a saved password,
+  and does not reach inside a container.
 - **Servers**: SSH servers, opened in a terminal, with or without a CLI on the far
   side. The terminals open on servers are listed here and have a bar of their own,
   apart from the chats. The phone has one ed25519 key. For a server that takes a password,

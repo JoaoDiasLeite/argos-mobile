@@ -741,4 +741,26 @@
     <string name="limits_from_answer">De uma resposta numa conversa, %1$s. O Claude Code só diz os limites nessa altura.</string>
     <string name="limits_claude_none">O Claude Code só diz os limites com uma resposta. Aparecem aqui depois da próxima numa conversa, não num terminal.</string>
     <string name="limits_none">O %1$s não indicou limites para esta conta.</string>
+    <string name="text_loading">A abrir…</string>
+    <string name="text_unsaved">por guardar</string>
+    <string name="text_read_only">Aqui só para ler: é demasiado longo ou não está em UTF-8.</string>
+    <string name="text_save_failed">Não ficou guardado.</string>
+    <string name="text_save_failed_why">Não ficou guardado: %1$s</string>
+    <string name="text_leave_title">Guardar as alterações?</string>
+    <string name="text_leave_body">O que mudaste em %1$s ainda não está guardado.</string>
+    <string name="text_discard">Descartar</string>
+    <string name="text_changed_title">O ficheiro mudou entretanto</string>
+    <string name="text_changed_body">Algo escreveu em %1$s depois de o abrires, talvez uma conversa. Se guardares agora, o teu texto fica no lugar do que lá está.</string>
+    <string name="text_overwrite">Substituir</string>
+    <string name="text_undo">Desfazer</string>
+    <string name="text_redo">Refazer</string>
+    <string name="text_tab">Avançar</string>
+    <string name="text_find">Procurar</string>
+    <string name="text_find_previous">Anterior</string>
+    <string name="text_find_next">Seguinte</string>
+    <string name="text_find_close">Fechar a procura</string>
+    <string name="text_find_count">%1$d de %2$d</string>
+    <string name="text_find_none">nada</string>
+    <string name="text_position">Linha %1$d, coluna %2$d</string>
+    <string name="text_field">Texto de %1$s</string>
 </resources>

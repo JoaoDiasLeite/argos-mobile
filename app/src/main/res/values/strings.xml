@@ -741,4 +741,26 @@
     <string name="limits_from_answer">From an answer in a conversation, %1$s. Claude Code tells its limits only then.</string>
     <string name="limits_claude_none">Claude Code tells its limits only with an answer. They show here after the next one in a conversation, not in a terminal.</string>
     <string name="limits_none">%1$s gave no limits for this account.</string>
+    <string name="text_loading">Opening…</string>
+    <string name="text_unsaved">not saved</string>
+    <string name="text_read_only">Only to read here: it is too long, or is not written in UTF-8.</string>
+    <string name="text_save_failed">It was not saved.</string>
+    <string name="text_save_failed_why">It was not saved: %1$s</string>
+    <string name="text_leave_title">Save the changes?</string>
+    <string name="text_leave_body">What you changed in %1$s is not saved yet.</string>
+    <string name="text_discard">Discard</string>
+    <string name="text_changed_title">The file changed meanwhile</string>
+    <string name="text_changed_body">Something else wrote to %1$s after you opened it, a chat perhaps. Saving now puts your text in place of what is there.</string>
+    <string name="text_overwrite">Write over it</string>
+    <string name="text_undo">Undo</string>
+    <string name="text_redo">Redo</string>
+    <string name="text_tab">Indent</string>
+    <string name="text_find">Find</string>
+    <string name="text_find_previous">Previous</string>
+    <string name="text_find_next">Next</string>
+    <string name="text_find_close">Close the search</string>
+    <string name="text_find_count">%1$d of %2$d</string>
+    <string name="text_find_none">none</string>
+    <string name="text_position">Line %1$d, column %2$d</string>
+    <string name="text_field">Text of %1$s</string>
 </resources>

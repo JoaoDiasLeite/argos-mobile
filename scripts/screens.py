@@ -138,6 +138,61 @@ def check(name):
             unnamed.add(f"{name}: {node.get('class')} {node.get('bounds')}")
 
 
+def write():
+    """Edits the file on screen, README.md, and then the long one, and looks at what was written."""
+    shop = "files/rootfs/root/projects/shop/"
+
+    def holds(name, wanted):
+        # The file, not what the screen says of it.
+        time.sleep(1.5)
+        kept = inside(f"cat {shop}{name}").decode()
+        if kept != wanted:
+            problems.append(f"{name} was not written as it should: {kept[:80]!r}, {len(kept)} for {len(wanted)}")
+
+    if not tap("Edit", 0):
+        return
+    check("edit")
+    adb("shell", "input text New")
+    time.sleep(1)
+    check("edit-unsaved")
+    expect("the editor", "not saved", "Line 1, column 4")
+    tap("Save", 0)
+    holds("README.md", "New# Shop\n\nA text file.\n")
+    if look("not saved") is not None:
+        problems.append("the editor says not saved after saving")
+    if tap("Find", 0):
+        adb("shell", "input text text")
+        time.sleep(1)
+        check("edit-find")
+        expect("the search", "1 of 1", "Line 3, column 7")
+        tap("Close the search", 0)
+    # A chat writes to the file while it is open.
+    put(shop + "README.md", "Other\n")
+    tap("Undo", 0)
+    tap("Save", 0)
+    check("edit-changed")
+    expect("saving over another's text", "The file changed meanwhile")
+    holds("README.md", "Other\n")
+    tap("Write over it", 0)
+    holds("README.md", "# Shop\n\nA text file.\n")
+    tap("Indent", 0)
+    tap("Back", 0)
+    check("edit-leave")
+    expect("leaving", "Save the changes?")
+    tap("Discard", 0)
+    holds("README.md", "# Shop\n\nA text file.\n")
+    check("edit-left")
+    tap("Back", 0)
+    if tap("long.yaml", 0) and tap("Edit", 0):
+        adb("shell", "input text Z")
+        time.sleep(2)
+        adb("shell", "input keyevent ENTER")
+        time.sleep(2)
+        check("edit-long")
+        tap("Save", 0)
+        holds("long.yaml", "Z\r\n" + LONG)
+
+
 def start(address=None):
     where = ["-a", "android.intent.action.VIEW", "-d", address] if address else []
     adb("shell", "am", "start", "-W", "-n", ACTIVITY, *where)
@@ -170,6 +225,9 @@ now = int(time.time() * 1000)
 inside("mkdir -p files/rootfs/bin files/rootfs/usr/bin files/rootfs/opt/argos/cli/claude/9.9.9 files/rootfs/root/projects/shop && "
        "cd files/rootfs && touch bin/busybox bin/bash usr/bin/node opt/argos/cli/claude/9.9.9/claude && ln -sfn 9.9.9 opt/argos/cli/claude/current")
 put("files/rootfs/root/projects/shop/README.md", "# Shop\n\nA text file.\n")
+# Close to the longest that is edited, with the line ends of Windows.
+LONG = "".join(f"  value{n}: {n}  # line\r\n" for n in range(3900))
+put("files/rootfs/root/projects/shop/long.yaml", LONG)
 inside("cat > files/rootfs/root/projects/shop/logo.png", Path(__file__).with_name("logo.png").read_bytes()
        if Path(__file__).with_name("logo.png").exists() else b"")
 prefs("projects", projects=[
@@ -218,6 +276,7 @@ if tap("More", 0):
         check("files")
         if tap("README.md", 0):
             check("read")
+            write()
 start(f"argos://project/{PROJECT}")
 if tap("More", 0) and tap("MCP and permissions", 0):
     check("reach")

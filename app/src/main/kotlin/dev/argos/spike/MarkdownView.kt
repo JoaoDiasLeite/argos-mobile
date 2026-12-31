@@ -135,13 +135,17 @@ internal fun styled(text: String): AnnotatedString {
 private fun coloured(text: String, language: String): AnnotatedString = buildAnnotatedString {
     append(text)
     CodeColours.marks(text, language).forEach { mark ->
-        val colour = when (mark.kind) {
-            CodeColours.Kind.Comment -> 0xFF8A919E
-            CodeColours.Kind.Text, CodeColours.Kind.Added -> 0xFF98C379
-            CodeColours.Kind.Number -> 0xFFD19A66
-            CodeColours.Kind.Word -> 0xFFC792EA
-            CodeColours.Kind.Removed -> 0xFFE88388
-        }
-        addStyle(SpanStyle(color = androidx.compose.ui.graphics.Color(colour)), mark.from, mark.to)
+        addStyle(SpanStyle(color = colourOf(mark.kind)), mark.from, mark.to)
     }
 }
+
+/** As it is on the terminal's ground. */
+internal fun colourOf(kind: CodeColours.Kind) = androidx.compose.ui.graphics.Color(
+    when (kind) {
+        CodeColours.Kind.Comment -> 0xFF8A919E
+        CodeColours.Kind.Text, CodeColours.Kind.Added -> 0xFF98C379
+        CodeColours.Kind.Number -> 0xFFD19A66
+        CodeColours.Kind.Word -> 0xFFC792EA
+        CodeColours.Kind.Removed -> 0xFFE88388
+    },
+)

@@ -33,6 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 /**
  * The files of the Linux environment, seen from Android. They are plain files
@@ -180,30 +183,70 @@ private fun size(bytes: Long): String = when {
 /** The most of a file that is read into the app; a longer one opens in another. */
 private const val READABLE = 512 * 1024
 
-/** The text of a file, or null for one that is not text or is too long. */
-internal fun readable(file: File): String? {
+/** The bytes of a file, or null for one that is not text or is too long. */
+internal fun readable(file: File): ByteArray? {
     if (!file.isFile || file.length() > READABLE) return null
-    val bytes = try {
-        file.readBytes()
+    return try {
+        file.readBytes().takeUnless(PlainText::isBinary)
     } catch (_: Exception) {
-        return null
+        null
     }
-    // As git tells them apart: what is not text has a zero near its start.
-    if (bytes.take(8000).any { it == 0.toByte() }) return null
-    return bytes.toString(Charsets.UTF_8)
+}
+
+/** A text file of the guest, for [TextScreen]. */
+class GuestText(private val ctx: Context, private val path: String) : TextSource {
+    override val id = "guest:$path"
+    override val name = path.substringAfterLast('/')
+    override val chip: String? = null
+
+    override fun load(then: (TextSource.Loaded) -> Unit) = Background.files.execute {
+        val bytes = GuestFiles.file(ctx, path)?.let(::readable)
+        val end = if (bytes == null) TextSource.Loaded.Failed() else TextSource.Loaded.Found(bytes, stamp(bytes))
+        Background.main { then(end) }
+    }
+
+    override fun save(bytes: ByteArray, seen: String?, then: (TextSource.Saved) -> Unit) = Background.files.execute {
+        val end = GuestFiles.file(ctx, path)?.let { put(it, bytes, seen) } ?: TextSource.Saved.Failed()
+        Background.main { then(end) }
+    }
+
+    internal companion object {
+        /** All of what it holds, not its time: a CLI may write twice in the same second. */
+        fun stamp(bytes: ByteArray): String =
+            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+        /**
+         * Writes a file beside [file] and puts it in its place: with no room left, or
+         * the app closed half way, the old one is still whole. What may be done with
+         * it (to run it, above all) stays as it was.
+         */
+        fun put(file: File, bytes: ByteArray, seen: String?): TextSource.Saved {
+            var part: File? = null
+            return try {
+                val there = file.isFile
+                if (seen != null && (!there || stamp(file.readBytes()) != seen)) return TextSource.Saved.Changed
+                if (there && !file.canWrite()) return TextSource.Saved.Failed()
+                part = File.createTempFile(".argos-", null, file.parentFile)
+                part.outputStream().use {
+                    it.write(bytes)
+                    it.fd.sync()
+                }
+                if (there) Files.setPosixFilePermissions(part.toPath(), Files.getPosixFilePermissions(file.toPath()))
+                Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                TextSource.Saved.Done(stamp(bytes))
+            } catch (e: Exception) {
+                part?.delete()
+                TextSource.Saved.Failed(e.message)
+            }
+        }
+    }
 }
 
 @Composable
 fun ReadScreen(path: String) {
     val context = LocalContext.current
-    val host = LocalHost.current
-    val file = remember(path) { GuestFiles.file(context, path) }
-    val text = remember(path) { file?.let(::readable) }
-    TopBar(path.substringAfterLast('/'), onBack = { Nav.pop() }) {
-        if (text != null) IconBtn(Icons.Copy, stringResource(R.string.action_copy)) { host.copy(text) }
-        if (file != null) IconBtn(Icons.Send, stringResource(R.string.files_share)) { GuestFiles.share(context, file) }
-    }
-    if (text == null) EmptyState(stringResource(R.string.files_gone)) else TextLines(text.trimEnd('\n').lines(), diff = false)
+    val source = remember(path) { GuestText(context.applicationContext, path) }
+    TextScreen(source, onShare = { GuestFiles.file(context, path)?.let { GuestFiles.share(context, it) } })
 }
 
 /** A folder of a project: its folders and texts open here, its other files in the phone's own apps. */
