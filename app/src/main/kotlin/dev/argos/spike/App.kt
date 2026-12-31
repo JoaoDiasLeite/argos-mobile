@@ -92,6 +92,10 @@ sealed interface Route {
     data class ServerStatus(val serverId: String) : Route
     data class Containers(val serverId: String) : Route
 
+    /** A folder of a server; "" is where its files start. */
+    data class ServerFolder(val serverId: String, val path: String = "") : Route
+    data class RemoteFile(val serverId: String, val path: String) : Route
+
     /** The servers' groups and shared logins. */
     data object Logins : Route
     data class LoginEdit(val loginId: String?) : Route
@@ -259,6 +263,8 @@ private fun Opened(route: Route) {
         Route.StorageUse -> Overlay { StorageScreen() }
         is Route.ServerStatus -> Servers.byId(route.serverId)?.let { Overlay { StatusScreen(it) } }
         is Route.Containers -> Servers.byId(route.serverId)?.let { Overlay { ContainersScreen(it) } }
+        is Route.ServerFolder -> Servers.byId(route.serverId)?.let { Overlay { ServerFolderScreen(it, route.path) } }
+        is Route.RemoteFile -> Servers.byId(route.serverId)?.let { Overlay { RemoteFileScreen(it, route.path) } }
         Route.Logins -> Overlay { LoginsScreen() }
         is Route.LoginEdit -> Overlay { LoginEditScreen(Servers.logins.firstOrNull { it.id == route.loginId }) }
         is Route.Files -> Overlay { FilesScreen(Projects.byId(route.projectId), route.sub) }

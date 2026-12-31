@@ -258,6 +258,9 @@ object Servers {
     /** The same, with the file [from] of the guest as what [remote] reads. A password is asked on the terminal, not there. */
     fun sshTake(server: Server, remote: String, from: String): String? = quiet(server, remote, "-T")?.let { "$it < ${Guest.quote(from)}" }
 
+    /** The file service of the server, on ssh's own two streams; see [SftpLink]. */
+    fun sshFiles(server: Server): String? = quiet(server, "sftp", "-T -o ServerAliveInterval=15 -s")
+
     private fun quiet(server: Server, remote: String, extra: String): String? {
         if (!ready(server)) return null
         val book = book

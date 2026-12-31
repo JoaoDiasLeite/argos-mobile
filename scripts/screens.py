@@ -309,6 +309,12 @@ if tap("More", 0) and tap("MCP and permissions", 0):
         check("mcp-add")
 start(f"argos://server/{SERVER}")
 check("server")
+if tap("Files", 0):
+    # Nothing answers here: that it is said, and that the way back is there.
+    time.sleep(6)
+    check("server-files")
+    expect("the files of a server", "Files", "Web", "Look again")
+    back()
 fresh()
 if tap("Tasks", 0) and tap("Call Ana", 0):
     check("task")
