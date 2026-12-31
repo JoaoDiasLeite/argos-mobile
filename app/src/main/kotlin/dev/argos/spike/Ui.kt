@@ -158,17 +158,18 @@ fun IconBtn(
     label: String,
     modifier: Modifier = Modifier,
     tint: Color = LocalArgos.current.text1,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Box(
         modifier
             .size(44.dp)
             .clip(ControlShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp).alpha(if (enabled) 1f else 0.4f))
     }
 }
 

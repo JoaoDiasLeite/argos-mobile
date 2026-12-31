@@ -70,6 +70,10 @@ object Icons {
             "M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1",
     )
     val Sliders = stroke("M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4")
+    val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM13 7l4 4")
+    val Undo = stroke("M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3")
+    val Redo = stroke("M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3")
+    val Tab = stroke("M3 12h13M11 7l5 5-5 5M20 6v12")
     val Paste = stroke("M9 3h6v4H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3")
 
     // The agents, as in the desktop app: one colour, never the vendor's own.

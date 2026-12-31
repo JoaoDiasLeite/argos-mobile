@@ -33,9 +33,27 @@ object CodeColours {
     /** Longer than this is not read: it would hold the screen up at each piece of an answer. */
     private const val LIMIT = 12_000
 
-    fun marks(text: String, language: String): List<Mark> {
+    /** A file is coloured when it is opened and as it is written, so more of it is read. */
+    const val FILE_LIMIT = 30_000
+
+    /** The language of a file, by the end of its name or by the whole of it. */
+    fun language(file: String): String {
+        val name = file.lowercase()
+        return when (val end = name.substringAfterLast('.')) {
+            "mjs", "cjs" -> "js"
+            "mts", "cts" -> "ts"
+            "kts" -> "kt"
+            "hpp", "cc", "hh" -> "cpp"
+            "less" -> "css"
+            "bashrc", "zshrc", "profile", "bash_profile", "bash_aliases" -> "sh"
+            "env", "conf", "cfg", "properties", "service", "gitignore", "dockerignore", "gitconfig", "editorconfig", "npmrc" -> "ini"
+            else -> if (name.startsWith("dockerfile")) "dockerfile" else if (name.startsWith(".env")) "ini" else end
+        }
+    }
+
+    fun marks(text: String, language: String, limit: Int = LIMIT): List<Mark> {
         val name = language.trim().substringBefore(' ').lowercase()
-        if (text.length > LIMIT) return emptyList()
+        if (text.length > limit) return emptyList()
         if (name == "diff" || name == "patch") return diff(text)
         val rule = when (name) {
             in C_LIKE -> SLASHES
