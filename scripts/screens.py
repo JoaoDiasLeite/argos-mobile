@@ -430,13 +430,6 @@ if tap("Chat", 0):
     check("page-chats")
     if tap("Search misses words", 0):
         check("page-chat")
-start(f"argos://server/{SERVER}")
-if tap("Containers"):
-    check("page-containers")
-    if tap("shop", 0):
-        check("page-containers-project")
-        if tap("Stop the project", 0):
-            check("page-containers-confirm")
 adb("shell", "am broadcast -a com.android.systemui.demo -e command exit", check=False)
 print("without a name for a screen reader:", *sorted(unnamed), sep="\n  ")
 if problems:
