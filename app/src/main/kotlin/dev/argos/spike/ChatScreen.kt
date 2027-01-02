@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,15 +55,26 @@ fun ChatScreen() {
     val earlier = all.take(shown)
     var query by rememberSaveable { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<Search.Hit>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    LookForConversations()
     LaunchedEffect(query) {
         if (query.trim().length < 2) {
             hits = null
+            searching = false
             return@LaunchedEffect
         }
         // Not at each letter: the copies are read from their files.
         delay(250)
-        val records = History.list.toList()
-        hits = withContext(Dispatchers.IO) { Search.run(context, records, query) }
+        searching = true
+        suspend fun search(terminals: Boolean): List<Search.Hit> {
+            val records = History.list.toList()
+            return withContext(Dispatchers.IO) { Search.run(context, records, query, terminals) { isActive } }
+        }
+        hits = search(terminals = false)
+        // The files of the terminals are many more words: what is found in them joins the rest when it is ready.
+        Conversations.look(context)
+        hits = search(terminals = true)
+        searching = false
     }
     peeking?.let { PeekSheet(it) { peeking = null } }
     val empty = Sessions.chats.isEmpty() && Chats.list.isEmpty() && earlier.isEmpty()
@@ -123,7 +135,7 @@ fun ChatScreen() {
             return@Column
         }
         hits?.let { found ->
-            if (found.isEmpty()) EmptyState(stringResource(R.string.search_none))
+            if (found.isEmpty()) EmptyState(stringResource(if (searching) R.string.search_going else R.string.search_none))
             found.take(60).forEachIndexed { index, hit ->
                 ListRow(
                     hit.record.title,
@@ -133,7 +145,7 @@ fun ChatScreen() {
                     onHold = hold(hit.record.id),
                 ) { Attention.open(context, hit.record.id) }
             }
-            Helper(stringResource(R.string.search_helper), Modifier.padding(horizontal = m.gutter, vertical = 12.dp))
+            Helper(stringResource(if (searching && found.isNotEmpty()) R.string.search_going else R.string.search_helper), Modifier.padding(horizontal = m.gutter, vertical = 12.dp))
             return@Column
         }
 

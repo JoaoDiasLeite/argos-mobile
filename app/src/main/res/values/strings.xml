@@ -75,7 +75,7 @@
     <string name="chat_delete_body">Its terminal closes and the chat leaves the list. The conversation itself stays with its CLI.</string>
     <string name="hist_forget">Remove from the list</string>
     <string name="hist_forget_title">Remove this chat from the list?</string>
-    <string name="hist_forget_body">Argos forgets its name and where it ran. The conversation itself stays with its CLI.</string>
+    <string name="hist_forget_body">Argos forgets its name and where it ran, and does not list it again. The conversation itself stays with its CLI.</string>
     <string name="talk_working">Working…</string>
     <string name="talk_stop">Stop</string>
     <string name="talk_send">Send</string>
@@ -510,8 +510,9 @@
     <string name="set_wifi_only">Large downloads on Wi-Fi only</string>
     <string name="set_wifi_only_hint">The CLIs and the updates of Argos.</string>
     <string name="search_hint">Search the chats</string>
+    <string name="search_going">Still looking in the terminals…</string>
     <string name="search_none">Nothing found.</string>
-    <string name="search_helper">Looks at the names, and at what was said in conversations. What was said in a terminal is kept by its CLI.</string>
+    <string name="search_helper">Looks at the names and at what was said, in conversations and in the terminals of this phone. What was said on a server stays there.</string>
     <string name="chat_older">Show older ones (%1$d)</string>
     <string name="ssh_returning">Connecting again by itself…</string>
     <string name="srv_services">Services to watch</string>
@@ -616,7 +617,7 @@
     <string name="peek_label">Have a look</string>
     <string name="peek_open">Open</string>
     <string name="peek_you">You</string>
-    <string name="peek_terminal">A chat in the terminal: what was said is kept by its CLI.</string>
+    <string name="peek_terminal">A chat in the terminal. What was said in it was not found.</string>
     <string name="tags_title">Tags</string>
     <string name="tags_hint">New tags, separated by commas</string>
     <string name="a11y_active">Active</string>

@@ -103,7 +103,7 @@ object Chats {
     fun resume(ctx: Context, record: ChatRecord): Talk? {
         byId(record.id)?.let { return it }
         val cli = Cli.byId(record.cliId) ?: return null
-        val account = Accounts.list.firstOrNull { it.id == record.accountId } ?: Settings.defaultAccount(cli) ?: return null
+        val account = Accounts.of(record, cli) ?: return null
         val talk = Talk(record.id, record.title, account, Projects.byId(record.projectId), System.currentTimeMillis())
         load(ctx, talk)
         list.add(0, talk)
@@ -381,7 +381,7 @@ object Chats {
     private fun remember(ctx: Context, talk: Talk) {
         History.record(
             ctx,
-            ChatRecord(talk.id, talk.title, talk.account.cli.id, talk.account.id, talk.project.id, System.currentTimeMillis(), chat = true),
+            ChatRecord(talk.id, talk.title, talk.account.cli.id, talk.account.id, talk.project.id, System.currentTimeMillis(), chat = true, conversation = talk.thread),
         )
     }
 

@@ -15,7 +15,7 @@ import java.util.zip.GZIPInputStream
  * a conversation is the CLI's transcript, one file per session in the account's folder,
  * and to go on with it here the file has to be in the same place of the phone's account.
  * That is the one thing Argos writes in an account's folder, only when asked, only under
- * `projects/`, and never over a file that is there. It still reads nothing in it.
+ * `projects/`, and never over a file that is there. What [Transcripts] reads there is another matter.
  */
 object DesktopChats {
     /** A project of the desktop with Claude Code conversations. [index] is how its files name it. */
@@ -165,7 +165,7 @@ object DesktopChats {
         return out.toString()
     }
 
-    private fun said(entry: JSONObject): List<Pair<Role, String>> {
+    internal fun said(entry: JSONObject): List<Pair<Role, String>> {
         val type = entry.optString("type")
         if (type != "user" && type != "assistant") return emptyList()
         val content = entry.optJSONObject("message")?.opt("content")

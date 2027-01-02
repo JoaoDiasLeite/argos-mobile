@@ -10,12 +10,18 @@ import java.util.UUID
 data class Account(val id: String, val cli: Cli, val name: String) {
     /** Claude Code: its config folder. The others: the home folder they run with. */
     val dir: String
-        get() = if (id == Accounts.DEFAULT_ID) Accounts.DEFAULT_CONFIG_DIR else "/root/.argos/accounts/$id"
+        get() = when {
+            id == Accounts.DEFAULT_ID -> Accounts.DEFAULT_CONFIG_DIR
+            id != Accounts.HAND_ID -> "/root/.argos/accounts/$id"
+            cli == Cli.CLAUDE -> "/root/.claude"
+            else -> "/root"
+        }
 
     /** What the CLI needs to find itself and to keep this account apart from the others. */
     val env: Map<String, String>
         get() = when (cli) {
-            Cli.CLAUDE -> Guest.claudeEnv(dir)
+            // By hand it was not told of a folder, and keeps a file of its own beside the one it takes.
+            Cli.CLAUDE -> if (id == Accounts.HAND_ID) Guest.claudeEnv(dir) - "CLAUDE_CONFIG_DIR" else Guest.claudeEnv(dir)
             // A home folder per account separates the accounts whatever name the
             // CLI gives its own settings folder.
             else -> mapOf(
@@ -36,9 +42,10 @@ sealed interface AuthState {
 }
 
 /**
- * The accounts and what each CLI says about its own. Argos never opens the files
+ * The accounts and what each CLI says about its own. Argos never opens the sign-in
  * in an account's folder: it asks the CLI (for example `claude auth status`) and
- * keeps, at most, signed in or not and the plan's name. The conversations brought
+ * keeps, at most, signed in or not and the plan's name. What it reads there are the
+ * conversations, to list them and to search them: see [Transcripts]. The conversations brought
  * from the desktop are the one thing it writes there: see [DesktopChats].
  */
 object Accounts {
@@ -46,6 +53,15 @@ object Accounts {
 
     /** The folder the spikes used, kept so that an existing sign-in survives. */
     const val DEFAULT_CONFIG_DIR = "/root/.claude-spike"
+
+    /** What a CLI started by hand in a shell of the phone uses. It is in no list of accounts. */
+    const val HAND_ID = "hand"
+
+    fun byHand(cli: Cli) = Account(HAND_ID, cli, "shell")
+
+    /** The account a chat of the history ran with, or the one to go on with when it is gone. */
+    fun of(record: ChatRecord, cli: Cli): Account? =
+        if (record.accountId == HAND_ID) byHand(cli) else list.firstOrNull { it.id == record.accountId } ?: Settings.defaultAccount(cli)
 
     val list = mutableStateListOf<Account>()
     val auth = mutableStateMapOf<String, AuthState>()

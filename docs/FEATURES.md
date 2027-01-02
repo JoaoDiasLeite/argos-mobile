@@ -64,9 +64,14 @@ colours and palettes, type scale and components, with the rail along the bottom 
   notification and the processor kept awake while any session is open, screen off included (Settings can let
   the phone sleep once they have been quiet for 5, 15 or 30 minutes), and an earlier chat is resumed by its CLI. In the lists, a chat slid to the right is
   archived (closed, and kept among the earlier ones) and a row slid to the left is deleted.
-  A search over the lists looks at the chats' names, at their tags and at what was said in
-  conversations. Holding a chat down shows where it was left without opening it, and gives it
-  tags, which then stand over the lists to pick by.
+  The earlier ones are all those the CLIs have on the phone: also one started by hand in the
+  console, or begun inside a terminal (with `/clear`, say), goes in the list, under the project whose
+  folder it ran in, and opens again in a terminal. It gets there once the terminal it runs in has
+  ended, and one taken off the list does not come back. The list holds 400. Those on a server are not in it.
+  A search over the lists looks at the chats' names, at their tags and at what was said, in
+  conversations and in the terminals of the phone; what the tools answered is left out. Of
+  Antigravity it may find only what you wrote. Holding a chat down shows where it was left without
+  opening it, and gives it tags, which then stand over the lists to pick by.
 - **Artifacts**: the pages Claude Code publishes on claude.ai. A conversation can make them, as a
   terminal can, with an account of claude.ai and not an API key. A project lists those its chats
   on this phone made or changed, read off Claude Code's own transcripts. Projects also leads to
@@ -144,8 +149,8 @@ colours and palettes, type scale and components, with the rail along the bottom 
 - **Settings**: appearance (mode, density, the desktop app's thirty palettes), language,
   accounts, which CLIs are on, installation and updates. Several accounts per CLI live
   side by side, each in its own folder; sign-in is the CLI's own flow, and Argos never
-  opens the files in an account's folder. The one thing it writes there are the conversations
-  you import from the desktop.
+  opens it. What it reads in an account's folder are the conversations, to list and search them on
+  the phone, and the one thing it writes there are those you import from the desktop.
 - **Codex in a conversation**: off until Settings turns it on. Unlike Claude Code it cannot ask
   there before it acts, so it only reads unless the conversation is set to let it do anything.
 - **Around the phone**: the projects are a place in the phone's own file picker (not while the

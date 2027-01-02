@@ -182,6 +182,7 @@ fun HomeScreen() {
     var prompt by rememberSaveable { mutableStateOf("") }
     val untitled = stringResource(R.string.chat_untitled)
     var copying by remember { mutableStateOf(false) }
+    LookForConversations()
     var unread by remember { mutableStateOf(0) }
     val shared = Shared.text
     LaunchedEffect(shared) {
@@ -399,9 +400,9 @@ fun TalkRows(talks: List<Talk>, onPeek: ((String) -> Unit)? = null) {
     }
 }
 
-/** "Claude Code · argos", for a chat in the history. */
+/** "Claude Code · argos", for a chat in the history; the folder in place of the project, where it ran in another. */
 fun recordDetail(record: ChatRecord): String =
-    listOfNotNull(Cli.byId(record.cliId)?.label, Projects.byId(record.projectId).name).joinToString(" · ")
+    listOfNotNull(Cli.byId(record.cliId)?.label, record.folder?.let(::shortPath) ?: Projects.byId(record.projectId).name).joinToString(" · ")
 
 /** Opens the CLI's own sign-in in a terminal and asks it again afterwards who is signed in. */
 fun signIn(ctx: Context, account: Account, title: String) {

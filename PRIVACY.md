@@ -8,8 +8,9 @@ it receives nothing from your phone.
 - Your projects, conversations, tasks and servers, in the app's private folder. Android's
   cloud backup is off for Argos.
 - The sign-in of each tool, in a folder that the tool itself writes and reads. Argos does not open
-  the credentials in it. It reads Claude Code's transcripts there, for the links of the artifacts
-  your chats made, and keeps the titles and links of those your account lists.
+  the credentials in it. It reads the conversations the tools keep there, to list them, to search
+  them and for the links of the artifacts your chats made, and sends them nowhere. It keeps the
+  titles and links of the artifacts your account lists.
 - Server passwords you choose to save, encrypted with a key of the phone's Keystore, and the
   phone's SSH key.
 
