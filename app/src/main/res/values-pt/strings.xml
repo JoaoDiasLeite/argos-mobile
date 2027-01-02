@@ -812,4 +812,22 @@
     <string name="sf_more_waiting">E mais %1$d</string>
     <string name="sf_broken_link">uma ligação que não leva a nada</string>
     <string name="sf_special">não é um ficheiro</string>
+    <string name="art_title">Artifacts</string>
+    <string name="proj_artifacts">Artifacts %1$d</string>
+    <string name="art_search">Procurar artifacts</string>
+    <string name="art_gallery">Abrir a galeria no claude.ai</string>
+    <string name="art_none">Ainda não há artifacts. Pede um num chat com o Claude Code.</string>
+    <string name="art_no_match">Nenhum artifact com essas palavras.</string>
+    <string name="art_reading">A pedir ao Claude Code a lista da conta…</string>
+    <string name="art_signed_out">Inicia sessão no Claude Code para veres os da tua conta.</string>
+    <string name="art_unavailable">O Claude Code diz que esta conta não pode usar artifacts. É preciso um plano do claude.ai, não uma chave de API.</string>
+    <string name="art_failed">Não foi possível ler a lista da conta. O Claude Code disse: %1$s</string>
+    <string name="art_read">Lista da conta lida %1$s. Ler de novo gasta um pouco do teu plano.</string>
+    <string name="art_untitled">Artifact sem título</string>
+    <string name="art_elsewhere">Não é de um chat deste telemóvel</string>
+    <string name="art_here">Deste telemóvel</string>
+    <string name="art_more">Opções de %1$s</string>
+    <string name="art_open">Abrir no browser</string>
+    <string name="art_copy">Copiar o link</string>
+    <string name="art_chat">Ir para o chat</string>
 </resources>

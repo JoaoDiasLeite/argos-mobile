@@ -35,6 +35,7 @@ fun ProjectsScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(stringResource(R.string.proj_title), stringResource(R.string.proj_subtitle)) {
+            GhostButton(stringResource(R.string.art_title), Modifier.padding(end = 8.dp)) { Nav.push(Route.Artifacts) }
             GhostButton(stringResource(R.string.action_new), icon = Icons.Plus) { creating = true }
         }
         TextInput(
@@ -124,6 +125,10 @@ fun ProjectScreen(project: Project) {
     val earlier = History.list.filter { it.projectId == project.id && it.id !in open }
     LookForConversations()
 
+    val artifacts = madeArtifacts(project).orEmpty()
+    // The choice is there only with something behind it.
+    val page = if (tab == 2 && artifacts.isEmpty()) 0 else tab
+
     TopBar(project.name, onBack = { Nav.pop() }, chip = project.shortPath) {
         IconBtn(Icons.More, stringResource(R.string.action_more)) { menu = true }
     }
@@ -131,15 +136,18 @@ fun ProjectScreen(project: Project) {
         Column(Modifier.padding(horizontal = m.gutter, vertical = 16.dp)) {
             PrimaryButton(stringResource(R.string.chat_new), Modifier.fillMaxWidth(), icon = Icons.Plus) { creating = true }
             Segmented(
-                listOf(
+                listOfNotNull(
                     stringResource(R.string.proj_active, active.size + talks.size),
                     stringResource(R.string.proj_history, earlier.size),
+                    if (artifacts.isEmpty()) null else stringResource(R.string.proj_artifacts, artifacts.size),
                 ),
-                tab,
+                page,
                 Modifier.padding(top = 16.dp),
             ) { tab = it }
         }
-        if (tab == 0) {
+        if (page == 2) {
+            artifacts.forEachIndexed { index, entry -> ArtifactRow(entry, wide = false, divider = index < artifacts.size - 1) }
+        } else if (page == 0) {
             if (active.isEmpty() && talks.isEmpty()) EmptyState(stringResource(R.string.proj_no_active))
             TalkRows(talks)
             if (talks.isNotEmpty() && active.isNotEmpty()) Hairline(Modifier.padding(horizontal = m.gutter))

@@ -58,6 +58,7 @@ colours and palettes, type scale and components, with the rail along the bottom 
   server, the way to the list of servers. A tap on the terminal is a click of the mouse
   for a program that asked for one, which is how the options of a CLI's question are
   picked, and a drag scrolls a program that draws its own screen, as Claude Code does.
+  Antigravity asks for none, so a tap in the message being written walks its cursor there.
   Tapping
   the terminal's name brings its options, a message box for a long text among them. Chats keep running in the background, with a
   notification and the processor kept awake while any session is open, screen off included (Settings can let
@@ -71,6 +72,14 @@ colours and palettes, type scale and components, with the rail along the bottom 
   conversations and in the terminals of the phone; what the tools answered is left out. Of
   Antigravity it may find only what you wrote. Holding a chat down shows where it was left without
   opening it, and gives it tags, which then stand over the lists to pick by.
+- **Artifacts**: the pages Claude Code publishes on claude.ai. A conversation can make them, as a
+  terminal can, with an account of claude.ai and not an API key. A project lists those its chats
+  on this phone made or changed, read off Claude Code's own transcripts. Projects also leads to
+  every artifact of the accounts, wherever it was made: that list is asked of Claude Code with one
+  message on its smallest model, once a day at most when the page is opened or when asked to read
+  it again, and it takes a little of the plan. It holds the 200 most recent of each account, and
+  not those others shared. A tap opens one in the browser; its menu copies the link or goes to the
+  chat. One deleted on claude.ai stays listed while the chat that made it is on the phone.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from a Git
   repository. A chat starts in its project's folder. A project's files are listed on a page of
   their own, reached from the project and from a chat's options; a text is read there and edited

@@ -103,6 +103,7 @@ object Accounts {
         list.remove(account)
         auth.remove(account.id)
         Usage.forget(ctx, account)
+        Artifacts.forget(ctx, account)
         save(ctx)
         val app = ctx.applicationContext
         Background.io.execute { Guest(app).run("rm -rf '${account.dir}'") }
@@ -132,6 +133,7 @@ object Accounts {
         val command = account.cli.statusCommand ?: return
         auth[account.id] = AuthState.Checking
         Usage.forget(ctx, account)
+        Artifacts.forget(ctx, account)
         Background.io.execute {
             val guest = Guest(app)
             guest.run("mkdir -p '${account.dir}' && $logout", account.env, timeoutSec = 60)

@@ -230,7 +230,7 @@ object Chats {
             ).redirectErrorStream(true)
             builder.environment().apply {
                 clear()
-                putAll(guest.env(talk.account.env))
+                putAll(guest.env(if (codex) talk.account.env else talk.account.env + Artifacts.ENV))
             }
             val process = builder.start()
             talk.process = process

@@ -22,6 +22,7 @@ class SpikeApp : Application() {
         }
         Settings.load(this)
         Usage.load(this)
+        Artifacts.load(this)
         Accounts.load(this, getString(R.string.acc_default_name))
         Projects.load(this, getString(R.string.proj_general))
         History.load(this)

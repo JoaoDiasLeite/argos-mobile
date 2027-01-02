@@ -812,4 +812,22 @@
     <string name="sf_more_waiting">And %1$d more</string>
     <string name="sf_broken_link">a link that leads nowhere</string>
     <string name="sf_special">not a file</string>
+    <string name="art_title">Artifacts</string>
+    <string name="proj_artifacts">Artifacts %1$d</string>
+    <string name="art_search">Search artifacts</string>
+    <string name="art_gallery">Open the gallery on claude.ai</string>
+    <string name="art_none">No artifacts yet. Ask for one in a chat with Claude Code.</string>
+    <string name="art_no_match">No artifact with these words.</string>
+    <string name="art_reading">Asking Claude Code for the list of the account…</string>
+    <string name="art_signed_out">Sign in to Claude Code to see those of your account.</string>
+    <string name="art_unavailable">Claude Code says that this account cannot use artifacts. They need a claude.ai plan, not an API key.</string>
+    <string name="art_failed">The list of the account could not be read. Claude Code said: %1$s</string>
+    <string name="art_read">List of the account read %1$s. Reading it again takes a little of your plan.</string>
+    <string name="art_untitled">Untitled artifact</string>
+    <string name="art_elsewhere">Not from a chat on this phone</string>
+    <string name="art_here">From this phone</string>
+    <string name="art_more">Options of %1$s</string>
+    <string name="art_open">Open in the browser</string>
+    <string name="art_copy">Copy the link</string>
+    <string name="art_chat">Go to the chat</string>
 </resources>
