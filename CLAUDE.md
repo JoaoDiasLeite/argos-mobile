@@ -97,9 +97,12 @@ commented where it lives, and each is a place to look first when something break
 
 - Its own long press, its selection buttons and its keyboard editor are switched off or
   hidden, and replaced (`TerminalTouch.kt`, `TerminalKeys.kt`).
-- It does not say what a cell holds, which mouse modes the program asked for, or whether
+- It does not say whether something is drawn at a place, which mouse modes the program asked for, or whether
   the program is on its other screen. Those are read from a patch of the window and off
   the program's output (`TerminalTouch.kt`, `PtySession.kt`).
+- What the screen holds and where its cursor is, for the tap that moves Antigravity's cursor
+  (`PromptCursor.kt`), is read from inside termlib by the one Java file (`TerminalCells.java`):
+  a new version of termlib may stop the build there. Checked with Antigravity 1.6.7.
 - Whether a CLI works, asks, is done or failed is what it reports itself (OSC 7501,
   `TerminalSignals.kt`). Claude Code and Antigravity report only once the terminal says that
   it takes this, which termlib does not: Argos answers, before the emulator answers anything

@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -46,10 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,7 +67,10 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
@@ -389,6 +396,34 @@ fun SessionScreen(session: Session) {
         paint.measureText("M") to ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
     }
 
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    var moving by remember(pty) { mutableStateOf<Job?>(null) }
+
+    /** Takes the cursor of Antigravity's message to a cell tapped in it; see [Prompt]. */
+    fun cursorTo(column: Int, row: Int) {
+        moving?.cancel()
+        if (!pty.usable) return
+        val prompt = Prompt.of(TerminalCells.read(pty.emulator)) ?: return
+        val place = prompt.place(column, row) ?: return
+        moving = scope.launch {
+            // Scrolled back, what was tapped is not what the program has there.
+            val inPlace = listOf(prompt.top, prompt.bottom).all { line ->
+                lineAt(
+                    view, touch.origin + Offset(0f, line * cell.second), cell.first, cell.second,
+                    columns = 20, TerminalColors.background.toArgb(),
+                )
+            }
+            ensureActive()
+            if (!inPlace) return@launch
+            touched++
+            pty.secrets?.userTyped()
+            moveCursor(prompt, place, { if (pty.usable) TerminalCells.read(pty.emulator) else null }) { right ->
+                if (pty.usable) pty.emulator.dispatchKey(0, if (right) VTermKey.RIGHT else VTermKey.LEFT)
+            }
+        }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -411,11 +446,12 @@ fun SessionScreen(session: Session) {
                 onArrow = { press(it) },
                 onPaste = { pasteClipboard() },
                 // A tap is a click of the mouse for a program that asked for one: the options of a CLI's question.
+                // Antigravity asks only when it is set to take the whole screen; else its cursor is walked there.
                 onTap = { at ->
                     val size = pty.emulator.dimensions
                     val column = (at.x / cell.first).toInt().coerceIn(0, size.columns - 1) + 1
                     val row = (at.y / cell.second).toInt().coerceIn(0, size.rows - 1) + 1
-                    pty.click(column, row)
+                    if (!pty.click(column, row) && agent == Cli.GEMINI) cursorTo(column - 1, row - 1)
                 },
                 scrollsItself = { pty.scrollsItself },
                 onScroll = { lines, at ->

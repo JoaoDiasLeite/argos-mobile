@@ -74,12 +74,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.SelectionMode
 import org.connectbot.terminal.VTermKey
@@ -90,6 +92,10 @@ class TerminalTouchState {
 
     /** True while taps are replayed to select a word: those are not the user's. */
     var replaying = false
+        internal set
+
+    /** Where the terminal is, in the root. */
+    var origin by mutableStateOf(Offset.Zero)
         internal set
 }
 
@@ -152,7 +158,6 @@ fun TerminalTouch(
     var menu by remember { mutableStateOf<TouchMenu?>(null) }
     // Null while hidden, 0 with no direction yet, else the last arrow sent.
     var pad by remember { mutableStateOf<Int?>(null) }
-    var origin by remember { mutableStateOf(Offset.Zero) }
     // Where the terminal put its own buttons for a finished selection, in the root.
     var selected by remember { mutableStateOf<Offset?>(null) }
     val theirButton = stringResource(org.connectbot.terminal.R.string.terminal_selection_more_options_description)
@@ -184,7 +189,7 @@ fun TerminalTouch(
         }
     }
 
-    Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+    Box(modifier.onGloballyPositioned { state.origin = it.positionInRoot() }) {
         Box(
             Modifier.fillMaxSize().pointerInput(state) {
                 val stepX = 20.dp.toPx()
@@ -283,8 +288,8 @@ fun TerminalTouch(
                     // Held still and let go: text under the finger is selected, an empty place gets the menu.
                     val at = down.position
                     scope.launch {
-                        when (inkAt(view, origin + at, currentBackground.toArgb())) {
-                            true -> selectWordAt(state, view, origin + at)
+                        when (inkAt(view, state.origin + at, currentBackground.toArgb())) {
+                            true -> selectWordAt(state, view, state.origin + at)
                             false -> menu = TouchMenu(at, select = false)
                             null -> menu = TouchMenu(at, select = true)
                         }
@@ -334,7 +339,7 @@ fun TerminalTouch(
                 if (shown.select) {
                     MenuWord(stringResource(R.string.touch_select)) {
                         menu = null
-                        scope.launch { selectWordAt(state, view, origin + at) }
+                        scope.launch { selectWordAt(state, view, state.origin + at) }
                     }
                 }
                 MenuWord(stringResource(R.string.touch_select_all)) {
@@ -348,10 +353,10 @@ fun TerminalTouch(
             MenuPill(
                 where = { pill, width, _ ->
                     val margin = 8.dp.roundToPx()
-                    val left = (theirs.x - origin.x).roundToInt()
+                    val left = (theirs.x - state.origin.x).roundToInt()
                     IntOffset(
                         left.coerceIn(margin, maxOf(margin, width - pill.width - margin)),
-                        (theirs.y - origin.y).roundToInt(),
+                        (theirs.y - state.origin.y).roundToInt(),
                     )
                 },
                 modifier = Modifier.matchParentSize(),
@@ -427,42 +432,71 @@ private fun Context.activity(): Activity? {
 }
 
 /**
- * Whether something is drawn at a point of the screen: the terminal does not
- * say what its cells hold, so a patch the size of a fingertip is copied from
- * the window and compared with the background. Null when it could not be read.
+ * Whether something is drawn at a point of the screen: a patch the size of a fingertip is
+ * copied from the window and compared with the background. Null when it could not be read.
  */
 private suspend fun inkAt(view: View, at: Offset, background: Int): Boolean? {
-    val window = view.context.activity()?.window ?: return null
-    val place = IntArray(2)
-    view.getLocationInWindow(place)
     val density = view.resources.displayMetrics.density
     val halfWidth = (8 * density).toInt()
     val halfHeight = (7 * density).toInt()
-    val x = place[0] + at.x.toInt()
-    val y = place[1] + at.y.toInt()
+    val x = at.x.toInt()
+    val y = at.y.toInt()
     val patch = android.graphics.Rect(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight)
+    return copied(view, patch) { bitmap ->
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        pixels.any { difference(it, background) > 60 }
+    }
+}
+
+/**
+ * Whether a row of the terminal, its corner at [at], is drawn as a line with no gap over its
+ * first [columns] cells. The terminal does not say whether it was scrolled back: a line the
+ * program has on its screen is then not where it would be.
+ */
+suspend fun lineAt(view: View, at: Offset, cellWidth: Float, cellHeight: Float, columns: Int, background: Int): Boolean {
+    val strip = android.graphics.Rect(
+        at.x.toInt(), at.y.toInt(), (at.x + cellWidth * columns).toInt(), (at.y + cellHeight).toInt(),
+    )
+    return copied(view, strip) { bitmap ->
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        (0 until columns).all { column ->
+            val x = ((column + 0.5f) * cellWidth).toInt()
+            x >= bitmap.width || (0 until bitmap.height).any { y -> difference(pixels[y * bitmap.width + x], background) > 24 }
+        }
+    } == true
+}
+
+private fun difference(pixel: Int, background: Int): Int =
+    abs((pixel shr 16 and 0xFF) - (background shr 16 and 0xFF)) +
+        abs((pixel shr 8 and 0xFF) - (background shr 8 and 0xFF)) +
+        abs((pixel and 0xFF) - (background and 0xFF))
+
+/** Copies a patch of the window, given in the root of [view], for [look]. Null when it could not be read. */
+private suspend fun <T> copied(view: View, patch: android.graphics.Rect, look: (Bitmap) -> T): T? {
+    val window = view.context.activity()?.window ?: return null
+    val place = IntArray(2)
+    view.getLocationInWindow(place)
+    patch.offset(place[0], place[1])
     if (!patch.intersect(0, 0, window.decorView.width, window.decorView.height)) return null
     val bitmap = Bitmap.createBitmap(patch.width(), patch.height(), Bitmap.Config.ARGB_8888)
     try {
-        val copied = suspendCancellableCoroutine<Boolean> { waiting ->
-            try {
-                PixelCopy.request(
-                    window, patch, bitmap,
-                    { result -> if (waiting.isActive) waiting.resume(result == PixelCopy.SUCCESS) },
-                    Handler(Looper.getMainLooper()),
-                )
-            } catch (_: IllegalArgumentException) {
-                waiting.resume(false)
+        // Not to be called off halfway: the bitmap is being written to, and is let go below.
+        val done = withContext(NonCancellable) {
+            suspendCoroutine { waiting ->
+                try {
+                    PixelCopy.request(
+                        window, patch, bitmap,
+                        { result -> waiting.resume(result == PixelCopy.SUCCESS) },
+                        Handler(Looper.getMainLooper()),
+                    )
+                } catch (_: IllegalArgumentException) {
+                    waiting.resume(false)
+                }
             }
         }
-        if (!copied) return null
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return pixels.any { pixel ->
-            abs((pixel shr 16 and 0xFF) - (background shr 16 and 0xFF)) +
-                abs((pixel shr 8 and 0xFF) - (background shr 8 and 0xFF)) +
-                abs((pixel and 0xFF) - (background and 0xFF)) > 60
-        }
+        return if (done) look(bitmap) else null
     } finally {
         bitmap.recycle()
     }
