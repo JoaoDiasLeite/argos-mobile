@@ -257,7 +257,7 @@ put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messag
 # A conversation that a CLI started by hand left in its own folder, as Claude Code writes it.
 HAND = CHAT.replace("2", "6")
 HAND_FILE = f"files/rootfs/root/.claude/projects/-root-projects-shop/{HAND}.jsonl"
-put(HAND_FILE, "".join(json.dumps(line) + "\n" for line in (
+put(HAND_FILE, "".join(json.dumps(line, separators=(",", ":")) + "\n" for line in (
     dict(type="user", uuid="a", cwd="/root/projects/shop", timestamp="2026-05-01T10:00:00.000Z", message=dict(role="user", content="Count the baskets")),
     dict(type="assistant", uuid="b", timestamp="2026-05-01T10:00:05.000Z", message=dict(role="assistant", content=[dict(type="text", text="There are seventeen of them.")])),
 )))
@@ -487,7 +487,8 @@ adb("shell", "wm size reset; wm density reset")
 
 # The pictures of the page and of the README (docs/pictures), with content made up for them.
 adb("shell", "am", "force-stop", PACKAGE)
-inside(f"rm {HAND_FILE}")
+# Or what the CLIs have, the conversation imported above too, would be in the list.
+inside("rm -rf files/rootfs/root/.claude files/rootfs/root/.claude-spike/projects")
 now = int(time.time() * 1000)
 prefs("settings", guide=True, themeMode="dark")
 prefs("projects", projects=[
