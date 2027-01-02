@@ -88,6 +88,23 @@ object Transcripts {
         return Found(id, home.cli, home.accountId, facts.folder, title(name.orEmpty()).ifEmpty { facts.title }, facts.opening, facts.lastUsed, file.lastModified(), Source(home.cli, file))
     }
 
+    /** The names given to Codex's conversations, a line each time one is given: the last stands. */
+    private fun names(file: File): Map<String, String> {
+        val out = mutableMapOf<String, String>()
+        try {
+            if (file.isFile) {
+                file.forEachLine { line ->
+                    val entry = json(line)
+                    val name = entry?.optString("thread_name").orEmpty()
+                    if (entry != null && name.isNotBlank()) out[entry.optString("id")] = name
+                }
+            }
+        } catch (_: java.io.IOException) {
+            // Without them a conversation goes by its first words.
+        }
+        return out
+    }
+
     /** The folder and the first line of a Codex conversation: enough to tell whose it is. */
     fun beginning(file: File): Pair<String, String>? = facts(Cli.CODEX, file)?.let { it.folder to it.opening }
 
