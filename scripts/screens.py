@@ -254,6 +254,14 @@ put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messag
     dict(r="Error", t="Something failed"),
 ])))
 
+# A conversation that a CLI started by hand left in its own folder, as Claude Code writes it.
+HAND = CHAT.replace("2", "6")
+HAND_FILE = f"files/rootfs/root/.claude/projects/-root-projects-shop/{HAND}.jsonl"
+put(HAND_FILE, "".join(json.dumps(line) + "\n" for line in (
+    dict(type="user", uuid="a", cwd="/root/projects/shop", timestamp="2026-05-01T10:00:00.000Z", message=dict(role="user", content="Count the baskets")),
+    dict(type="assistant", uuid="b", timestamp="2026-05-01T10:00:05.000Z", message=dict(role="assistant", content=[dict(type="text", text="There are seventeen of them.")])),
+)))
+
 inside("mkdir -p files/rootfs/root/projects/shop/.git files/rootfs/root/work/.git")
 fresh()
 adb("shell", "input swipe 500 1500 500 700 300")  # the section is at the end of what fits
@@ -272,6 +280,19 @@ if hold("Fix the login page"):
         check("tags")
         back()  # to the chat's sheet, and then out of it
     back()
+if hold("Count the baskets"):
+    check("peek-by-hand")
+    expect("the chat started by hand", "There are seventeen of them.")
+    back()
+if tap("Search the chats", 0):
+    adb("shell", "input text seventeen")
+    time.sleep(3)
+    check("search")
+    expect("the search in the terminals", "Count the baskets", "There are seventeen of them.")
+    adb("shell", "input keyevent " + " ".join(["DEL"] * len("seventeen")))
+    time.sleep(1)
+    back()  # the keyboard
+    tap("Chat", 0)
 if tap("work", 0):
     check("tagged")
     if look("Update the server") is not None:
@@ -466,6 +487,7 @@ adb("shell", "wm size reset; wm density reset")
 
 # The pictures of the page and of the README (docs/pictures), with content made up for them.
 adb("shell", "am", "force-stop", PACKAGE)
+inside(f"rm {HAND_FILE}")
 now = int(time.time() * 1000)
 prefs("settings", guide=True, themeMode="dark")
 prefs("projects", projects=[

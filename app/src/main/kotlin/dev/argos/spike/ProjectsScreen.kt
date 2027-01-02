@@ -122,6 +122,7 @@ fun ProjectScreen(project: Project) {
     val talks = Chats.list.filter { it.project.id == project.id }
     val open = active.mapNotNull { it.recordId }.toSet() + talks.map { it.id }
     val earlier = History.list.filter { it.projectId == project.id && it.id !in open }
+    LookForConversations()
 
     TopBar(project.name, onBack = { Nav.pop() }, chip = project.shortPath) {
         IconBtn(Icons.More, stringResource(R.string.action_more)) { menu = true }
@@ -159,7 +160,7 @@ fun ProjectScreen(project: Project) {
                 ForgettableRow(record) {
                     ListRow(
                         record.title,
-                        subtitle = Cli.byId(record.cliId)?.label,
+                        subtitle = listOfNotNull(Cli.byId(record.cliId)?.label, record.folder?.let(::shortPath)).joinToString(" · "),
                         meta = ago(record.lastUsed),
                         divider = index < earlier.size - 1,
                     ) { openRecord(context, record) }

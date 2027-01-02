@@ -76,6 +76,19 @@ fun TagRow(tags: List<String>, chosen: (String) -> Boolean, modifier: Modifier =
     }
 }
 
+/** The end of what was said in a terminal, as its CLI keeps it. */
+private fun lastOf(record: ChatRecord): List<Pair<Role, String>> {
+    val last = ArrayDeque<Pair<Role, String>>()
+    Conversations.source(record)?.let { source ->
+        Transcripts.read(source) { role, text ->
+            if (role == Role.User || role == Role.Assistant) last.addLast(role to text)
+            if (last.size > 8) last.removeFirst()
+            true
+        }
+    }
+    return last.toList()
+}
+
 /** A chat seen without opening it: where it was left, its tags, and what can be done with it. */
 @Composable
 fun PeekSheet(id: String, onDismiss: () -> Unit) {
@@ -90,7 +103,7 @@ fun PeekSheet(id: String, onDismiss: () -> Unit) {
     var last by remember(id) { mutableStateOf<List<Pair<Role, String>>?>(null) }
     LaunchedEffect(id) {
         val open = Chats.byId(id)?.messages?.map { it.role to it.text }
-        val all = open ?: withContext(Dispatchers.IO) { Chats.copy(context, id)?.messages }
+        val all = open ?: withContext(Dispatchers.IO) { if (record.chat) Chats.copy(context, id)?.messages else lastOf(record) }
         last = all.orEmpty().filter { (role, text) -> text.isNotBlank() && (role == Role.User || role == Role.Assistant) }.takeLast(4)
     }
 
@@ -106,7 +119,7 @@ fun PeekSheet(id: String, onDismiss: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!record.chat) Helper(stringResource(R.string.peek_terminal))
+            if (!record.chat && last?.isEmpty() == true) Helper(stringResource(R.string.peek_terminal))
             last?.forEach { (role, text) ->
                 Column {
                     Text(

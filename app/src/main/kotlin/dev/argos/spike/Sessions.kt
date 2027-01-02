@@ -31,7 +31,7 @@ class Session(
     val draft: String,
     private val env: Map<String, String>,
     private val folder: String,
-    private val cwd: String,
+    internal val cwd: String,
     private val command: String,
     /** What starts it again once it has ended; null when starting over makes no sense. */
     private var againCommand: String?,
@@ -144,10 +144,13 @@ object Sessions {
     }
 
     /**
-     * Antigravity keeps each conversation in a file named after it, in the home
-     * folder of the account. The names, without the ending.
+     * Antigravity and Codex keep each conversation in a file named after it, in the
+     * home folder of the account. The names alone.
      */
     private fun conversations(ctx: Context, account: Account): Set<String> {
+        if (account.cli == Cli.CODEX) {
+            return GuestFiles.file(ctx, Conversations.path(account))?.let(Transcripts::rollouts).orEmpty().map { it.first }.toSet()
+        }
         if (account.cli != Cli.GEMINI) return emptySet()
         val folder = GuestFiles.file(ctx, account.dir + "/.gemini/antigravity-cli/conversations") ?: return emptySet()
         return folder.list()?.filter { it.endsWith(".db") }?.map { it.removeSuffix(".db") }?.toSet() ?: emptySet()
@@ -157,10 +160,12 @@ object Sessions {
      * Finds out which conversation an Antigravity chat is: the one that appeared
      * in its account since the chat started and that no other chat claims. With
      * that, the chat is resumed as itself, not as the latest of its folder.
-     * Nothing is opened: only the names of the files are read.
+     * Nothing is opened: only the names of the files are read. Codex's say nothing of
+     * the folder, and are opened: see [learnCodex].
      */
     fun learnConversation(ctx: Context, session: Session) {
         val account = session.account ?: return
+        if (session.cli == Cli.CODEX) return learnCodex(ctx, session, account)
         if (session.cli != Cli.GEMINI || session.conversation != null || session.recordId == null) return
         val folder = GuestFiles.file(ctx, account.dir + "/.gemini/antigravity-cli/conversations") ?: return
         val claimed = History.list.mapNotNull { it.conversation } + list.mapNotNull { it.conversation }
@@ -175,16 +180,31 @@ object Sessions {
         remember(ctx, session)
     }
 
+    /** The conversation that began with the chat's first message; else the only one that began in its folder since. */
+    private fun learnCodex(ctx: Context, session: Session, account: Account) {
+        if (session.conversation != null || session.recordId == null) return
+        val claimed = History.list.mapNotNull { it.conversation } + list.mapNotNull { it.conversation } + Chats.list.mapNotNull { it.thread }
+        val new = GuestFiles.file(ctx, Conversations.path(account))?.let(Transcripts::rollouts).orEmpty()
+            .filter { (id, file) -> id !in session.conversationsBefore && id !in claimed && file.lastModified() >= session.startedAt }
+            .mapNotNull { (id, file) -> Transcripts.beginning(file)?.let { Triple(id, it.first, it.second) } }
+            .filter { it.second == session.cwd }
+        val name = (new.firstOrNull { it.third.take(48) == session.title } ?: new.singleOrNull())?.first ?: return
+        session.learn(name, Cli.CODEX.resumeCommandFor(session.recordId, name))
+        remember(ctx, session)
+    }
+
     /** Picks a chat from the history up again, in a new terminal. */
     fun resume(ctx: Context, record: ChatRecord): Session? {
         val cli = Cli.byId(record.cliId) ?: return null
-        val account = Accounts.list.firstOrNull { it.id == record.accountId } ?: Settings.defaultAccount(cli) ?: return null
+        val account = Accounts.of(record, cli) ?: return null
         val project = Projects.byId(record.projectId)
         list.firstOrNull { it.recordId == record.id }?.let { return it }
         val again = cli.resumeCommandFor(record.id, record.conversation)
+        // A CLI finds a conversation only from the folder it ran in.
+        val cwd = record.folder ?: project.path
         val session = start(
-            ctx, record.title, SessionKind.Chat, record.id, cli, account, project, null, project.shortPath,
-            account.env, account.dir, project.path, again ?: cli.command, again,
+            ctx, record.title, SessionKind.Chat, record.id, cli, account, project, null, shortPath(cwd),
+            account.env, account.dir, cwd, again ?: cli.command, again,
         ) ?: return null
         record.conversation?.let { session.learn(it, again) }
         session.conversationsBefore = conversations(ctx, account)
@@ -426,7 +446,7 @@ object Sessions {
         val project = session.project ?: return
         History.record(
             ctx,
-            ChatRecord(id, session.title, cli.id, account.id, project.id, System.currentTimeMillis(), conversation = session.conversation),
+            ChatRecord(id, session.title, cli.id, account.id, project.id, System.currentTimeMillis(), conversation = session.conversation, folder = session.cwd.takeIf { it != project.path }),
         )
     }
 }

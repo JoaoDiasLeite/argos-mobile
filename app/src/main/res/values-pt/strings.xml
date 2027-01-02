@@ -75,7 +75,7 @@
     <string name="chat_delete_body">O terminal fecha e a conversa sai da lista. A conversa em si fica com o CLI.</string>
     <string name="hist_forget">Tirar da lista</string>
     <string name="hist_forget_title">Tirar esta conversa da lista?</string>
-    <string name="hist_forget_body">O Argos esquece o nome e onde correu. A conversa em si fica com o CLI.</string>
+    <string name="hist_forget_body">O Argos esquece o nome e onde correu, e não volta a listá-la. A conversa em si fica com o CLI.</string>
     <string name="talk_working">A trabalhar…</string>
     <string name="talk_stop">Parar</string>
     <string name="talk_send">Enviar</string>
@@ -510,8 +510,9 @@
     <string name="set_wifi_only">Transferências grandes só por Wi-Fi</string>
     <string name="set_wifi_only_hint">As CLIs e as atualizações do Argos.</string>
     <string name="search_hint">Procurar nas conversas</string>
+    <string name="search_going">Ainda a procurar nos terminais…</string>
     <string name="search_none">Nada encontrado.</string>
-    <string name="search_helper">Procura nos nomes e no que se disse nas conversas. O que se disse num terminal fica com a CLI.</string>
+    <string name="search_helper">Procura nos nomes e no que se disse, nas conversas e nos terminais deste telemóvel. O que se disse num servidor fica lá.</string>
     <string name="chat_older">Mostrar mais antigas (%1$d)</string>
     <string name="ssh_returning">A voltar a ligar-se sozinho…</string>
     <string name="srv_services">Serviços a vigiar</string>
@@ -616,7 +617,7 @@
     <string name="peek_label">Espreitar</string>
     <string name="peek_open">Abrir</string>
     <string name="peek_you">Tu</string>
-    <string name="peek_terminal">Uma conversa no terminal: o que foi dito está guardado pelo respetivo CLI.</string>
+    <string name="peek_terminal">Uma conversa no terminal. O que foi dito nela não foi encontrado.</string>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_hint">Etiquetas novas, separadas por vírgulas</string>
     <string name="a11y_active">Ativo</string>

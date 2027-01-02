@@ -9,8 +9,10 @@ import java.util.UUID
 /** A folder inside the phone's Linux system. Every chat starts in the folder of its project. */
 data class Project(val id: String, val name: String, val path: String, val lastUsed: Long) {
     /** The path as the user reads it: "~/projects/argos". */
-    val shortPath: String get() = if (path.startsWith("/root")) "~" + path.removePrefix("/root") else path
+    val shortPath: String get() = shortPath(path)
 }
+
+fun shortPath(path: String): String = if (path == "/root" || path.startsWith("/root/")) "~" + path.removePrefix("/root") else path
 
 object Projects {
     const val GENERAL_ID = "general"
