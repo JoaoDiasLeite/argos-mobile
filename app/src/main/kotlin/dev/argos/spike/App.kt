@@ -109,6 +109,9 @@ sealed interface Route {
 
     /** The limits of every account's plan. */
     data object Limits : Route
+
+    /** Every artifact of the accounts of Claude Code. */
+    data object Artifacts : Route
 }
 
 /** Where the user is: a tab, and the screens opened on top of it. */
@@ -271,6 +274,7 @@ private fun Opened(route: Route) {
         Route.Connect -> Overlay { ConnectScreen() }
         Route.AccountList -> Overlay { AccountsScreen() }
         Route.Limits -> Overlay { LimitsScreen() }
+        Route.Artifacts -> Overlay { ArtifactsScreen() }
     }
 }
 

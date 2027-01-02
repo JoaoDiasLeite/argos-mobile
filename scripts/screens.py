@@ -255,6 +255,19 @@ put(f"files/chats/{CHAT}.json", json.dumps(dict(started=True, mode="Ask", messag
 ])))
 
 inside("mkdir -p files/rootfs/root/projects/shop/.git files/rootfs/root/work/.git")
+# An artifact made in a chat of this phone, as the transcript tells it, and two more of the account's list.
+LINK = "https://claude.ai/code/artifact/"
+put(f"files/rootfs/root/.claude-spike/projects/-root-projects-shop/{CHAT}.jsonl", "".join(json.dumps(x) + "\n" for x in [
+    dict(type="assistant", timestamp="2026-05-01T10:00:00.000Z", message=dict(role="assistant", content=[
+        dict(type="tool_use", id="toolu_1", name="Artifact", input=dict(file_path="/tmp/sales.html", title="Sales by week"))])),
+    dict(type="user", timestamp="2026-05-01T10:00:09.000Z", toolUseResult=dict(url=LINK + "aaaa-1", title="Sales by week"), message=dict(role="user", content=[
+        dict(type="tool_result", tool_use_id="toolu_1", content="Published at " + LINK + "aaaa-1")])),
+]))
+prefs("artifacts", default=dict(at=now - 3600000, list=[
+    dict(title="Holiday plan", url=LINK + "bbbb-2", at=now - 7200000, ids=["bbbb-2"]),
+    dict(title="Sales by week", url=LINK + "aaaa-1", at=now - 90000000, ids=["aaaa-1"]),
+    dict(title="Kitchen measurements", url=LINK + "cccc-3", at=now - 900000000, ids=["cccc-3"]),
+]))
 fresh()
 adb("shell", "input swipe 500 1500 500 700 300")  # the section is at the end of what fits
 time.sleep(0.6)
@@ -285,6 +298,24 @@ if tap("Fix the login page"):
     back()
 start(f"argos://project/{PROJECT}")
 check("project")
+if tap("Artifacts 1", 0):
+    check("page-project-artifacts")
+    expect("the artifacts of a project", "Sales by week", "Fix the login page")
+    if tap("Options of Sales by week", 0):
+        check("artifact-menu")
+        expect("the options of an artifact", "Open in the browser", "Copy the link")
+        tap("Go to the chat", 0)
+        expect("the chat an artifact is from", "Why does the login fail?")
+fresh()
+if tap("Projects", 0) and tap("Artifacts", 0):
+    check("page-artifacts")
+    expect("every artifact", "Holiday plan", "Not from a chat on this phone", "Shop · Fix the login page", "Kitchen measurements", "Open the gallery")
+    if tap("Search artifacts", 0):
+        adb("shell", "input text holiday")
+        time.sleep(1)
+        if look("Kitchen measurements") is not None:
+            problems.append("the search of the artifacts does not pick")
+start(f"argos://project/{PROJECT}")
 if tap("More", 0):
     check("project-menu")
     if tap("Files", 0):

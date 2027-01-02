@@ -66,6 +66,14 @@ colours and palettes, type scale and components, with the rail along the bottom 
   A search over the lists looks at the chats' names, at their tags and at what was said in
   conversations. Holding a chat down shows where it was left without opening it, and gives it
   tags, which then stand over the lists to pick by.
+- **Artifacts**: the pages Claude Code publishes on claude.ai. A conversation can make them, as a
+  terminal can, with an account of claude.ai and not an API key. A project lists those its chats
+  on this phone made or changed, read off Claude Code's own transcripts. Projects also leads to
+  every artifact of the accounts, wherever it was made: that list is asked of Claude Code with one
+  message on its smallest model, once a day at most when the page is opened or when asked to read
+  it again, and it takes a little of the plan. It holds the 200 most recent of each account, and
+  not those others shared. A tap opens one in the browser; its menu copies the link or goes to the
+  chat. One deleted on claude.ai stays listed while the chat that made it is on the phone.
 - **Projects**: one folder per project in the Linux environment, optionally cloned from a Git
   repository. A chat starts in its project's folder. A project's files are listed on a page of
   their own, reached from the project and from a chat's options; a text is read there and edited
